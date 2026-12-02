@@ -2,6 +2,8 @@
 
 
 
+
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -23,6 +25,7 @@ app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-on
 const WAIT_MS = 20000;
 const PARTY_LIMIT = 4;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const WEAPON_RANGES = { 1: 200, 2: 55, 3: 140, 4: 360, 5: 150, 6: 260, 7: 180 };
 const rooms = new Map();
 const parties = new Map();
 const queues = new Map();
@@ -51,6 +54,18 @@ function safeName(value) {
   return s || 'PLAYER';
 }
 function modeConfig(mode) { return MODE_CONFIG[Number(mode)] || null; }
+function seatOffsetForSlot(playerSlot) {
+  const slot = Math.max(0, Number(playerSlot) || 0);
+  const col = slot % 4;
+  const row = Math.floor(slot / 4);
+  return { x: (col - 1.5) * 4.0, z: (row - 1) * 4.0 };
+}
+function publicPlayers(room) {
+  return [...room.players.values()].map(p => ({
+    id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: p.teamSlot || 0,
+    x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, hp: p.hp, alive: p.alive !== false
+  }));
+}
 function socketById(id) { return io.sockets.sockets.get(id); }
 function roomFor(socket) { return socket.data.roomCode ? rooms.get(socket.data.roomCode) : null; }
 function emitRoom(room) {
@@ -262,20 +277,24 @@ function buildMatch(mode, tickets) {
   for (const assignment of assignments) {
     const socket = socketById(assignment.member.id);
     if (!socket || !socket.connected) continue;
+    const seat = seatOffsetForSlot(assignment.slot);
+    const seatX = seat.x;
+    const seatZ = seat.z;
+    const duelX = config.teamSize === 1 ? 0 : ((assignment.teamSlot || 0) % 2 === 0 ? -9 : 9);
     const p = {
       id: socket.id,
       name: assignment.member.name,
       team: assignment.team,
       slot: assignment.slot, teamSlot: assignment.teamSlot || 0,
       hp: 100, alive: true, lastBotDamage: 0,
-      x: config.duel ? (assignment.teamSlot % 2 === 0 ? -7 : 7) : (mode === 2 ? 0 : -230),
+      x: config.duel ? duelX : (mode === 2 ? seatX : -230 + seatX),
       y: config.duel || mode === 2 ? 0 : 117,
-      z: config.duel ? (assignment.team === 0 ? 24 : -24) : -10,
+      z: config.duel ? (assignment.team === 0 ? 24 : -24) : (mode === 2 ? seatZ : -10 + seatZ),
       yaw: config.duel ? (assignment.team === 0 ? 0 : Math.PI) : 0,
-      pitch: 0, lastState: 0, stateAt: now(), lastShot: 0, lastHit: 0, recentShot: null
+      pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null
     };
     players.set(socket.id, p);
-    matchPlayers.push({ id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: assignment.teamSlot || 0 });
+    matchPlayers.push({ id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: assignment.teamSlot || 0, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, hp: p.hp });
     socket.data.roomCode = roomCode;
     socket.data.queueTicketId = null;
     socket.data.queueMode = null;
@@ -293,10 +312,14 @@ function buildMatch(mode, tickets) {
     humanCount: matchPlayers.length, botCount: bots.length,
     filledWithBots: bots.length > 0
   };
-  for (const player of matchPlayers) {
-    const socket = socketById(player.id);
-    if (socket) socket.emit('matchStarted', payload);
-  }
+  // Every real player was added to the Socket.IO room above. A room-wide event
+  // guarantees that all clients receive the same authoritative player roster.
+  io.to(roomCode).emit('matchStarted', payload);
+  // Send a second roster after clients have initialized their game scenes.
+  setTimeout(() => {
+    const liveRoom = rooms.get(roomCode);
+    if (liveRoom && liveRoom.started) io.to(roomCode).emit('playerRoster', { matchId: roomCode, players: publicPlayers(liveRoom) });
+  }, 350);
   console.log(`[matchmaking] ${config.name}: ${matchPlayers.length} human(s), ${bots.length} bot(s), room ${roomCode}`);
 }
 function flushQueue(mode, forceBots = false) {
@@ -435,7 +458,7 @@ function finishDuelRound(room, winnerTeam) {
     for (const player of room.players.values()) {
       player.hp = 100;
       player.alive = true;
-      player.x = room.teamSize === 1 ? 0 : ((player.teamSlot || 0) % 2 === 0 ? -7 : 7);
+      player.x = room.teamSize === 1 ? 0 : ((player.teamSlot || 0) % 2 === 0 ? -9 : 9);
       player.y = 0;
       player.z = player.team === 0 ? 24 : -24;
       player.yaw = player.team === 0 ? 0 : Math.PI;
@@ -507,7 +530,7 @@ io.on('connection', socket => {
     if (roomFor(socket)) removeRemoteRoomPlayer(socket);
     const code = makeCode();
     const room = { code, mode, capacity: config.capacity, teamSize: config.teamSize, duel: true, hostId: socket.id, started: false, round: 1, scores: [0, 0], players: new Map(), bots: [], resetTimer: null };
-    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), lastShot: 0, lastHit: 0, recentShot: null });
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null });
     rooms.set(code, room); socket.join(code); socket.data.roomCode = code;
     socket.emit('roomCreated', { code, mode, capacity: room.capacity, hostId: socket.id, started: false, players: [...room.players.values()] });
   });
@@ -518,7 +541,7 @@ io.on('connection', socket => {
     if (room.players.size >= room.capacity) return socket.emit('roomError', { message: 'That room is full.' });
     if (roomFor(socket)) removeRemoteRoomPlayer(socket);
     const slot = room.players.size;
-    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), lastShot: 0, lastHit: 0, recentShot: null });
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null });
     socket.join(code); socket.data.roomCode = code;
     socket.emit('roomJoined', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
     io.to(code).emit('roomUpdate', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
@@ -533,6 +556,12 @@ io.on('connection', socket => {
     io.to(room.code).emit('matchStarted', { mode: room.mode, players: assignments, bots: [], capacity: room.capacity, teamSize: room.teamSize });
   });
 
+  socket.on('requestRoster', () => {
+    const room = roomFor(socket);
+    if (!room || !room.started) return;
+    socket.emit('playerRoster', { matchId: room.code, players: publicPlayers(room) });
+  });
+
   socket.on('playerState', data => {
     const room = roomFor(socket), player = room && room.players.get(socket.id);
     if (!room || !room.started || !player || !data) return;
@@ -544,15 +573,20 @@ io.on('connection', socket => {
     const bound = room.duel ? 36 : 380;
     const maxY = room.duel ? 25 : 180;
     if (nx < -bound || nx > bound || nz < -bound || nz > bound || ny < -20 || ny > maxY) return;
-    const elapsed = Math.max(0.05, Math.min(0.5, (t - (player.stateAt || t)) / 1000));
-    const maxMove = (room.duel ? 24 : 70) * elapsed + (room.duel ? 3.5 : 10);
-    if (Math.hypot(nx - player.x, ny - player.y, nz - player.z) > maxMove) return;
+    // The first position from a client is a synchronization point. Its local
+    // spawn animation can already have advanced, so don't reject that first sync.
+    if (player.hasSyncedState) {
+      const elapsed = Math.max(0.05, Math.min(0.5, (t - (player.stateAt || t)) / 1000));
+      const maxMove = (room.duel ? 24 : 70) * elapsed + (room.duel ? 3.5 : 10);
+      if (Math.hypot(nx - player.x, ny - player.y, nz - player.z) > maxMove) return;
+    }
+    player.hasSyncedState = true;
     player.lastState = t; player.stateAt = t;
     player.x = nx; player.y = ny; player.z = nz;
     player.yaw = Math.max(-Math.PI * 4, Math.min(Math.PI * 4, yaw));
     player.pitch = Math.max(-1.5, Math.min(1.5, pitch));
-    socket.to(room.code).emit('playerState', {
-      id: player.id, name: player.name, team: player.team,
+    io.to(room.code).emit('playerState', {
+      id: player.id, name: player.name, team: player.team, slot: player.slot, teamSlot: player.teamSlot || 0,
       x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, hp: player.hp
     });
   });
@@ -565,9 +599,11 @@ io.on('connection', socket => {
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const dx = n(data.dx), dy = n(data.dy), dz = n(data.dz), len = Math.hypot(dx, dy, dz);
     if (len < 0.8 || len > 1.2) return;
+    const weaponId = Number(data.weaponId);
+    const range = WEAPON_RANGES[weaponId] || 80;
     player.lastShot = t;
-    player.recentShot = { at: t, x: player.x, y: player.y + 1.25, z: player.z, dx: dx / len, dy: dy / len, dz: dz / len };
-    socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: player.recentShot.x, y: player.recentShot.y, z: player.recentShot.z, dx: player.recentShot.dx, dy: player.recentShot.dy, dz: player.recentShot.dz });
+    player.recentShot = { at: t, x: player.x, y: player.y + 1.25, z: player.z, dx: dx / len, dy: dy / len, dz: dz / len, range };
+    socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: player.recentShot.x, y: player.recentShot.y, z: player.recentShot.z, dx: player.recentShot.dx, dy: player.recentShot.dy, dz: player.recentShot.dz, range });
   });
 
   socket.on('playerHit', data => {
@@ -580,7 +616,7 @@ io.on('connection', socket => {
     if (!shot || t - shot.at > 900) return;
     const vx = target.x - shot.x, vy = target.y + 1 - shot.y, vz = target.z - shot.z;
     const distance = Math.hypot(vx, vy, vz);
-    if (distance > 65 || distance < 0.1) return;
+    if (distance > (shot.range || 80) || distance < 0.1) return;
     const dot = (vx * shot.dx + vy * shot.dy + vz * shot.dz) / distance;
     if (dot < 0.72) return;
     attacker.lastHit = t; attacker.recentShot = null;
@@ -642,6 +678,48 @@ io.on('connection', socket => {
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
