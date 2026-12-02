@@ -1,290 +1,648 @@
 
-const express = require("express");
-const http = require("http");
-const { Server } = require("socket.io");
-const path = require("path");
+
+
+
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const path = require('path');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: "*" },
+  cors: { origin: process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',') : '*' },
   pingInterval: 25000,
   pingTimeout: 20000
 });
 
+// The game files (index.html, server.js, package.json) live in the repository root.
 app.use(express.static(__dirname));
-app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
-app.get("/health", (_req, res) => res.json({ ok: true, service: "clash-island-online" }));
+app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-online' }));
 
+const WAIT_MS = 20000;
+const PARTY_LIMIT = 4;
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rooms = new Map();
-const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const parties = new Map();
+const queues = new Map();
 const now = () => Date.now();
+
+// Mode IDs match the game mode picker in index.html.
+const MODE_CONFIG = {
+  0: { name: 'SOLO', capacity: 12, teamSize: 1, duel: false },
+  1: { name: 'DUO', capacity: 12, teamSize: 2, duel: false },
+  2: { name: 'TRAINING', capacity: 9, teamSize: 1, duel: false },
+  3: { name: 'TRIO', capacity: 12, teamSize: 3, duel: false },
+  4: { name: 'SQUAD', capacity: 12, teamSize: 4, duel: false },
+  5: { name: '1V1 ARENA', capacity: 2, teamSize: 1, duel: true },
+  6: { name: '2V2 ARENA', capacity: 4, teamSize: 2, duel: true }
+};
 
 function makeCode() {
   let code;
   do {
-    code = Array.from({length: 6}, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join("");
-  } while (rooms.has(code));
+    code = Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+  } while (rooms.has(code) || parties.has(code));
   return code;
 }
-
 function safeName(value) {
-  return String(value || "PLAYER").replace(/[^a-zA-Z0-9_ -]/g, "").trim().slice(0, 16) || "PLAYER";
+  const s = String(value || 'PLAYER').replace(/[^a-zA-Z0-9_ -]/g, '').trim().slice(0, 16);
+  return s || 'PLAYER';
 }
-
-function getRoom(socket) {
-  return socket.data.roomCode ? rooms.get(socket.data.roomCode) : null;
-}
-
-function publicRoom(room) {
-  return {
-    code: room.code,
-    mode: room.mode,
-    hostId: room.hostId,
-    capacity: room.capacity,
-    started: room.started,
-    players: [...room.players.values()].map(p => ({
+function modeConfig(mode) { return MODE_CONFIG[Number(mode)] || null; }
+function socketById(id) { return io.sockets.sockets.get(id); }
+function roomFor(socket) { return socket.data.roomCode ? rooms.get(socket.data.roomCode) : null; }
+function emitRoom(room) {
+  io.to(room.code).emit('roomUpdate', {
+    code: room.code, mode: room.mode, capacity: room.capacity,
+    started: room.started, players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, team: p.team, slot: p.slot
     }))
-  };
+  });
 }
-
-function updateRoom(room) {
-  io.to(room.code).emit("roomUpdate", publicRoom(room));
-}
-
-function leave(socket) {
-  const room = getRoom(socket);
+function removeRemoteRoomPlayer(socket) {
+  const room = roomFor(socket);
   if (!room) return;
   room.players.delete(socket.id);
   socket.leave(room.code);
   socket.data.roomCode = null;
-  io.to(room.code).emit("playerLeft", {id: socket.id});
+  io.to(room.code).emit('playerLeft', { id: socket.id });
+  io.to(room.code).emit('serverNotice', { message: 'A player left the match.' });
   if (room.players.size === 0) {
     clearTimeout(room.resetTimer);
     rooms.delete(room.code);
     return;
   }
   if (room.hostId === socket.id) room.hostId = room.players.keys().next().value;
-  updateRoom(room);
+  emitRoom(room);
 }
-
-function assignTeams(room) {
-  [...room.players.values()].forEach((p, i) => {
-    p.slot = i;
-    p.team = room.mode === 5 ? i : Math.floor(i / 2);
-    p.hp = 100;
-    p.x = i % 2 === 0 ? -7 : 7;
-    p.y = 0;
-    p.z = p.team === 0 ? 24 : -24;
-    p.yaw = p.team === 0 ? 0 : Math.PI;
-    p.pitch = 0;
-    p.lastState = 0;
-    p.stateAt = now();
-    p.lastShot = 0;
-    p.lastHit = 0;
-    p.recentShot = null;
-  });
-}
-
-function startNextRound(room) {
-  if (!rooms.has(room.code) || !room.started) return;
-  room.round++;
-  for (const p of room.players.values()) {
-    p.hp = 100;
-    p.x = p.slot % 2 === 0 ? -7 : 7;
-    p.y = 0;
-    p.z = p.team === 0 ? 24 : -24;
-    p.yaw = p.team === 0 ? 0 : Math.PI;
-    p.lastShot = 0;
-    p.lastHit = 0;
-    p.recentShot = null;
-    p.lastState = 0;
-    p.stateAt = now();
+function removeFromParty(socket, notify = true) {
+  const code = socket.data.partyCode;
+  if (!code) return;
+  const party = parties.get(code);
+  socket.data.partyCode = null;
+  socket.leave('party:' + code);
+  if (!party) return;
+  party.members.delete(socket.id);
+  if (party.members.size === 0) {
+    parties.delete(code);
+    return;
   }
-  io.to(room.code).emit("roundStarted", {
-    round: room.round,
-    scores: room.scores
-  });
+  if (party.hostId === socket.id) party.hostId = party.members.keys().next().value;
+  if (notify) emitParty(party);
+}
+function partySnapshot(party) {
+  return {
+    code: party.code,
+    hostId: party.hostId,
+    members: [...party.members.values()].map(m => ({ id: m.id, name: m.name }))
+  };
+}
+function emitParty(party) { io.to('party:' + party.code).emit('partyUpdate', partySnapshot(party)); }
+function getQueue(mode) {
+  if (!queues.has(mode)) queues.set(mode, { entries: [], timer: null, startedAt: 0, deadline: 0 });
+  return queues.get(mode);
+}
+function clearQueueTimer(queue) {
+  if (queue.timer) clearTimeout(queue.timer);
+  queue.timer = null;
+}
+function queuedMemberCount(queue) {
+  return queue.entries.reduce((sum, ticket) => sum + ticket.members.length, 0);
+}
+function emitQueueStatus(mode, queue) {
+  const config = modeConfig(mode);
+  if (!queue || !config) return;
+  const payload = {
+    mode,
+    modeName: config.name,
+    waitMs: WAIT_MS,
+    deadline: queue.deadline || (now() + WAIT_MS),
+    queueSize: queuedMemberCount(queue),
+    capacity: config.capacity
+  };
+  for (const ticket of queue.entries) {
+    for (const member of ticket.members) {
+      const socket = socketById(member.id);
+      if (socket && socket.connected && socket.data.queueTicketId === ticket.id) {
+        socket.emit('queueStatus', payload);
+      }
+    }
+  }
+}
+function armQueueTimer(mode, queue) {
+  clearQueueTimer(queue);
+  queue.startedAt = now();
+  queue.deadline = queue.startedAt + WAIT_MS;
+  queue.timer = setTimeout(() => flushQueue(mode, true), WAIT_MS);
+  emitQueueStatus(mode, queue);
+}
+function removeTicket(ticket, reason) {
+  const queue = queues.get(ticket.mode);
+  if (queue) {
+    queue.entries = queue.entries.filter(t => t.id !== ticket.id);
+    if (!queue.entries.length) {
+      clearQueueTimer(queue);
+      queue.startedAt = 0;
+      queue.deadline = 0;
+    }
+  }
+  for (const member of ticket.members) {
+    const s = socketById(member.id);
+    if (s && s.data.queueTicketId === ticket.id) {
+      s.data.queueTicketId = null;
+      s.data.queueMode = null;
+      if (reason) s.emit('queueCancelled', { message: reason });
+    }
+  }
+  if (queue && queue.entries.length) emitQueueStatus(ticket.mode, queue);
+}
+function cancelQueueForSocket(socket, reason = 'Queue cancelled.') {
+  const ticketId = socket.data.queueTicketId;
+  if (!ticketId) return;
+  for (const queue of queues.values()) {
+    const ticket = queue.entries.find(t => t.id === ticketId);
+    if (ticket) { removeTicket(ticket, reason); return; }
+  }
+  socket.data.queueTicketId = null;
+  socket.data.queueMode = null;
 }
 
-function finishRound(room, winner) {
-  if (room.resetTimer || !room.started) return;
-  room.scores[winner]++;
-  io.to(room.code).emit("roundEnded", {
-    winnerTeam: winner,
+// Give each real player a team. Players in one party stay together for team modes.
+function assignHumanTeams(tickets, config) {
+  const assignments = [];
+  const teamCount = Math.max(1, Math.ceil(config.capacity / config.teamSize));
+  const counts = Array(teamCount).fill(0);
+  let soloCursor = 0;
+  for (const ticket of tickets) {
+    const members = ticket.members;
+    if (config.teamSize === 1) {
+      for (const member of members) {
+        const team = assignments.length;
+        assignments.push({ member, team, slot: assignments.length, teamSlot: 0 });
+        counts[team] = 1;
+      }
+      continue;
+    }
+    if (members.length > config.teamSize) {
+      for (const member of members) {
+        let chosen = -1;
+        for (let tries = 0; tries < teamCount; tries++) {
+          const candidate = (soloCursor + tries) % teamCount;
+          if ((counts[candidate] || 0) < config.teamSize) { chosen = candidate; soloCursor = (candidate + 1) % teamCount; break; }
+        }
+        if (chosen < 0) chosen = 0;
+        const localIndex = counts[chosen] || 0; counts[chosen] = localIndex + 1;
+        assignments.push({ member, team: chosen, slot: assignments.length, teamSlot: localIndex });
+      }
+      continue;
+    }
+    let team;
+    if (members.length > 1) {
+      team = counts.findIndex(count => count === 0);
+      if (team < 0) {
+        team = counts.findIndex(count => count + members.length <= config.teamSize);
+      }
+      if (team < 0 || (counts[team] || 0) + members.length > config.teamSize) team = counts.findIndex(count => count < config.teamSize);
+    } else {
+      for (let tries = 0; tries < teamCount; tries++) {
+        const candidate = (soloCursor + tries) % teamCount;
+        if ((counts[candidate] || 0) < config.teamSize) { team = candidate; soloCursor = (candidate + 1) % teamCount; break; }
+      }
+    }
+    if (team == null || team < 0) team = 0;
+    for (const member of members) {
+      const localIndex = counts[team] || 0;
+      counts[team] = localIndex + 1;
+      assignments.push({ member, team, slot: assignments.length, teamSlot: localIndex });
+    }
+  }
+  return { assignments, counts };
+}
+function createBotRoster(config, humanAssignments) {
+  const { counts } = humanAssignments;
+  const totalTeams = config.teamSize === 1 ? config.capacity : Math.ceil(config.capacity / config.teamSize);
+  const teamCounts = counts.slice();
+  const bots = [];
+  for (let i = 0; i < config.capacity - humanAssignments.assignments.length; i++) {
+    let team = 0;
+    if (config.teamSize === 1) {
+      team = humanAssignments.assignments.length + i;
+    } else {
+      let best = Infinity;
+      for (let t = 0; t < totalTeams; t++) {
+        const count = teamCounts[t] || 0;
+        if (count < config.teamSize && count < best) { best = count; team = t; }
+      }
+      teamCounts[team] = (teamCounts[team] || 0) + 1;
+    }
+    const indexInTeam = config.teamSize === 1 ? 0 : (teamCounts[team] || 1) - 1;
+    let x = 0, z = 0;
+    if (config.duel) {
+      z = team === 0 ? 24 : -24;
+      x = indexInTeam % 2 === 0 ? -7 : 7;
+    } else {
+      const a = (i + 1) * 2.399963229728653;
+      const radius = 65 + (i % 4) * 27;
+      x = Math.cos(a) * radius;
+      z = Math.sin(a) * radius;
+    }
+    bots.push({ id: 'BOT_' + (i + 1), name: 'Bot ' + (i + 1), team, slot: humanAssignments.assignments.length + i, x, y: 0, z, hp: 100, alive: true });
+  }
+  return bots;
+}
+function buildMatch(mode, tickets) {
+  const config = modeConfig(mode);
+  const roomCode = makeCode();
+  const { assignments, counts } = assignHumanTeams(tickets, config);
+  const bots = createBotRoster(config, { assignments, counts });
+  const players = new Map();
+  const matchPlayers = [];
+  for (const assignment of assignments) {
+    const socket = socketById(assignment.member.id);
+    if (!socket || !socket.connected) continue;
+    const p = {
+      id: socket.id,
+      name: assignment.member.name,
+      team: assignment.team,
+      slot: assignment.slot, teamSlot: assignment.teamSlot || 0,
+      hp: 100, alive: true, lastBotDamage: 0,
+      x: config.duel ? (assignment.teamSlot % 2 === 0 ? -7 : 7) : (mode === 2 ? 0 : -230),
+      y: config.duel || mode === 2 ? 0 : 117,
+      z: config.duel ? (assignment.team === 0 ? 24 : -24) : -10,
+      yaw: config.duel ? (assignment.team === 0 ? 0 : Math.PI) : 0,
+      pitch: 0, lastState: 0, stateAt: now(), lastShot: 0, lastHit: 0, recentShot: null
+    };
+    players.set(socket.id, p);
+    matchPlayers.push({ id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: assignment.teamSlot || 0 });
+    socket.data.roomCode = roomCode;
+    socket.data.queueTicketId = null;
+    socket.data.queueMode = null;
+    socket.join(roomCode);
+  }
+  const room = {
+    code: roomCode, mode, capacity: config.capacity, teamSize: config.teamSize,
+    duel: config.duel, hostId: matchPlayers[0] && matchPlayers[0].id,
+    started: true, round: 1, scores: [0, 0], players, bots, resetTimer: null
+  };
+  rooms.set(roomCode, room);
+  const payload = {
+    mode, matchId: roomCode, roomCode, capacity: config.capacity,
+    teamSize: config.teamSize, players: matchPlayers, bots,
+    humanCount: matchPlayers.length, botCount: bots.length,
+    filledWithBots: bots.length > 0
+  };
+  for (const player of matchPlayers) {
+    const socket = socketById(player.id);
+    if (socket) socket.emit('matchStarted', payload);
+  }
+  console.log(`[matchmaking] ${config.name}: ${matchPlayers.length} human(s), ${bots.length} bot(s), room ${roomCode}`);
+}
+function flushQueue(mode, forceBots = false) {
+  const queue = queues.get(mode);
+  const config = modeConfig(mode);
+  if (!queue || !config) return;
+  clearQueueTimer(queue);
+  queue.startedAt = 0;
+  queue.deadline = 0;
+
+  // Keep only live tickets. A party is always kept together as one ticket.
+  let pending = queue.entries.map(ticket => ({
+    ...ticket,
+    members: ticket.members.filter(member => {
+      const socket = socketById(member.id);
+      return socket && socket.connected && socket.data.queueTicketId === ticket.id;
+    })
+  })).filter(ticket => ticket.members.length > 0);
+
+  // Launch as many full lobbies as possible. At the 20-second deadline,
+  // the final partial lobby is also launched and its remaining seats become bots.
+  while (pending.length) {
+    const picked = [];
+    const leftovers = [];
+    let count = 0;
+    for (const ticket of pending) {
+      if (count + ticket.members.length <= config.capacity) {
+        picked.push(ticket);
+        count += ticket.members.length;
+      } else {
+        leftovers.push(ticket);
+      }
+    }
+
+    if (!count) {
+      pending = leftovers;
+      break;
+    }
+
+    // Before the deadline, do not start a partially filled lobby.
+    if (!forceBots && count < config.capacity) {
+      pending = [...picked, ...leftovers];
+      break;
+    }
+
+    buildMatch(mode, picked);
+    pending = leftovers;
+
+    // With no forced bot fill, launch any additional full lobbies immediately,
+    // then leave only the final partial group waiting on a fresh 20-second timer.
+    if (!forceBots && queuedMemberCount({ entries: pending }) < config.capacity) break;
+  }
+
+  queue.entries = pending;
+  if (queue.entries.length) {
+    armQueueTimer(mode, queue);
+  } else {
+    clearQueueTimer(queue);
+    queue.startedAt = 0;
+    queue.deadline = 0;
+  }
+}
+
+function enqueueMatch(socket, data) {
+  const mode = Number(data && data.mode);
+  const config = modeConfig(mode);
+  if (!config) return socket.emit('roomError', { message: 'Choose a valid game mode.' });
+  if (socket.data.queueTicketId) return socket.emit('roomError', { message: 'You are already waiting for a match.' });
+  if (roomFor(socket)) removeRemoteRoomPlayer(socket);
+
+  let members = [];
+  const requestedPartyCode = socket.data.partyCode || (data && data.partyCode) || null;
+  if (requestedPartyCode) {
+    const party = parties.get(String(requestedPartyCode).toUpperCase());
+    if (!party || party.hostId !== socket.id) return socket.emit('roomError', { message: 'Only the party leader can start matchmaking.' });
+    members = [...party.members.values()].map(member => ({ id: member.id, name: member.name }));
+    if (members.length > config.capacity) return socket.emit('roomError', { message: `This mode has room for ${config.capacity} players, but your party has ${members.length}.` });
+    for (const member of members) {
+      const memberSocket = socketById(member.id);
+      if (!memberSocket || !memberSocket.connected || memberSocket.data.queueTicketId) {
+        return socket.emit('roomError', { message: 'A party member is not ready or is already queued.' });
+      }
+    }
+  } else {
+    members = [{ id: socket.id, name: safeName(data && data.name) }];
+  }
+
+  const queue = getQueue(mode);
+  const ticket = {
+    id: `${now()}_${Math.random().toString(36).slice(2, 9)}`,
+    mode,
+    partyCode: requestedPartyCode,
+    members
+  };
+  queue.entries.push(ticket);
+  for (const member of members) {
+    const memberSocket = socketById(member.id);
+    if (!memberSocket) continue;
+    memberSocket.data.queueTicketId = ticket.id;
+    memberSocket.data.queueMode = mode;
+  }
+  // The first player starts one shared 20-second timer for this mode.
+  if (!queue.timer) armQueueTimer(mode, queue);
+  const joinedPayload = {
+    mode,
+    modeName: config.name,
+    waitMs: WAIT_MS,
+    deadline: queue.deadline,
+    queueSize: queuedMemberCount(queue),
+    capacity: config.capacity,
+    partyCode: requestedPartyCode || null
+  };
+  for (const member of members) {
+    const memberSocket = socketById(member.id);
+    if (memberSocket) memberSocket.emit('queueJoined', joinedPayload);
+  }
+  emitQueueStatus(mode, queue);
+  // Start immediately only if every seat has a real player; otherwise wait for 20 seconds.
+  if (queuedMemberCount(queue) >= config.capacity) flushQueue(mode, false);
+}
+
+
+function finishDuelRound(room, winnerTeam) {
+  if (!room || !room.duel || room.resetTimer) return;
+  winnerTeam = Number(winnerTeam);
+  if (winnerTeam !== 0 && winnerTeam !== 1) return;
+  room.scores[winnerTeam] = (room.scores[winnerTeam] || 0) + 1;
+  io.to(room.code).emit('roundEnded', {
+    winnerTeam,
     scores: room.scores,
     round: room.round
   });
   room.resetTimer = setTimeout(() => {
     room.resetTimer = null;
-    startNextRound(room);
+    room.round++;
+    for (const player of room.players.values()) {
+      player.hp = 100;
+      player.alive = true;
+      player.x = room.teamSize === 1 ? 0 : ((player.teamSlot || 0) % 2 === 0 ? -7 : 7);
+      player.y = 0;
+      player.z = player.team === 0 ? 24 : -24;
+      player.yaw = player.team === 0 ? 0 : Math.PI;
+      player.lastState = 0;
+      player.stateAt = now();
+      player.lastShot = 0;
+      player.lastHit = 0;
+      player.lastBotDamage = 0;
+      player.recentShot = null;
+    }
+    for (const bot of room.bots) {
+      bot.hp = 100;
+      bot.alive = true;
+    }
+    io.to(room.code).emit('roundStarted', { round: room.round, scores: room.scores });
   }, 2800);
 }
+function teamHasLivingCombatants(room, team) {
+  const livingPlayers = [...room.players.values()].some(player => player.team === team && player.hp > 0);
+  const livingBots = room.bots.some(bot => bot.team === team && bot.alive !== false && bot.hp > 0);
+  return livingPlayers || livingBots;
+}
 
-io.on("connection", socket => {
+io.on('connection', socket => {
   socket.data.roomCode = null;
+  socket.data.partyCode = null;
+  socket.data.queueTicketId = null;
+  socket.data.queueMode = null;
 
-  socket.on("createRoom", data => {
-    if (getRoom(socket)) leave(socket);
-    const mode = Number(data && data.mode);
-    if (mode !== 5 && mode !== 6) {
-      socket.emit("roomError", {message: "Choose 1V1 or 2V2."});
-      return;
-    }
+  socket.on('createParty', data => {
+    if (socket.data.queueTicketId) return socket.emit('partyError', { message: 'Cancel matchmaking before changing party.' });
+    if (socket.data.partyCode) removeFromParty(socket);
     const code = makeCode();
-    const room = {
-      code,
-      mode,
-      capacity: mode === 5 ? 2 : 4,
-      hostId: socket.id,
-      started: false,
-      round: 1,
-      scores: [0, 0],
-      players: new Map(),
-      resetTimer: null
-    };
-    room.players.set(socket.id, {
-      id: socket.id,
-      name: safeName(data.name),
-      team: 0,
-      slot: 0,
-      hp: 100,
-      x: 0, y: 0, z: 24,
-      yaw: 0, pitch: 0,
-      lastState: 0,
-      stateAt: now(),
-      lastShot: 0,
-      lastHit: 0,
-      recentShot: null
-    });
-    rooms.set(code, room);
-    socket.join(code);
-    socket.data.roomCode = code;
-    socket.emit("roomCreated", publicRoom(room));
+    const party = { code, hostId: socket.id, members: new Map() };
+    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name) });
+    parties.set(code, party);
+    socket.data.partyCode = code;
+    socket.join('party:' + code);
+    socket.emit('partyCreated', partySnapshot(party));
+    emitParty(party);
   });
 
-  socket.on("joinRoom", data => {
-    const code = String(data && data.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-    const room = rooms.get(code);
-    if (!room) return socket.emit("roomError", {message: "Room not found."});
-    if (room.started) return socket.emit("roomError", {message: "Match already started."});
-    if (room.players.size >= room.capacity) return socket.emit("roomError", {message: "Room is full."});
-    if (getRoom(socket)) leave(socket);
-    const slot = room.players.size;
-    room.players.set(socket.id, {
-      id: socket.id,
-      name: safeName(data.name),
-      team: 0,
-      slot,
-      hp: 100,
-      x: 0, y: 0, z: 24,
-      yaw: 0, pitch: 0,
-      lastState: 0,
-      stateAt: now(),
-      lastShot: 0,
-      lastHit: 0,
-      recentShot: null
-    });
-    socket.join(code);
-    socket.data.roomCode = code;
-    socket.emit("roomJoined", publicRoom(room));
-    updateRoom(room);
-  });
-
-  socket.on("startMatch", () => {
-    const room = getRoom(socket);
-    if (!room || room.hostId !== socket.id) return;
-    if (room.players.size !== room.capacity) {
-      socket.emit("roomError", {message: "Waiting for players."});
-      return;
+  socket.on('joinParty', data => {
+    if (socket.data.queueTicketId) return socket.emit('partyError', { message: 'Cancel matchmaking before joining a party.' });
+    const code = String(data && data.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const party = parties.get(code);
+    if (!party) return socket.emit('partyError', { message: 'Group code not found. Check the code.' });
+    if (socket.data.partyCode === code && party.members.has(socket.id)) {
+      return socket.emit('partyJoined', partySnapshot(party));
     }
-    if (room.started) return;
+    if (party.members.size >= PARTY_LIMIT) return socket.emit('partyError', { message: 'This group is full (4 players maximum).' });
+    if (socket.data.partyCode) removeFromParty(socket);
+    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name) });
+    socket.data.partyCode = code;
+    socket.join('party:' + code);
+    socket.emit('partyJoined', partySnapshot(party));
+    emitParty(party);
+  });
+
+  socket.on('leaveParty', () => removeFromParty(socket));
+  socket.on('quickMatch', data => enqueueMatch(socket, data || {}));
+  socket.on('cancelQueue', () => cancelQueueForSocket(socket, 'Matchmaking cancelled.'));
+
+  // Backwards-compatible private room events for older game builds.
+  socket.on('createRoom', data => {
+    const mode = Number(data && data.mode);
+    const config = modeConfig(mode);
+    if (!config || !config.duel) return socket.emit('roomError', { message: 'Use Quick Match or a Friends Group for this mode.' });
+    if (roomFor(socket)) removeRemoteRoomPlayer(socket);
+    const code = makeCode();
+    const room = { code, mode, capacity: config.capacity, teamSize: config.teamSize, duel: true, hostId: socket.id, started: false, round: 1, scores: [0, 0], players: new Map(), bots: [], resetTimer: null };
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), lastShot: 0, lastHit: 0, recentShot: null });
+    rooms.set(code, room); socket.join(code); socket.data.roomCode = code;
+    socket.emit('roomCreated', { code, mode, capacity: room.capacity, hostId: socket.id, started: false, players: [...room.players.values()] });
+  });
+  socket.on('joinRoom', data => {
+    const code = String(data && data.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const room = rooms.get(code);
+    if (!room || room.started) return socket.emit('roomError', { message: 'Room not found or already started.' });
+    if (room.players.size >= room.capacity) return socket.emit('roomError', { message: 'That room is full.' });
+    if (roomFor(socket)) removeRemoteRoomPlayer(socket);
+    const slot = room.players.size;
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), lastShot: 0, lastHit: 0, recentShot: null });
+    socket.join(code); socket.data.roomCode = code;
+    socket.emit('roomJoined', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
+    io.to(code).emit('roomUpdate', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
+  });
+  socket.on('startMatch', () => {
+    const room = roomFor(socket);
+    if (!room || room.hostId !== socket.id) return;
+    if (room.players.size !== room.capacity) return socket.emit('roomError', { message: 'Waiting for all players.' });
     room.started = true;
-    room.round = 1;
-    room.scores = [0, 0];
-    assignTeams(room);
-    io.to(room.code).emit("matchStarted", {
-      mode: room.mode,
-      players: [...room.players.values()].map(p => ({
-        id: p.id, name: p.name, team: p.team, slot: p.slot
-      }))
-    });
-    updateRoom(room);
+    const assignments = [...room.players.values()].map((p, i) => ({ ...p, slot: i, team: room.mode === 5 ? i : Math.floor(i / room.teamSize) }));
+    assignments.forEach(p => Object.assign(room.players.get(p.id), p));
+    io.to(room.code).emit('matchStarted', { mode: room.mode, players: assignments, bots: [], capacity: room.capacity, teamSize: room.teamSize });
   });
 
-  socket.on("playerState", data => {
-    const room = getRoom(socket);
-    const p = room && room.players.get(socket.id);
-    if (!room || !room.started || !p || !data) return;
+  socket.on('playerState', data => {
+    const room = roomFor(socket), player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || !data) return;
     const t = now();
-    if (t - p.lastState < 50) return;
+    if (t - player.lastState < 50) return;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
-    const x = n(data.x), y = n(data.y), z = n(data.z);
-    const yaw = n(data.yaw), pitch = n(data.pitch);
-    if (![x,y,z,yaw,pitch].every(Number.isFinite)) return;
-    if (x < -34 || x > 34 || z < -34 || z > 34 || y < -5 || y > 25) return;
-    const elapsed = Math.max(0.05, Math.min(0.5, (t - (p.stateAt || t)) / 1000));
-    if (Math.hypot(x-p.x, y-p.y, z-p.z) > 24 * elapsed + 3.5) return;
-    Object.assign(p, {x,y,z,yaw,pitch,lastState:t,stateAt:t});
-    socket.to(room.code).emit("playerState", {
-      id:p.id, name:p.name, team:p.team,
-      x,y,z,yaw,pitch,hp:p.hp
+    const nx = n(data.x), ny = n(data.y), nz = n(data.z), yaw = n(data.yaw), pitch = n(data.pitch);
+    if (![nx, ny, nz, yaw, pitch].every(Number.isFinite)) return;
+    const bound = room.duel ? 36 : 380;
+    const maxY = room.duel ? 25 : 180;
+    if (nx < -bound || nx > bound || nz < -bound || nz > bound || ny < -20 || ny > maxY) return;
+    const elapsed = Math.max(0.05, Math.min(0.5, (t - (player.stateAt || t)) / 1000));
+    const maxMove = (room.duel ? 24 : 70) * elapsed + (room.duel ? 3.5 : 10);
+    if (Math.hypot(nx - player.x, ny - player.y, nz - player.z) > maxMove) return;
+    player.lastState = t; player.stateAt = t;
+    player.x = nx; player.y = ny; player.z = nz;
+    player.yaw = Math.max(-Math.PI * 4, Math.min(Math.PI * 4, yaw));
+    player.pitch = Math.max(-1.5, Math.min(1.5, pitch));
+    socket.to(room.code).emit('playerState', {
+      id: player.id, name: player.name, team: player.team,
+      x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, hp: player.hp
     });
   });
 
-  socket.on("playerShot", data => {
-    const room = getRoom(socket);
-    const p = room && room.players.get(socket.id);
-    if (!room || !room.started || !p || !data) return;
+  socket.on('playerShot', data => {
+    const room = roomFor(socket), player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || !data) return;
     const t = now();
-    if (t-p.lastShot < 110 || p.hp <= 0) return;
+    if (t - player.lastShot < 110 || player.hp <= 0) return;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
-    const dx=n(data.dx), dy=n(data.dy), dz=n(data.dz);
-    const len=Math.hypot(dx,dy,dz);
+    const dx = n(data.dx), dy = n(data.dy), dz = n(data.dz), len = Math.hypot(dx, dy, dz);
     if (len < 0.8 || len > 1.2) return;
-    p.lastShot=t;
-    p.recentShot={
-      at:t, x:p.x, y:p.y+1.25, z:p.z,
-      dx:dx/len, dy:dy/len, dz:dz/len
-    };
-    socket.to(room.code).emit("playerShot", {
-      id:p.id, team:p.team,
-      x:p.recentShot.x, y:p.recentShot.y, z:p.recentShot.z,
-      dx:p.recentShot.dx, dy:p.recentShot.dy, dz:p.recentShot.dz
-    });
+    player.lastShot = t;
+    player.recentShot = { at: t, x: player.x, y: player.y + 1.25, z: player.z, dx: dx / len, dy: dy / len, dz: dz / len };
+    socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: player.recentShot.x, y: player.recentShot.y, z: player.recentShot.z, dx: player.recentShot.dx, dy: player.recentShot.dy, dz: player.recentShot.dz });
   });
 
-  socket.on("playerHit", data => {
-    const room = getRoom(socket);
-    const attacker = room && room.players.get(socket.id);
-    const target = room && room.players.get(String(data && data.targetId || ""));
-    if (!room || !room.started || !attacker || !target) return;
-    if (attacker.id === target.id || attacker.team === target.team) return;
-    const t=now(), shot=attacker.recentShot;
-    if (attacker.hp<=0 || target.hp<=0 || t-attacker.lastHit<120) return;
-    if (!shot || t-shot.at>900) return;
-    const vx=target.x-shot.x, vy=target.y+1-shot.y, vz=target.z-shot.z;
-    const distance=Math.hypot(vx,vy,vz);
-    if (distance>65 || distance<0.1) return;
-    const dot=(vx*shot.dx+vy*shot.dy+vz*shot.dz)/distance;
-    if (dot<0.72) return;
-    attacker.lastHit=t;
-    attacker.recentShot=null;
-    const raw=Number(data.damage);
-    const damage=Number.isFinite(raw)?Math.max(1,Math.min(70,raw)):1;
-    target.hp=Math.max(0,target.hp-damage);
-    io.to(target.id).emit("playerDamaged", {
-      id:target.id, hp:target.hp, damage, from:attacker.name
-    });
-    if (target.hp<=0) finishRound(room,attacker.team);
+  socket.on('playerHit', data => {
+    const room = roomFor(socket), attacker = room && room.players.get(socket.id);
+    const target = room && room.players.get(String(data && data.targetId || ''));
+    if (!room || !room.started || !attacker || !target || attacker.id === target.id || attacker.team === target.team) return;
+    const t = now();
+    if (attacker.hp <= 0 || target.hp <= 0 || t - attacker.lastHit < 120) return;
+    const shot = attacker.recentShot;
+    if (!shot || t - shot.at > 900) return;
+    const vx = target.x - shot.x, vy = target.y + 1 - shot.y, vz = target.z - shot.z;
+    const distance = Math.hypot(vx, vy, vz);
+    if (distance > 65 || distance < 0.1) return;
+    const dot = (vx * shot.dx + vy * shot.dy + vz * shot.dz) / distance;
+    if (dot < 0.72) return;
+    attacker.lastHit = t; attacker.recentShot = null;
+    const raw = Number(data.damage);
+    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(70, raw)) : 1;
+    target.hp = Math.max(0, target.hp - damage);
+    io.to(target.id).emit('playerDamaged', { id: target.id, hp: target.hp, damage, from: attacker.name });
+    if (target.hp <= 0) {
+      target.alive = false;
+      io.to(room.code).emit('playerEliminated', { id: target.id, by: attacker.id, team: target.team });
+      if (room.duel && !teamHasLivingCombatants(room, target.team)) {
+        finishDuelRound(room, attacker.team);
+      }
+    }
   });
 
-  socket.on("leaveRoom", () => leave(socket));
-  socket.on("disconnect", () => leave(socket));
+  // Client-side NPC hits are rate-limited and resolved by the server so every client sees the same health.
+  socket.on('botDamage', data => {
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || player.hp <= 0) return;
+    const t = now();
+    if (t - (player.lastBotDamage || 0) < 300) return;
+    player.lastBotDamage = t;
+    const raw = Number(data && data.damage);
+    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(7, Math.round(raw))) : 1;
+    player.hp = Math.max(0, player.hp - damage);
+    socket.emit('playerDamaged', { id: player.id, hp: player.hp, damage, from: 'BOT / ENVIRONMENT' });
+    if (player.hp <= 0) {
+      player.alive = false;
+      io.to(room.code).emit('playerEliminated', { id: player.id, by: 'BOT', team: player.team });
+      if (room.duel && !teamHasLivingCombatants(room, player.team)) {
+        finishDuelRound(room, player.team === 0 ? 1 : 0);
+      }
+    }
+  });
+
+  socket.on('botEliminated', data => {
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    const botId = String(data && data.id || '');
+    const bot = room && room.bots.find(candidate => candidate.id === botId);
+    if (!room || !room.started || !player || !bot || bot.alive === false || bot.team === player.team) return;
+    bot.alive = false;
+    bot.hp = 0;
+    io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team });
+    if (room.duel && !teamHasLivingCombatants(room, bot.team)) {
+      finishDuelRound(room, player.team);
+    }
+  });
+
+  socket.on('leaveRoom', () => removeRemoteRoomPlayer(socket));
+  socket.on('disconnect', () => {
+    cancelQueueForSocket(socket, 'A party member disconnected. Matchmaking cancelled.');
+    removeFromParty(socket);
+    removeRemoteRoomPlayer(socket);
+  });
 });
 
 const port = Number(process.env.PORT || 3000);
-server.listen(port, "0.0.0.0", () => {
-  console.log("CLASH ISLAND online server listening on " + port);
-});
+server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
+
+
+
+
