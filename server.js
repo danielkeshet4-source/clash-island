@@ -4,6 +4,11 @@
 
 
 
+
+
+
+
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -50,8 +55,13 @@ function makeCode() {
   return code;
 }
 function safeName(value) {
-  const s = String(value || 'PLAYER').replace(/[^a-zA-Z0-9_ -]/g, '').trim().slice(0, 16);
+  const s = String(value || 'PLAYER').replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 18);
   return s || 'PLAYER';
+}
+function cleanAppearance(value) {
+  const a = value && typeof value === 'object' ? value : {};
+  const color = typeof a.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(a.color) ? a.color.toLowerCase() : null;
+  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)) };
 }
 function modeConfig(mode) { return MODE_CONFIG[Number(mode)] || null; }
 function seatOffsetForSlot(playerSlot) {
@@ -63,7 +73,8 @@ function seatOffsetForSlot(playerSlot) {
 function publicPlayers(room) {
   return [...room.players.values()].map(p => ({
     id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: p.teamSlot || 0,
-    x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, hp: p.hp, alive: p.alive !== false
+    x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch,
+    appearance: p.appearance || cleanAppearance(null), weaponId: Number.isInteger(p.weaponId) ? p.weaponId : 0, weaponTier: Number.isInteger(p.weaponTier) ? p.weaponTier : 0, alive: p.alive !== false
   }));
 }
 function socketById(id) { return io.sockets.sockets.get(id); }
@@ -263,7 +274,7 @@ function createBotRoster(config, humanAssignments) {
       x = Math.cos(a) * radius;
       z = Math.sin(a) * radius;
     }
-    bots.push({ id: 'BOT_' + (i + 1), name: 'Bot ' + (i + 1), team, slot: humanAssignments.assignments.length + i, x, y: 0, z, hp: 100, alive: true });
+    bots.push({ id: 'BOT_' + (i + 1), name: 'Bot ' + (i + 1), team, slot: humanAssignments.assignments.length + i, x, y: 0, z, hp: 100, alive: true, appearance: cleanAppearance(null), weaponId: 1 + (i % 7), weaponTier: 2 });
   }
   return bots;
 }
@@ -286,6 +297,7 @@ function buildMatch(mode, tickets) {
       name: assignment.member.name,
       team: assignment.team,
       slot: assignment.slot, teamSlot: assignment.teamSlot || 0,
+      appearance: cleanAppearance(assignment.member.appearance), weaponId: 0, weaponTier: 0,
       hp: 100, alive: true, lastBotDamage: 0,
       x: config.duel ? duelX : (mode === 2 ? seatX : -230 + seatX),
       y: config.duel || mode === 2 ? 0 : 117,
@@ -294,7 +306,7 @@ function buildMatch(mode, tickets) {
       pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null
     };
     players.set(socket.id, p);
-    matchPlayers.push({ id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: assignment.teamSlot || 0, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, hp: p.hp });
+    matchPlayers.push({ id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: assignment.teamSlot || 0, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, appearance: p.appearance, weaponId: p.weaponId, weaponTier: p.weaponTier });
     socket.data.roomCode = roomCode;
     socket.data.queueTicketId = null;
     socket.data.queueMode = null;
@@ -395,7 +407,7 @@ function enqueueMatch(socket, data) {
   if (requestedPartyCode) {
     const party = parties.get(String(requestedPartyCode).toUpperCase());
     if (!party || party.hostId !== socket.id) return socket.emit('roomError', { message: 'Only the party leader can start matchmaking.' });
-    members = [...party.members.values()].map(member => ({ id: member.id, name: member.name }));
+    members = [...party.members.values()].map(member => ({ id: member.id, name: member.name, appearance: member.appearance || cleanAppearance(null) }));
     if (members.length > config.capacity) return socket.emit('roomError', { message: `This mode has room for ${config.capacity} players, but your party has ${members.length}.` });
     for (const member of members) {
       const memberSocket = socketById(member.id);
@@ -404,7 +416,7 @@ function enqueueMatch(socket, data) {
       }
     }
   } else {
-    members = [{ id: socket.id, name: safeName(data && data.name) }];
+    members = [{ id: socket.id, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) }];
   }
 
   const queue = getQueue(mode);
@@ -473,7 +485,7 @@ function finishDuelRound(room, winnerTeam) {
       bot.hp = 100;
       bot.alive = true;
     }
-    io.to(room.code).emit('roundStarted', { round: room.round, scores: room.scores });
+    io.to(room.code).emit('roundStarted', { round: room.round, scores: room.scores, players: publicPlayers(room) });
   }, 2800);
 }
 function teamHasLivingCombatants(room, team) {
@@ -493,7 +505,7 @@ io.on('connection', socket => {
     if (socket.data.partyCode) removeFromParty(socket);
     const code = makeCode();
     const party = { code, hostId: socket.id, members: new Map() };
-    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name) });
+    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
     parties.set(code, party);
     socket.data.partyCode = code;
     socket.join('party:' + code);
@@ -511,10 +523,20 @@ io.on('connection', socket => {
     }
     if (party.members.size >= PARTY_LIMIT) return socket.emit('partyError', { message: 'This group is full (4 players maximum).' });
     if (socket.data.partyCode) removeFromParty(socket);
-    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name) });
+    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
     socket.data.partyCode = code;
     socket.join('party:' + code);
     socket.emit('partyJoined', partySnapshot(party));
+    emitParty(party);
+  });
+
+  socket.on('updatePartyAppearance', data => {
+    const code = socket.data.partyCode;
+    const party = code && parties.get(code);
+    const member = party && party.members.get(socket.id);
+    if (!member) return;
+    if (data && data.name) member.name = safeName(data.name);
+    member.appearance = cleanAppearance(data && data.appearance);
     emitParty(party);
   });
 
@@ -530,7 +552,7 @@ io.on('connection', socket => {
     if (roomFor(socket)) removeRemoteRoomPlayer(socket);
     const code = makeCode();
     const room = { code, mode, capacity: config.capacity, teamSize: config.teamSize, duel: true, hostId: socket.id, started: false, round: 1, scores: [0, 0], players: new Map(), bots: [], resetTimer: null };
-    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null });
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null });
     rooms.set(code, room); socket.join(code); socket.data.roomCode = code;
     socket.emit('roomCreated', { code, mode, capacity: room.capacity, hostId: socket.id, started: false, players: [...room.players.values()] });
   });
@@ -541,7 +563,7 @@ io.on('connection', socket => {
     if (room.players.size >= room.capacity) return socket.emit('roomError', { message: 'That room is full.' });
     if (roomFor(socket)) removeRemoteRoomPlayer(socket);
     const slot = room.players.size;
-    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null });
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null });
     socket.join(code); socket.data.roomCode = code;
     socket.emit('roomJoined', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
     io.to(code).emit('roomUpdate', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
@@ -585,9 +607,16 @@ io.on('connection', socket => {
     player.x = nx; player.y = ny; player.z = nz;
     player.yaw = Math.max(-Math.PI * 4, Math.min(Math.PI * 4, yaw));
     player.pitch = Math.max(-1.5, Math.min(1.5, pitch));
+    if (data.name) player.name = safeName(data.name);
+    if (data.appearance) player.appearance = cleanAppearance(data.appearance);
+    const weaponId = Number(data.weaponId);
+    if (Number.isInteger(weaponId) && weaponId >= -1 && weaponId <= 8) player.weaponId = weaponId;
+    const weaponTier = Number(data.weaponTier);
+    if (Number.isInteger(weaponTier) && weaponTier >= 0 && weaponTier <= 2) player.weaponTier = weaponTier;
     io.to(room.code).emit('playerState', {
       id: player.id, name: player.name, team: player.team, slot: player.slot, teamSlot: player.teamSlot || 0,
-      x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, hp: player.hp
+      x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, walking: !!data.walking,
+      appearance: player.appearance, weaponId: player.weaponId, weaponTier: player.weaponTier
     });
   });
 
@@ -601,9 +630,15 @@ io.on('connection', socket => {
     if (len < 0.8 || len > 1.2) return;
     const weaponId = Number(data.weaponId);
     const range = WEAPON_RANGES[weaponId] || 80;
+    const rightX = Math.cos(player.yaw || 0), rightZ = -Math.sin(player.yaw || 0);
+    const defaultOrigin = { x: player.x + rightX * .4 + (dx / len) * .48, y: player.y + 1.34 + (dy / len) * .48, z: player.z + rightZ * .4 + (dz / len) * .48 };
+    const supplied = { x: n(data.x), y: n(data.y), z: n(data.z) };
+    const originGap = Math.hypot(supplied.x - player.x, supplied.y - (player.y + 1.34), supplied.z - player.z);
+    const origin = originGap <= 3.0 ? supplied : defaultOrigin;
     player.lastShot = t;
-    player.recentShot = { at: t, x: player.x, y: player.y + 1.25, z: player.z, dx: dx / len, dy: dy / len, dz: dz / len, range };
-    socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: player.recentShot.x, y: player.recentShot.y, z: player.recentShot.z, dx: player.recentShot.dx, dy: player.recentShot.dy, dz: player.recentShot.dz, range });
+    player.recentShot = { at: t, x: origin.x, y: origin.y, z: origin.z, dx: dx / len, dy: dy / len, dz: dz / len, range };
+    const shotColors = {1:0xffd36b,2:0xffa34a,3:0x7be7ff,4:0xff6b6b,5:0xffe08a,6:0x9af0c8,7:0xff9a55};
+    socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: origin.x, y: origin.y, z: origin.z, dx: player.recentShot.dx, dy: player.recentShot.dy, dz: player.recentShot.dz, range, weaponId, color: shotColors[weaponId] || 0xffd36b });
   });
 
   socket.on('playerHit', data => {
@@ -678,6 +713,16 @@ io.on('connection', socket => {
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
+
+
+
+
+
+
+
+
+
+
 
 
 
