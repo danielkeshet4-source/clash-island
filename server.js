@@ -9,6 +9,9 @@
 
 
 
+
+
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -74,6 +77,8 @@ function publicPlayers(room) {
   return [...room.players.values()].map(p => ({
     id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: p.teamSlot || 0,
     x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch,
+    walking: !!p.walking, moveSpeed: Number.isFinite(p.moveSpeed) ? p.moveSpeed : 0,
+    phase: p.phase || 'ground', aiming: !!p.aiming,
     appearance: p.appearance || cleanAppearance(null), weaponId: Number.isInteger(p.weaponId) ? p.weaponId : 0, weaponTier: Number.isInteger(p.weaponTier) ? p.weaponTier : 0, alive: p.alive !== false
   }));
 }
@@ -298,7 +303,7 @@ function buildMatch(mode, tickets) {
       team: assignment.team,
       slot: assignment.slot, teamSlot: assignment.teamSlot || 0,
       appearance: cleanAppearance(assignment.member.appearance), weaponId: 0, weaponTier: 0,
-      hp: 100, alive: true, lastBotDamage: 0,
+      hp: 100, alive: true, lastBotDamage: 0, walking: false, moveSpeed: 0, phase: 'ground', aiming: false,
       x: config.duel ? duelX : (mode === 2 ? seatX : -230 + seatX),
       y: config.duel || mode === 2 ? 0 : 117,
       z: config.duel ? (assignment.team === 0 ? 24 : -24) : (mode === 2 ? seatZ : -10 + seatZ),
@@ -613,9 +618,16 @@ io.on('connection', socket => {
     if (Number.isInteger(weaponId) && weaponId >= -1 && weaponId <= 8) player.weaponId = weaponId;
     const weaponTier = Number(data.weaponTier);
     if (Number.isInteger(weaponTier) && weaponTier >= 0 && weaponTier <= 2) player.weaponTier = weaponTier;
+    player.walking = !!data.walking;
+    const moveSpeed = Number(data.moveSpeed);
+    player.moveSpeed = Number.isFinite(moveSpeed) ? Math.max(0, Math.min(1.5, moveSpeed)) : (player.walking ? 1 : 0);
+    const phases = new Set(['ground','swim','fall','glide','jump']);
+    player.phase = phases.has(data.phase) ? data.phase : 'ground';
+    player.aiming = !!data.aiming;
     io.to(room.code).emit('playerState', {
       id: player.id, name: player.name, team: player.team, slot: player.slot, teamSlot: player.teamSlot || 0,
-      x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, walking: !!data.walking,
+      x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch,
+      walking: player.walking, moveSpeed: player.moveSpeed, phase: player.phase, aiming: player.aiming,
       appearance: player.appearance, weaponId: player.weaponId, weaponTier: player.weaponTier
     });
   });
@@ -626,19 +638,33 @@ io.on('connection', socket => {
     const t = now();
     if (t - player.lastShot < 110 || player.hp <= 0) return;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
-    const dx = n(data.dx), dy = n(data.dy), dz = n(data.dz), len = Math.hypot(dx, dy, dz);
-    if (len < 0.8 || len > 1.2) return;
+    const suppliedDx = n(data.dx), suppliedDy = n(data.dy), suppliedDz = n(data.dz);
+    const suppliedLen = Math.hypot(suppliedDx, suppliedDy, suppliedDz);
+    if (suppliedLen < 0.8 || suppliedLen > 1.2) return;
+    const hasAimAngles = Number.isFinite(Number(data.aimYaw)) && Number.isFinite(Number(data.aimPitch));
+    const aimYaw = hasAimAngles ? Math.max(-Math.PI * 4, Math.min(Math.PI * 4, Number(data.aimYaw))) : player.yaw;
+    const aimPitch = hasAimAngles ? Math.max(-1.48, Math.min(1.38, Number(data.aimPitch))) : player.pitch;
+    const aimCos = Math.cos(aimPitch);
+    const direction = hasAimAngles || Number.isFinite(aimYaw)
+      ? { x: -Math.sin(aimYaw || 0) * aimCos, y: Math.sin(aimPitch || 0), z: -Math.cos(aimYaw || 0) * aimCos }
+      : { x: suppliedDx / suppliedLen, y: suppliedDy / suppliedLen, z: suppliedDz / suppliedLen };
+    const dirLen = Math.hypot(direction.x, direction.y, direction.z) || 1;
+    direction.x /= dirLen; direction.y /= dirLen; direction.z /= dirLen;
     const weaponId = Number(data.weaponId);
+    if (!Number.isInteger(weaponId) || weaponId < 1 || weaponId > 7) return;
+    const weaponTier = Number(data.weaponTier);
+    if (Number.isInteger(weaponTier) && weaponTier >= 0 && weaponTier <= 2) player.weaponTier = weaponTier;
+    player.weaponId = weaponId;
     const range = WEAPON_RANGES[weaponId] || 80;
-    const rightX = Math.cos(player.yaw || 0), rightZ = -Math.sin(player.yaw || 0);
-    const defaultOrigin = { x: player.x + rightX * .4 + (dx / len) * .48, y: player.y + 1.34 + (dy / len) * .48, z: player.z + rightZ * .4 + (dz / len) * .48 };
+    const rightX = Math.cos(aimYaw || 0), rightZ = -Math.sin(aimYaw || 0);
+    const defaultOrigin = { x: player.x + rightX * .4 + direction.x * .48, y: player.y + 1.34 + direction.y * .48, z: player.z + rightZ * .4 + direction.z * .48 };
     const supplied = { x: n(data.x), y: n(data.y), z: n(data.z) };
     const originGap = Math.hypot(supplied.x - player.x, supplied.y - (player.y + 1.34), supplied.z - player.z);
     const origin = originGap <= 3.0 ? supplied : defaultOrigin;
     player.lastShot = t;
-    player.recentShot = { at: t, x: origin.x, y: origin.y, z: origin.z, dx: dx / len, dy: dy / len, dz: dz / len, range };
+    player.recentShot = { at: t, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range };
     const shotColors = {1:0xffd36b,2:0xffa34a,3:0x7be7ff,4:0xff6b6b,5:0xffe08a,6:0x9af0c8,7:0xff9a55};
-    socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: origin.x, y: origin.y, z: origin.z, dx: player.recentShot.dx, dy: player.recentShot.dy, dz: player.recentShot.dz, range, weaponId, color: shotColors[weaponId] || 0xffd36b });
+    socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, weaponTier: player.weaponTier, color: shotColors[weaponId] || 0xffd36b });
   });
 
   socket.on('playerHit', data => {
@@ -713,6 +739,11 @@ io.on('connection', socket => {
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
+
+
+
+
+
 
 
 
