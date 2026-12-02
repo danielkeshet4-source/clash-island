@@ -2,6 +2,8 @@
 
 
 
+
+
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
@@ -2009,17 +2011,38 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     const p=netPlayers.get(id);if(!p)return;
     scene.remove(p.mesh);const i=T.indexOf(p.mesh);if(i>=0)T.splice(i,1);netPlayers.delete(id);
   };
+  const seatOffsetForSlot=playerSlot=>{
+    // Four columns x three rows, with enough space for character capsules.
+    const col=Math.max(0,Number(playerSlot)||0)%4;
+    const row=Math.floor(Math.max(0,Number(playerSlot)||0)/4);
+    return {x:(col-1.5)*4.0,z:(row-1)*4.0};
+  };
   const applyRemoteState=d=>{
-    if(!started||d.id===sock.id)return;
+    if(!started||!d||!d.id||d.id===sock.id)return;
+    const x=Number.isFinite(Number(d.x))?Number(d.x):0;
+    const y=Number.isFinite(Number(d.y))?Number(d.y):0;
+    const z=Number.isFinite(Number(d.z))?Number(d.z):0;
+    const yaw=Number.isFinite(Number(d.yaw))?Number(d.yaw):0;
+    const remoteTeam=Number.isFinite(Number(d.team))?Number(d.team):1;
     let p=netPlayers.get(d.id);
     if(!p){
-      const mesh=char(d.team===team?0x278dff:0xff526c,1);
-      mesh.position.set(Number(d.x)||0,Number(d.y)||0,Number(d.z)||0);
-      const ref={type:'netplayer',playerId:d.id,team:d.team,hp:d.hp||100,m:mesh};
+      const mesh=char(remoteTeam===team?0x278dff:0xff526c,1);
+      mesh.position.set(x,y,z);
+      mesh.rotation.y=yaw;
+      mesh.visible=true;
+      const ref={type:'netplayer',playerId:d.id,team:remoteTeam,hp:Number(d.hp)||100,m:mesh};
       mesh.userData.ref=ref;scene.add(mesh);T.push(mesh);
-      p={mesh,ref,team:d.team,target:null};netPlayers.set(d.id,p);
+      p={mesh,ref,team:remoteTeam,target:null,lastSeen:Date.now()};netPlayers.set(d.id,p);
     }
-    p.team=d.team;p.ref.team=d.team;p.ref.hp=Number(d.hp)||100;p.target=d;
+    p.team=remoteTeam;p.ref.team=remoteTeam;p.ref.hp=Number(d.hp)||100;
+    p.target={...d,x,y,z,yaw,team:remoteTeam};p.lastSeen=Date.now();
+    p.mesh.visible=true;
+  };
+  const applyRemoteRoster=d=>{
+    if(!started||!d||!Array.isArray(d.players))return;
+    const rosterIds=new Set(d.players.map(p=>p.id));
+    for(const remote of d.players)applyRemoteState(remote);
+    for(const id of [...netPlayers.keys()])if(!rosterIds.has(id))removeRemote(id);
   };
   const connect=()=>{
     if(sock)return sock;
@@ -2047,7 +2070,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
       aliveHumans.clear();for(const p of roster)aliveHumans.set(p.id,Number(p.team)||0);
       const mine=roster.find(p=>p.id===sock.id);
       team=mine?Number(mine.team)||0:0;slot=mine?Number(mine.slot)||0:0;teamSlot=mine?Number(mine.teamSlot)||0:0;
-      const seatCol=slot%6,seatRow=Math.floor(slot/6);netSeatOffset={x:(seatCol-2.5)*1.8,z:seatRow*2.4};window.icNetSeatOffset=netSeatOffset;
+      netSeatOffset=seatOffsetForSlot(slot);window.icNetSeatOffset=netSeatOffset;
       window.icNetTeam=team;window.icNetActive=true;
       window.icNetMatchBots=Array.isArray(d.bots)?d.bots:[];
       window.icNetHumanCount=Number(d.humanCount)||roster.length||1;
@@ -2058,10 +2081,14 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
       M=MD[roomMode]||MD[0];refreshModePicker();
       partyPanel.classList.remove('show');
       start();if(M.duel)placeAtSpawn();else if(M.training){me.set(netSeatOffset.x,0,netSeatOffset.z);meG.position.copy(me)}
-      for(const remote of roster)if(remote.id!==sock.id)applyRemoteState(remote);
+      applyRemoteRoster({players:roster});
+      // Request a fresh authoritative roster after both clients have entered play.
+      const thisMatch=roomCode;
+      setTimeout(()=>{if(sock&&sock.connected&&started&&roomCode===thisMatch)sock.emit('requestRoster')},300);
       $('al').textContent=window.icNetAliveHumanCount+window.icNetMatchBots.length;
       toast('MATCH FOUND · '+M.n+(window.icNetMatchBots.length?' · '+window.icNetMatchBots.length+' BOTS':'') );
     });
+    sock.on('playerRoster',applyRemoteRoster);
     sock.on('playerState',applyRemoteState);
     sock.on('playerLeft',d=>{
       if(aliveHumans.has(d.id)){aliveHumans.delete(d.id);window.icNetAliveHumanCount=aliveHumans.size;window.icNetAliveHumanTeams=[...aliveHumans.values()];}
@@ -2099,7 +2126,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   const placeAtSpawn=()=>{
     const teamSize=roomMode===5?1:2;
     const localIndex=teamSlot%teamSize;
-    const x=teamSize===1?0:(localIndex===0?-7:7);
+    const x=teamSize===1?0:(localIndex===0?-9:9);
     const z=team===0?24:-24;
     me.set(x,0,z);meG.position.copy(me);yaw=team===0?0:Math.PI;pitch=.12;
     meG.rotation.y=yaw;window.icNetTeam=team;
@@ -2179,6 +2206,48 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
 #lk-sk .skin-choice{min-width:120px!important;width:120px!important}
 #lk-sk .skin-choice small{font-size:9px!important}
 </style>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
