@@ -12,6 +12,8 @@
 
 
 
+
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -484,6 +486,7 @@ function finishDuelRound(room, winnerTeam) {
       player.lastShot = 0;
       player.lastHit = 0;
       player.lastBotDamage = 0;
+      player.lastMedkitAt = 0;
       player.recentShot = null;
     }
     for (const bot of room.bots) {
@@ -593,7 +596,7 @@ io.on('connection', socket => {
     const room = roomFor(socket), player = room && room.players.get(socket.id);
     if (!room || !room.started || !player || !data) return;
     const t = now();
-    if (t - player.lastState < 50) return;
+    if (t - player.lastState < 40) return;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const nx = n(data.x), ny = n(data.y), nz = n(data.z), yaw = n(data.yaw), pitch = n(data.pitch);
     if (![nx, ny, nz, yaw, pitch].every(Number.isFinite)) return;
@@ -694,6 +697,23 @@ io.on('connection', socket => {
     }
   });
 
+  // Medkits heal on the server so a client's local HP display cannot jump back
+  // to an older server value on the next hit. The client waits for its 3.5s use animation.
+  socket.on('useMedkit', () => {
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || player.alive === false || player.hp <= 0) return;
+    const t = now();
+    if (t - (player.lastMedkitAt || 0) < 3000) {
+      socket.emit('playerHealed', { id: player.id, hp: player.hp, amount: 0, accepted: false });
+      return;
+    }
+    player.lastMedkitAt = t;
+    const before = player.hp;
+    player.hp = Math.min(100, Math.max(0, player.hp) + 100);
+    socket.emit('playerHealed', { id: player.id, hp: player.hp, amount: player.hp - before, accepted: true });
+  });
+
   // Client-side NPC hits are rate-limited and resolved by the server so every client sees the same health.
   socket.on('botDamage', data => {
     const room = roomFor(socket);
@@ -739,8 +759,6 @@ io.on('connection', socket => {
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
-
-
 
 
 
