@@ -1000,8 +1000,8 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
     const base=g.userData.heldWeaponBase||new THREE.Vector3(.34,1.13,-.33);
     held.position.y=base.y+bob*.55-kick*.035;
     held.rotation.x+=(pitch+kick*.18-held.rotation.x)*blend;
-    held.rotation.y+=(0-held.rotation.y)*blend;
-    held.rotation.z+=(0-held.rotation.z)*blend;
+    held.rotation.y+=((Number(g.userData.heldWeaponYaw)||.42)-held.rotation.y)*blend;
+    held.rotation.z+=((Number(g.userData.heldWeaponYaw)===.15?0:-.025)-held.rotation.z)*blend;
   }
 }
 function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x1d1560);cam.fov=45;cam.updateProjectionMatrix()}
@@ -1087,9 +1087,24 @@ function setAvatarHeldWeapon(g,weaponId,tier){
   }
   let held=null;
   if(id>=1&&id<=7){
-    // buildGun faces local -Z, matching the rabbit's forward direction.
-    held=buildGun(id,false);held.setTier(q);held.scale.setScalar(.58);
-    held.position.set(.34,1.13,-.33);held.rotation.set(0,0,0);
+    // Use the detailed arsenal model but scale/offset it for the third-person rabbit.
+    held=buildGun(id,false);
+    held.setTier(q);
+    held.scale.set(.96,.88,.82);
+    held.position.set(.51,1.04,-.48);
+    held.rotation.set(0,.42,-.025);
+    // A subtle outer receiver rail keeps dark guns readable against the navy outfit.
+    const railMat=new THREE.MeshStandardMaterial({color:0x8b9bad,metalness:.72,roughness:.32,emissive:0x101820,emissiveIntensity:.24});
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.026,.025,.40),railMat);
+    rail.position.set(.068,.075,-.12);
+    rail.castShadow=true;
+    held.add(rail);
+    const accentMat=new THREE.MeshStandardMaterial({color:0xd5ad58,metalness:.62,roughness:.34,emissive:0x392609,emissiveIntensity:.2});
+    const accent=new THREE.Mesh(new THREE.BoxGeometry(.018,.018,.20),accentMat);
+    accent.position.set(.083,.038,-.20);
+    held.add(accent);
+    held.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
+    g.userData.heldWeaponYaw=.42;
   }else if(id===8){
     held=new THREE.Group();
     const pouch=new THREE.Mesh(new THREE.BoxGeometry(.30,.24,.13),new THREE.MeshStandardMaterial({color:0x34452e,roughness:.85}));
@@ -1098,14 +1113,16 @@ function setAvatarHeldWeapon(g,weaponId,tier){
     const crossV=new THREE.Mesh(new THREE.BoxGeometry(.055,.17,.014),crossMat);
     const crossH=new THREE.Mesh(new THREE.BoxGeometry(.17,.055,.014),crossMat);
     crossV.position.z=-.073;crossH.position.z=-.074;held.add(crossV,crossH);
-    held.position.set(.34,1.12,-.32);
+    held.position.set(.48,1.02,-.42);
+    g.userData.heldWeaponYaw=.15;
   }else if(id===0){
     held=new THREE.Group();
     const handle=new THREE.Mesh(new THREE.CylinderGeometry(.025,.03,.62,10),new THREE.MeshStandardMaterial({color:0x80552f,roughness:.8}));
     handle.rotation.z=-.28;handle.position.y=-.02;held.add(handle);
     const head=new THREE.Mesh(new THREE.BoxGeometry(.30,.13,.10),new THREE.MeshStandardMaterial({color:0xaeb8c4,metalness:.65,roughness:.32}));
     head.position.set(0,.28,0);held.add(head);
-    held.position.set(.34,1.12,-.28);
+    held.position.set(.48,1.02,-.38);
+    g.userData.heldWeaponYaw=.08;
   }
   if(held){g.add(held);g.userData.heldWeapon=held;g.userData.heldWeaponBase=held.position.clone()}
   g.userData.heldWeaponSignature=sig;
@@ -1876,7 +1893,7 @@ function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window
     return;
   }
   if(r.type==='bot'){r.fl=.1;r.m.body.material.emissive.setHex(0xaa2222)}
-  if(r.type==='bot'){const hs=p.y-r.m.position.y>1.5,dd=hs?dmg*2:dmg;r.hp-=dd;dn(dd,hs?'#ffd23f':'#fff');$('cross').classList.add('hit');setTimeout(()=>$('cross').classList.remove('hit'),90);if(r.hp<=0){elims++;$('el').textContent=elims;toast('ELIMINATED A PLAYER');botDie(r)}}
+  if(r.type==='bot'){const hs=p.y-r.m.position.y>1.5,dd=hs?dmg*2:dmg;dn(dd,hs?'#ffd23f':'#fff');$('cross').classList.add('hit');setTimeout(()=>$('cross').classList.remove('hit'),90);if(window.icNetActive&&r.id&&!String(r.id).startsWith('LOCAL_BOT_')){if(window.icNetDamageBot)window.icNetDamageBot(r.id,dd,!!pick)}else{r.hp-=dd;if(r.hp<=0){elims++;$('el').textContent=elims;toast('ELIMINATED A PLAYER');botDie(r)}}}
   else if(r.type==='tree'){if(pick){mats[0]+=15;toast('+15 WOOD')}r.hp-=pick?1:.2;r.m.scale.multiplyScalar(.95);if(r.hp<=0)kill(r)}
   else if(r.type==='rock'){if(pick){mats[1]+=10;toast('+10 STONE')}}
   else if(r.type==='crate'){r.hp-=pick?2:1;if(r.hp<=0){wood+=30;toast('+30 WOOD');kill(r)}}
@@ -2254,6 +2271,10 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
       $('al').textContent=String((window.icNetAliveHumanCount||0)+bots.length);
       if(aliveHumans.has(sock.id)&&window.icNetCheckVictory)window.icNetCheckVictory();
     });
+    sock.on('botHealthUpdate',d=>{
+      const bot=bots.find(item=>item.id===d.id);
+      if(bot){bot.hp=cl(Number(d.hp)||0,0,100);bot.hitFlash=.12;if(bot.m&&bot.m.body&&bot.m.body.material&&bot.m.body.material.emissive){bot.m.body.material.emissive.setHex(0x5c1720);setTimeout(()=>{if(bot.m&&bot.m.body&&bot.m.body.material&&bot.m.body.material.emissive)bot.m.body.material.emissive.setHex(0x000000)},110)}}
+    });
     sock.on('botEliminated',d=>{
       const bot=bots.find(item=>item.id===d.id);
       if(bot)botDie(bot,true);
@@ -2336,6 +2357,10 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   window.icNetHeal=()=>{
     if(started&&sock&&sock.connected)sock.emit('useMedkit');
   };
+  window.icNetDamageBot=(id,damage,melee=false)=>{
+    if(!started||!sock||!sock.connected||!id)return;
+    sock.emit('botHit',{id:String(id),damage:Math.min(120,Math.max(1,Number(damage)||1)),melee:!!melee});
+  };
   window.icNetBotEliminated=id=>{
     if(started&&sock&&sock.connected&&id)sock.emit('botEliminated',{id:String(id)});
   };
@@ -2416,13 +2441,6 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
 #lk-sk .skin-choice{min-width:120px!important;width:120px!important}
 #lk-sk .skin-choice small{font-size:9px!important}
 </style>
-
-
-
-
-
-
-
 
 
 
