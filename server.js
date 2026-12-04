@@ -4,16 +4,798 @@
 
 
 
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const path = require('path');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',') : '*' },
+  pingInterval: 25000,
+  pingTimeout: 20000
+});
+
+// The game files (index.html, server.js, package.json) live in the repository root.
+app.use(express.static(__dirname));
+app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-online' }));
+
+const WAIT_MS = 20000;
+const PARTY_LIMIT = 4;
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const WEAPON_RANGES = { 1: 200, 2: 55, 3: 140, 4: 360, 5: 150, 6: 260, 7: 180 };
+const rooms = new Map();
+const parties = new Map();
+const queues = new Map();
+const now = () => Date.now();
+
+// Mode IDs match the game mode picker in index.html.
+const MODE_CONFIG = {
+  0: { name: 'SOLO', capacity: 12, teamSize: 1, duel: false },
+  1: { name: 'DUO', capacity: 12, teamSize: 2, duel: false },
+  2: { name: 'TRAINING', capacity: 9, teamSize: 1, duel: false },
+  3: { name: 'TRIO', capacity: 12, teamSize: 3, duel: false },
+  4: { name: 'SQUAD', capacity: 12, teamSize: 4, duel: false },
+  5: { name: '1V1 ARENA', capacity: 2, teamSize: 1, duel: true },
+  6: { name: '2V2 ARENA', capacity: 4, teamSize: 2, duel: true }
+};
+
+function makeCode() {
+  let code;
+  do {
+    code = Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+  } while (rooms.has(code) || parties.has(code));
+  return code;
+}
+function safeName(value) {
+  const s = String(value || 'PLAYER').replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 18);
+  return s || 'PLAYER';
+}
+function cleanAppearance(value) {
+  const a = value && typeof value === 'object' ? value : {};
+  const color = typeof a.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(a.color) ? a.color.toLowerCase() : null;
+  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)) };
+}
+function cleanInventorySnapshot(raw) {
+  const value = raw && typeof raw === 'object' ? raw : {};
+  const int = (v, min, max, fallback = 0) => Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Math.floor(Number(v)))) : fallback;
+  const slots = (Array.isArray(value.slots) ? value.slots : []).slice(0, 5).map(item => {
+    if (!item || typeof item !== 'object') return null;
+    const id = int(item.id, 1, 8, 0);
+    if (!id) return null;
+    return { id, tier: int(item.tier, 0, 2), mag: int(item.mag, 0, 500), res: int(item.res, 0, 2000) };
+  });
+  const backpack = (Array.isArray(value.backpack) ? value.backpack : []).slice(0, 15).map(item => {
+    if (!item || Number(item.id) !== 8) return null;
+    return { id: 8, mag: int(item.mag, 1, 3, 1) };
+  });
+  const ammoStock = Array(8).fill(0);
+  if (Array.isArray(value.ammoStock)) for (let i = 1; i <= 7; i++) ammoStock[i] = int(value.ammoStock[i], 0, 5000);
+  const mats = [0, 1, 2].map(i => int(Array.isArray(value.mats) ? value.mats[i] : 0, 0, 9999));
+  return { slots, backpack, ammoStock, mats };
+}
+function inventoryToLootItems(inventory) {
+  const inv = cleanInventorySnapshot(inventory);
+  const items = [];
+  const addMedkits = count => { for (let i = 0; i < Math.min(6, Math.max(0, count)); i++) items.push({ k: 'h', a: 0, rt: 0, amt: 1 }); };
+  for (const slot of inv.slots) {
+    if (!slot) continue;
+    if (slot.id >= 1 && slot.id <= 7) items.push({ k: 'w', a: slot.id, rt: slot.tier, mag: slot.mag, res: slot.res });
+    else if (slot.id === 8) addMedkits(slot.mag || 1);
+  }
+  for (const item of inv.backpack) if (item && item.id === 8) addMedkits(item.mag || 1);
+  for (let id = 1; id <= 7; id++) if (inv.ammoStock[id] > 0) items.push({ k: 'a', a: id, rt: 0, amt: inv.ammoStock[id] });
+  for (let id = 0; id < 3; id++) if (inv.mats[id] > 0) items.push({ k: 'm', a: id, rt: 0, amt: inv.mats[id] });
+  return items.slice(0, 32);
+}
+const BOT_CLIP = { 1: 30, 2: 8, 3: 30, 4: 1, 5: 24, 6: 5, 7: 100 };
+const BOT_RESERVE = { 1: 75, 2: 24, 3: 90, 4: 12, 5: 48, 6: 15, 7: 180 };
+function makeBotInventory(weaponId, weaponTier, index) {
+  const ammoStock = Array(8).fill(0);
+  const slots = [{ id: weaponId, tier: weaponTier, mag: BOT_CLIP[weaponId] || 20, res: BOT_RESERVE[weaponId] || 40 }];
+  if (index % 2 === 0) slots.push({ id: 8, tier: 0, mag: 1, res: 0 });
+  return cleanInventorySnapshot({ slots, backpack: [], ammoStock, mats: [0, 0, 0] });
+}
+function emitLootDrop(room, source, ownerId, position, inventory) {
+  const items = inventoryToLootItems(inventory);
+  if (!items.length) return;
+  const x = Number(position && position.x) || 0;
+  const y = Number(position && position.y) || 0;
+  const z = Number(position && position.z) || 0;
+  io.to(room.code).emit('lootDropped', {
+    dropId: `${room.code}:${source}:${ownerId}:${now()}`,
+    source, ownerId, x, y, z, items
+  });
+}
+function dropPlayerLoot(room, player) {
+  if (!player || player.lootDropped) return;
+  player.lootDropped = true;
+  emitLootDrop(room, 'player', player.id, player, player.inventory);
+}
+function dropBotLoot(room, bot) {
+  if (!bot || bot.lootDropped) return;
+  bot.lootDropped = true;
+  emitLootDrop(room, 'bot', bot.id, bot, bot.inventory);
+}
+function modeConfig(mode) { return MODE_CONFIG[Number(mode)] || null; }
+function seatOffsetForSlot(playerSlot) {
+  const slot = Math.max(0, Number(playerSlot) || 0);
+  const col = slot % 4;
+  const row = Math.floor(slot / 4);
+  return { x: (col - 1.5) * 4.0, z: (row - 1) * 4.0 };
+}
+function publicPlayers(room) {
+  return [...room.players.values()].map(p => ({
+    id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: p.teamSlot || 0,
+    x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch,
+    walking: !!p.walking, moveSpeed: Number.isFinite(p.moveSpeed) ? p.moveSpeed : 0,
+    phase: p.phase || 'ground', aiming: !!p.aiming,
+    appearance: p.appearance || cleanAppearance(null), weaponId: Number.isInteger(p.weaponId) ? p.weaponId : 0, weaponTier: Number.isInteger(p.weaponTier) ? p.weaponTier : 0, alive: p.alive !== false
+  }));
+}
+function socketById(id) { return io.sockets.sockets.get(id); }
+function roomFor(socket) { return socket.data.roomCode ? rooms.get(socket.data.roomCode) : null; }
+function emitRoom(room) {
+  io.to(room.code).emit('roomUpdate', {
+    code: room.code, mode: room.mode, capacity: room.capacity,
+    started: room.started, players: [...room.players.values()].map(p => ({
+      id: p.id, name: p.name, team: p.team, slot: p.slot
+    }))
+  });
+}
+function removeRemoteRoomPlayer(socket) {
+  const room = roomFor(socket);
+  if (!room) return;
+  room.players.delete(socket.id);
+  socket.leave(room.code);
+  socket.data.roomCode = null;
+  io.to(room.code).emit('playerLeft', { id: socket.id });
+  io.to(room.code).emit('serverNotice', { message: 'A player left the match.' });
+  if (room.players.size === 0) {
+    clearTimeout(room.resetTimer);
+    rooms.delete(room.code);
+    return;
+  }
+  if (room.hostId === socket.id) room.hostId = room.players.keys().next().value;
+  emitRoom(room);
+}
+function removeFromParty(socket, notify = true) {
+  const code = socket.data.partyCode;
+  if (!code) return;
+  const party = parties.get(code);
+  socket.data.partyCode = null;
+  socket.leave('party:' + code);
+  if (!party) return;
+  party.members.delete(socket.id);
+  if (party.members.size === 0) {
+    parties.delete(code);
+    return;
+  }
+  if (party.hostId === socket.id) party.hostId = party.members.keys().next().value;
+  if (notify) emitParty(party);
+}
+function partySnapshot(party) {
+  return {
+    code: party.code,
+    hostId: party.hostId,
+    members: [...party.members.values()].map(m => ({ id: m.id, name: m.name }))
+  };
+}
+function emitParty(party) { io.to('party:' + party.code).emit('partyUpdate', partySnapshot(party)); }
+function getQueue(mode) {
+  if (!queues.has(mode)) queues.set(mode, { entries: [], timer: null, startedAt: 0, deadline: 0 });
+  return queues.get(mode);
+}
+function clearQueueTimer(queue) {
+  if (queue.timer) clearTimeout(queue.timer);
+  queue.timer = null;
+}
+function queuedMemberCount(queue) {
+  return queue.entries.reduce((sum, ticket) => sum + ticket.members.length, 0);
+}
+function emitQueueStatus(mode, queue) {
+  const config = modeConfig(mode);
+  if (!queue || !config) return;
+  const payload = {
+    mode,
+    modeName: config.name,
+    waitMs: WAIT_MS,
+    deadline: queue.deadline || (now() + WAIT_MS),
+    queueSize: queuedMemberCount(queue),
+    capacity: config.capacity
+  };
+  for (const ticket of queue.entries) {
+    for (const member of ticket.members) {
+      const socket = socketById(member.id);
+      if (socket && socket.connected && socket.data.queueTicketId === ticket.id) {
+        socket.emit('queueStatus', payload);
+      }
+    }
+  }
+}
+function armQueueTimer(mode, queue) {
+  clearQueueTimer(queue);
+  queue.startedAt = now();
+  queue.deadline = queue.startedAt + WAIT_MS;
+  queue.timer = setTimeout(() => flushQueue(mode, true), WAIT_MS);
+  emitQueueStatus(mode, queue);
+}
+function removeTicket(ticket, reason) {
+  const queue = queues.get(ticket.mode);
+  if (queue) {
+    queue.entries = queue.entries.filter(t => t.id !== ticket.id);
+    if (!queue.entries.length) {
+      clearQueueTimer(queue);
+      queue.startedAt = 0;
+      queue.deadline = 0;
+    }
+  }
+  for (const member of ticket.members) {
+    const s = socketById(member.id);
+    if (s && s.data.queueTicketId === ticket.id) {
+      s.data.queueTicketId = null;
+      s.data.queueMode = null;
+      if (reason) s.emit('queueCancelled', { message: reason });
+    }
+  }
+  if (queue && queue.entries.length) emitQueueStatus(ticket.mode, queue);
+}
+function cancelQueueForSocket(socket, reason = 'Queue cancelled.') {
+  const ticketId = socket.data.queueTicketId;
+  if (!ticketId) return;
+  for (const queue of queues.values()) {
+    const ticket = queue.entries.find(t => t.id === ticketId);
+    if (ticket) { removeTicket(ticket, reason); return; }
+  }
+  socket.data.queueTicketId = null;
+  socket.data.queueMode = null;
+}
+
+// Give each real player a team. Players in one party stay together for team modes.
+function assignHumanTeams(tickets, config) {
+  const assignments = [];
+  const teamCount = Math.max(1, Math.ceil(config.capacity / config.teamSize));
+  const counts = Array(teamCount).fill(0);
+  let soloCursor = 0;
+  for (const ticket of tickets) {
+    const members = ticket.members;
+    if (config.teamSize === 1) {
+      for (const member of members) {
+        const team = assignments.length;
+        assignments.push({ member, team, slot: assignments.length, teamSlot: 0 });
+        counts[team] = 1;
+      }
+      continue;
+    }
+    if (members.length > config.teamSize) {
+      for (const member of members) {
+        let chosen = -1;
+        for (let tries = 0; tries < teamCount; tries++) {
+          const candidate = (soloCursor + tries) % teamCount;
+          if ((counts[candidate] || 0) < config.teamSize) { chosen = candidate; soloCursor = (candidate + 1) % teamCount; break; }
+        }
+        if (chosen < 0) chosen = 0;
+        const localIndex = counts[chosen] || 0; counts[chosen] = localIndex + 1;
+        assignments.push({ member, team: chosen, slot: assignments.length, teamSlot: localIndex });
+      }
+      continue;
+    }
+    let team;
+    if (members.length > 1) {
+      team = counts.findIndex(count => count === 0);
+      if (team < 0) {
+        team = counts.findIndex(count => count + members.length <= config.teamSize);
+      }
+      if (team < 0 || (counts[team] || 0) + members.length > config.teamSize) team = counts.findIndex(count => count < config.teamSize);
+    } else {
+      for (let tries = 0; tries < teamCount; tries++) {
+        const candidate = (soloCursor + tries) % teamCount;
+        if ((counts[candidate] || 0) < config.teamSize) { team = candidate; soloCursor = (candidate + 1) % teamCount; break; }
+      }
+    }
+    if (team == null || team < 0) team = 0;
+    for (const member of members) {
+      const localIndex = counts[team] || 0;
+      counts[team] = localIndex + 1;
+      assignments.push({ member, team, slot: assignments.length, teamSlot: localIndex });
+    }
+  }
+  return { assignments, counts };
+}
+function createBotRoster(config, humanAssignments) {
+  const { counts } = humanAssignments;
+  const totalTeams = config.teamSize === 1 ? config.capacity : Math.ceil(config.capacity / config.teamSize);
+  const teamCounts = counts.slice();
+  const bots = [];
+  for (let i = 0; i < config.capacity - humanAssignments.assignments.length; i++) {
+    let team = 0;
+    if (config.teamSize === 1) {
+      team = humanAssignments.assignments.length + i;
+    } else {
+      let best = Infinity;
+      for (let t = 0; t < totalTeams; t++) {
+        const count = teamCounts[t] || 0;
+        if (count < config.teamSize && count < best) { best = count; team = t; }
+      }
+      teamCounts[team] = (teamCounts[team] || 0) + 1;
+    }
+    const indexInTeam = config.teamSize === 1 ? 0 : (teamCounts[team] || 1) - 1;
+    let x = 0, z = 0;
+    if (config.duel) {
+      z = team === 0 ? 24 : -24;
+      x = indexInTeam % 2 === 0 ? -7 : 7;
+    } else {
+      const a = (i + 1) * 2.399963229728653;
+      const radius = 65 + (i % 4) * 27;
+      x = Math.cos(a) * radius;
+      z = Math.sin(a) * radius;
+    }
+    const weaponId = 1 + (i % 7), weaponTier = 2;
+    bots.push({ id: 'BOT_' + (i + 1), name: 'Bot ' + (i + 1), team, slot: humanAssignments.assignments.length + i, x, y: 0, z, hp: 100, alive: true, appearance: cleanAppearance(null), weaponId, weaponTier, inventory: makeBotInventory(weaponId, weaponTier, i), lootDropped: false });
+  }
+  return bots;
+}
+function buildMatch(mode, tickets) {
+  const config = modeConfig(mode);
+  const roomCode = makeCode();
+  const { assignments, counts } = assignHumanTeams(tickets, config);
+  const bots = createBotRoster(config, { assignments, counts });
+  const players = new Map();
+  const matchPlayers = [];
+  for (const assignment of assignments) {
+    const socket = socketById(assignment.member.id);
+    if (!socket || !socket.connected) continue;
+    const seat = seatOffsetForSlot(assignment.slot);
+    const seatX = seat.x;
+    const seatZ = seat.z;
+    const duelX = config.teamSize === 1 ? 0 : ((assignment.teamSlot || 0) % 2 === 0 ? -9 : 9);
+    const p = {
+      id: socket.id,
+      name: assignment.member.name,
+      team: assignment.team,
+      slot: assignment.slot, teamSlot: assignment.teamSlot || 0,
+      appearance: cleanAppearance(assignment.member.appearance), weaponId: 0, weaponTier: 0,
+      hp: 100, alive: true, lastBotDamage: 0, walking: false, moveSpeed: 0, phase: 'ground', aiming: false,
+      x: config.duel ? duelX : (mode === 2 ? seatX : -230 + seatX),
+      y: config.duel || mode === 2 ? 0 : 117,
+      z: config.duel ? (assignment.team === 0 ? 24 : -24) : (mode === 2 ? seatZ : -10 + seatZ),
+      yaw: config.duel ? (assignment.team === 0 ? 0 : Math.PI) : 0,
+      pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null,
+      inventory: cleanInventorySnapshot(null), lootDropped: false
+    };
+    players.set(socket.id, p);
+    matchPlayers.push({ id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: assignment.teamSlot || 0, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, appearance: p.appearance, weaponId: p.weaponId, weaponTier: p.weaponTier });
+    socket.data.roomCode = roomCode;
+    socket.data.queueTicketId = null;
+    socket.data.queueMode = null;
+    socket.join(roomCode);
+  }
+  const room = {
+    code: roomCode, mode, capacity: config.capacity, teamSize: config.teamSize,
+    duel: config.duel, hostId: matchPlayers[0] && matchPlayers[0].id,
+    started: true, round: 1, scores: [0, 0], players, bots, resetTimer: null
+  };
+  rooms.set(roomCode, room);
+  const payload = {
+    mode, matchId: roomCode, roomCode, capacity: config.capacity,
+    teamSize: config.teamSize, players: matchPlayers, bots,
+    humanCount: matchPlayers.length, botCount: bots.length,
+    filledWithBots: bots.length > 0
+  };
+  // Every real player was added to the Socket.IO room above. A room-wide event
+  // guarantees that all clients receive the same authoritative player roster.
+  io.to(roomCode).emit('matchStarted', payload);
+  // Send a second roster after clients have initialized their game scenes.
+  setTimeout(() => {
+    const liveRoom = rooms.get(roomCode);
+    if (liveRoom && liveRoom.started) io.to(roomCode).emit('playerRoster', { matchId: roomCode, players: publicPlayers(liveRoom) });
+  }, 350);
+  console.log(`[matchmaking] ${config.name}: ${matchPlayers.length} human(s), ${bots.length} bot(s), room ${roomCode}`);
+}
+function flushQueue(mode, forceBots = false) {
+  const queue = queues.get(mode);
+  const config = modeConfig(mode);
+  if (!queue || !config) return;
+  clearQueueTimer(queue);
+  queue.startedAt = 0;
+  queue.deadline = 0;
+
+  // Keep only live tickets. A party is always kept together as one ticket.
+  let pending = queue.entries.map(ticket => ({
+    ...ticket,
+    members: ticket.members.filter(member => {
+      const socket = socketById(member.id);
+      return socket && socket.connected && socket.data.queueTicketId === ticket.id;
+    })
+  })).filter(ticket => ticket.members.length > 0);
+
+  // Launch as many full lobbies as possible. At the 20-second deadline,
+  // the final partial lobby is also launched and its remaining seats become bots.
+  while (pending.length) {
+    const picked = [];
+    const leftovers = [];
+    let count = 0;
+    for (const ticket of pending) {
+      if (count + ticket.members.length <= config.capacity) {
+        picked.push(ticket);
+        count += ticket.members.length;
+      } else {
+        leftovers.push(ticket);
+      }
+    }
+
+    if (!count) {
+      pending = leftovers;
+      break;
+    }
+
+    // Before the deadline, do not start a partially filled lobby.
+    if (!forceBots && count < config.capacity) {
+      pending = [...picked, ...leftovers];
+      break;
+    }
+
+    buildMatch(mode, picked);
+    pending = leftovers;
+
+    // With no forced bot fill, launch any additional full lobbies immediately,
+    // then leave only the final partial group waiting on a fresh 20-second timer.
+    if (!forceBots && queuedMemberCount({ entries: pending }) < config.capacity) break;
+  }
+
+  queue.entries = pending;
+  if (queue.entries.length) {
+    armQueueTimer(mode, queue);
+  } else {
+    clearQueueTimer(queue);
+    queue.startedAt = 0;
+    queue.deadline = 0;
+  }
+}
+
+function enqueueMatch(socket, data) {
+  const mode = Number(data && data.mode);
+  const config = modeConfig(mode);
+  if (!config) return socket.emit('roomError', { message: 'Choose a valid game mode.' });
+  if (socket.data.queueTicketId) return socket.emit('roomError', { message: 'You are already waiting for a match.' });
+  if (roomFor(socket)) removeRemoteRoomPlayer(socket);
+
+  let members = [];
+  const requestedPartyCode = socket.data.partyCode || (data && data.partyCode) || null;
+  if (requestedPartyCode) {
+    const party = parties.get(String(requestedPartyCode).toUpperCase());
+    if (!party || party.hostId !== socket.id) return socket.emit('roomError', { message: 'Only the party leader can start matchmaking.' });
+    members = [...party.members.values()].map(member => ({ id: member.id, name: member.name, appearance: member.appearance || cleanAppearance(null) }));
+    if (members.length > config.capacity) return socket.emit('roomError', { message: `This mode has room for ${config.capacity} players, but your party has ${members.length}.` });
+    for (const member of members) {
+      const memberSocket = socketById(member.id);
+      if (!memberSocket || !memberSocket.connected || memberSocket.data.queueTicketId) {
+        return socket.emit('roomError', { message: 'A party member is not ready or is already queued.' });
+      }
+    }
+  } else {
+    members = [{ id: socket.id, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) }];
+  }
+
+  const queue = getQueue(mode);
+  const ticket = {
+    id: `${now()}_${Math.random().toString(36).slice(2, 9)}`,
+    mode,
+    partyCode: requestedPartyCode,
+    members
+  };
+  queue.entries.push(ticket);
+  for (const member of members) {
+    const memberSocket = socketById(member.id);
+    if (!memberSocket) continue;
+    memberSocket.data.queueTicketId = ticket.id;
+    memberSocket.data.queueMode = mode;
+  }
+  // The first player starts one shared 20-second timer for this mode.
+  if (!queue.timer) armQueueTimer(mode, queue);
+  const joinedPayload = {
+    mode,
+    modeName: config.name,
+    waitMs: WAIT_MS,
+    deadline: queue.deadline,
+    queueSize: queuedMemberCount(queue),
+    capacity: config.capacity,
+    partyCode: requestedPartyCode || null
+  };
+  for (const member of members) {
+    const memberSocket = socketById(member.id);
+    if (memberSocket) memberSocket.emit('queueJoined', joinedPayload);
+  }
+  emitQueueStatus(mode, queue);
+  // Start immediately only if every seat has a real player; otherwise wait for 20 seconds.
+  if (queuedMemberCount(queue) >= config.capacity) flushQueue(mode, false);
+}
 
 
+function finishDuelRound(room, winnerTeam) {
+  if (!room || !room.duel || room.resetTimer) return;
+  winnerTeam = Number(winnerTeam);
+  if (winnerTeam !== 0 && winnerTeam !== 1) return;
+  room.scores[winnerTeam] = (room.scores[winnerTeam] || 0) + 1;
+  io.to(room.code).emit('roundEnded', {
+    winnerTeam,
+    scores: room.scores,
+    round: room.round
+  });
+  room.resetTimer = setTimeout(() => {
+    room.resetTimer = null;
+    room.round++;
+    for (const player of room.players.values()) {
+      player.hp = 100;
+      player.alive = true;
+      player.x = room.teamSize === 1 ? 0 : ((player.teamSlot || 0) % 2 === 0 ? -9 : 9);
+      player.y = 0;
+      player.z = player.team === 0 ? 24 : -24;
+      player.yaw = player.team === 0 ? 0 : Math.PI;
+      player.lastState = 0;
+      player.stateAt = now();
+      player.lastShot = 0;
+      player.lastHit = 0;
+      player.lastBotDamage = 0;
+      player.lastMedkitAt = 0;
+      player.recentShot = null;
+      player.lootDropped = false;
+      player.inventory = cleanInventorySnapshot(null);
+    }
+    for (const bot of room.bots) {
+      bot.hp = 100;
+      bot.alive = true;
+      bot.lootDropped = false;
+    }
+    io.to(room.code).emit('roundStarted', { round: room.round, scores: room.scores, players: publicPlayers(room) });
+  }, 2800);
+}
+function teamHasLivingCombatants(room, team) {
+  const livingPlayers = [...room.players.values()].some(player => player.team === team && player.hp > 0);
+  const livingBots = room.bots.some(bot => bot.team === team && bot.alive !== false && bot.hp > 0);
+  return livingPlayers || livingBots;
+}
 
+io.on('connection', socket => {
+  socket.data.roomCode = null;
+  socket.data.partyCode = null;
+  socket.data.queueTicketId = null;
+  socket.data.queueMode = null;
 
+  socket.on('createParty', data => {
+    if (socket.data.queueTicketId) return socket.emit('partyError', { message: 'Cancel matchmaking before changing party.' });
+    if (socket.data.partyCode) removeFromParty(socket);
+    const code = makeCode();
+    const party = { code, hostId: socket.id, members: new Map() };
+    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
+    parties.set(code, party);
+    socket.data.partyCode = code;
+    socket.join('party:' + code);
+    socket.emit('partyCreated', partySnapshot(party));
+    emitParty(party);
+  });
 
+  socket.on('joinParty', data => {
+    if (socket.data.queueTicketId) return socket.emit('partyError', { message: 'Cancel matchmaking before joining a party.' });
+    const code = String(data && data.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const party = parties.get(code);
+    if (!party) return socket.emit('partyError', { message: 'Group code not found. Check the code.' });
+    if (socket.data.partyCode === code && party.members.has(socket.id)) {
+      return socket.emit('partyJoined', partySnapshot(party));
+    }
+    if (party.members.size >= PARTY_LIMIT) return socket.emit('partyError', { message: 'This group is full (4 players maximum).' });
+    if (socket.data.partyCode) removeFromParty(socket);
+    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
+    socket.data.partyCode = code;
+    socket.join('party:' + code);
+    socket.emit('partyJoined', partySnapshot(party));
+    emitParty(party);
+  });
 
+  socket.on('updatePartyAppearance', data => {
+    const code = socket.data.partyCode;
+    const party = code && parties.get(code);
+    const member = party && party.members.get(socket.id);
+    if (!member) return;
+    if (data && data.name) member.name = safeName(data.name);
+    member.appearance = cleanAppearance(data && data.appearance);
+    emitParty(party);
+  });
 
+  socket.on('leaveParty', () => removeFromParty(socket));
+  socket.on('quickMatch', data => enqueueMatch(socket, data || {}));
+  socket.on('cancelQueue', () => cancelQueueForSocket(socket, 'Matchmaking cancelled.'));
 
+  // Backwards-compatible private room events for older game builds.
+  socket.on('createRoom', data => {
+    const mode = Number(data && data.mode);
+    const config = modeConfig(mode);
+    if (!config || !config.duel) return socket.emit('roomError', { message: 'Use Quick Match or a Friends Group for this mode.' });
+    if (roomFor(socket)) removeRemoteRoomPlayer(socket);
+    const code = makeCode();
+    const room = { code, mode, capacity: config.capacity, teamSize: config.teamSize, duel: true, hostId: socket.id, started: false, round: 1, scores: [0, 0], players: new Map(), bots: [], resetTimer: null };
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null, inventory: cleanInventorySnapshot(null), lootDropped: false });
+    rooms.set(code, room); socket.join(code); socket.data.roomCode = code;
+    socket.emit('roomCreated', { code, mode, capacity: room.capacity, hostId: socket.id, started: false, players: [...room.players.values()] });
+  });
+  socket.on('joinRoom', data => {
+    const code = String(data && data.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const room = rooms.get(code);
+    if (!room || room.started) return socket.emit('roomError', { message: 'Room not found or already started.' });
+    if (room.players.size >= room.capacity) return socket.emit('roomError', { message: 'That room is full.' });
+    if (roomFor(socket)) removeRemoteRoomPlayer(socket);
+    const slot = room.players.size;
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null, inventory: cleanInventorySnapshot(null), lootDropped: false });
+    socket.join(code); socket.data.roomCode = code;
+    socket.emit('roomJoined', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
+    io.to(code).emit('roomUpdate', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
+  });
+  socket.on('startMatch', () => {
+    const room = roomFor(socket);
+    if (!room || room.hostId !== socket.id) return;
+    if (room.players.size !== room.capacity) return socket.emit('roomError', { message: 'Waiting for all players.' });
+    room.started = true;
+    const assignments = [...room.players.values()].map((p, i) => ({ ...p, slot: i, team: room.mode === 5 ? i : Math.floor(i / room.teamSize) }));
+    assignments.forEach(p => Object.assign(room.players.get(p.id), p));
+    io.to(room.code).emit('matchStarted', { mode: room.mode, players: assignments, bots: [], capacity: room.capacity, teamSize: room.teamSize });
+  });
 
+  socket.on('requestRoster', () => {
+    const room = roomFor(socket);
+    if (!room || !room.started) return;
+    socket.emit('playerRoster', { matchId: room.code, players: publicPlayers(room) });
+  });
 
+  socket.on('playerState', data => {
+    const room = roomFor(socket), player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || !data) return;
+    const t = now();
+    if (t - player.lastState < 40) return;
+    const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+    const nx = n(data.x), ny = n(data.y), nz = n(data.z), yaw = n(data.yaw), pitch = n(data.pitch);
+    if (![nx, ny, nz, yaw, pitch].every(Number.isFinite)) return;
+    const bound = room.duel ? 36 : 380;
+    const maxY = room.duel ? 25 : 180;
+    if (nx < -bound || nx > bound || nz < -bound || nz > bound || ny < -20 || ny > maxY) return;
+    // The first position from a client is a synchronization point. Its local
+    // spawn animation can already have advanced, so don't reject that first sync.
+    if (player.hasSyncedState) {
+      const elapsed = Math.max(0.05, Math.min(0.5, (t - (player.stateAt || t)) / 1000));
+      const maxMove = (room.duel ? 24 : 70) * elapsed + (room.duel ? 3.5 : 10);
+      if (Math.hypot(nx - player.x, ny - player.y, nz - player.z) > maxMove) return;
+    }
+    player.hasSyncedState = true;
+    player.lastState = t; player.stateAt = t;
+    player.x = nx; player.y = ny; player.z = nz;
+    player.yaw = Math.max(-Math.PI * 4, Math.min(Math.PI * 4, yaw));
+    player.pitch = Math.max(-1.5, Math.min(1.5, pitch));
+    if (data.name) player.name = safeName(data.name);
+    if (data.appearance) player.appearance = cleanAppearance(data.appearance);
+    const weaponId = Number(data.weaponId);
+    if (Number.isInteger(weaponId) && weaponId >= -1 && weaponId <= 8) player.weaponId = weaponId;
+    const weaponTier = Number(data.weaponTier);
+    if (Number.isInteger(weaponTier) && weaponTier >= 0 && weaponTier <= 2) player.weaponTier = weaponTier;
+    player.walking = !!data.walking;
+    const moveSpeed = Number(data.moveSpeed);
+    player.moveSpeed = Number.isFinite(moveSpeed) ? Math.max(0, Math.min(1.5, moveSpeed)) : (player.walking ? 1 : 0);
+    const phases = new Set(['ground','swim','fall','glide','jump']);
+    player.phase = phases.has(data.phase) ? data.phase : 'ground';
+    player.aiming = !!data.aiming;
+    if (data.inventory && typeof data.inventory === 'object') player.inventory = cleanInventorySnapshot(data.inventory);
+    io.to(room.code).emit('playerState', {
+      id: player.id, name: player.name, team: player.team, slot: player.slot, teamSlot: player.teamSlot || 0,
+      x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch,
+      walking: player.walking, moveSpeed: player.moveSpeed, phase: player.phase, aiming: player.aiming,
+      appearance: player.appearance, weaponId: player.weaponId, weaponTier: player.weaponTier
+    });
+  });
+
+  socket.on('playerShot', data => {
+    const room = roomFor(socket), player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || !data) return;
+    const t = now();
+    if (t - player.lastShot < 110 || player.hp <= 0) return;
+    const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+    const suppliedDx = n(data.dx), suppliedDy = n(data.dy), suppliedDz = n(data.dz);
+    const suppliedLen = Math.hypot(suppliedDx, suppliedDy, suppliedDz);
+    if (suppliedLen < 0.8 || suppliedLen > 1.2) return;
+    const hasAimAngles = Number.isFinite(Number(data.aimYaw)) && Number.isFinite(Number(data.aimPitch));
+    const aimYaw = hasAimAngles ? Math.max(-Math.PI * 4, Math.min(Math.PI * 4, Number(data.aimYaw))) : player.yaw;
+    const aimPitch = hasAimAngles ? Math.max(-1.48, Math.min(1.38, Number(data.aimPitch))) : player.pitch;
+    const aimCos = Math.cos(aimPitch);
+    const direction = hasAimAngles || Number.isFinite(aimYaw)
+      ? { x: -Math.sin(aimYaw || 0) * aimCos, y: Math.sin(aimPitch || 0), z: -Math.cos(aimYaw || 0) * aimCos }
+      : { x: suppliedDx / suppliedLen, y: suppliedDy / suppliedLen, z: suppliedDz / suppliedLen };
+    const dirLen = Math.hypot(direction.x, direction.y, direction.z) || 1;
+    direction.x /= dirLen; direction.y /= dirLen; direction.z /= dirLen;
+    const weaponId = Number(data.weaponId);
+    if (!Number.isInteger(weaponId) || weaponId < 1 || weaponId > 7) return;
+    const weaponTier = Number(data.weaponTier);
+    if (Number.isInteger(weaponTier) && weaponTier >= 0 && weaponTier <= 2) player.weaponTier = weaponTier;
+    player.weaponId = weaponId;
+    const range = WEAPON_RANGES[weaponId] || 80;
+    const rightX = Math.cos(aimYaw || 0), rightZ = -Math.sin(aimYaw || 0);
+    const defaultOrigin = { x: player.x + rightX * .4 + direction.x * .48, y: player.y + 1.34 + direction.y * .48, z: player.z + rightZ * .4 + direction.z * .48 };
+    const supplied = { x: n(data.x), y: n(data.y), z: n(data.z) };
+    const originGap = Math.hypot(supplied.x - player.x, supplied.y - (player.y + 1.34), supplied.z - player.z);
+    const origin = originGap <= 3.0 ? supplied : defaultOrigin;
+    player.lastShot = t;
+    player.recentShot = { at: t, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, botHitCounts: new Map() };
+    const shotColors = {1:0xffd36b,2:0xffa34a,3:0x7be7ff,4:0xff6b6b,5:0xffe08a,6:0x9af0c8,7:0xff9a55};
+    socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, weaponTier: player.weaponTier, color: shotColors[weaponId] || 0xffd36b });
+  });
+
+  socket.on('playerHit', data => {
+    const room = roomFor(socket), attacker = room && room.players.get(socket.id);
+    const target = room && room.players.get(String(data && data.targetId || ''));
+    if (!room || !room.started || !attacker || !target || attacker.id === target.id || attacker.team === target.team) return;
+    const t = now();
+    if (attacker.hp <= 0 || target.hp <= 0 || t - attacker.lastHit < 120) return;
+    const shot = attacker.recentShot;
+    if (!shot || t - shot.at > 900) return;
+    const vx = target.x - shot.x, vy = target.y + 1 - shot.y, vz = target.z - shot.z;
+    const distance = Math.hypot(vx, vy, vz);
+    if (distance > (shot.range || 80) || distance < 0.1) return;
+    const dot = (vx * shot.dx + vy * shot.dy + vz * shot.dz) / distance;
+    if (dot < 0.72) return;
+    attacker.lastHit = t; attacker.recentShot = null;
+    const raw = Number(data.damage);
+    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(70, raw)) : 1;
+    target.hp = Math.max(0, target.hp - damage);
+    io.to(target.id).emit('playerDamaged', { id: target.id, hp: target.hp, damage, from: attacker.name });
+    if (target.hp <= 0) {
+      target.alive = false;
+      dropPlayerLoot(room, target);
+      io.to(room.code).emit('playerEliminated', { id: target.id, by: attacker.id, team: target.team });
+      if (room.duel && !teamHasLivingCombatants(room, target.team)) {
+        finishDuelRound(room, attacker.team);
+      }
+    }
+  });
+
+  // Medkits heal on the server so a client's local HP display cannot jump back
+  // to an older server value on the next hit. The client waits for its 3.5s use animation.
+  socket.on('useMedkit', () => {
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || player.alive === false || player.hp <= 0) return;
+    const t = now();
+    if (t - (player.lastMedkitAt || 0) < 3000) {
+      socket.emit('playerHealed', { id: player.id, hp: player.hp, amount: 0, accepted: false });
+      return;
+    }
+    player.lastMedkitAt = t;
+    const before = player.hp;
+    player.hp = Math.min(100, Math.max(0, player.hp) + 100);
+    socket.emit('playerHealed', { id: player.id, hp: player.hp, amount: player.hp - before, accepted: true });
+  });
+
+  // Client-side NPC hits are rate-limited and resolved by the server so every client sees the same health.
+  socket.on('botDamage', data => {
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || player.hp <= 0) return;
+    const t = now();
+    if (t - (player.lastBotDamage || 0) < 300) return;
+    player.lastBotDamage = t;
+    const raw = Number(data && data.damage);
+    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(7, Math.round(raw))) : 1;
+    player.hp = Math.max(0, player.hp - damage);
+    socket.emit('playerDamaged', { id: player.id, hp: player.hp, damage, from: 'BOT / ENVIRONMENT' });
+    if (player.hp <= 0) {
+      player.alive = false;
+      dropPlayerLoot(room, player);
+      io.to(room.code).emit('playerEliminated', { id: player.id, by: 'BOT', team: player.team });
+      if (room.duel && !teamHasLivingCombatants(room, player.team)) {
+        finishDuelRound(room, player.team === 0 ? 1 : 0);
+      }
+    }
+  });
+
+  // Authoritative NPC health: clients report confirmed local ray hits, while the
+  // server owns bot HP and broadcasts damage/death to every player in the match.
   socket.on('botHit', data => {
     const room = roomFor(socket);
     const player = room && room.players.get(socket.id);
@@ -80,12 +862,31 @@
     }
   });
 
+  socket.on('botEliminated', data => {
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    const botId = String(data && data.id || '');
+    const bot = room && room.bots.find(candidate => candidate.id === botId);
+    if (!room || !room.started || !player || !bot || bot.alive === false || bot.team === player.team) return;
+    bot.alive = false;
+    bot.hp = 0;
+    dropBotLoot(room, bot);
+    io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team });
+    if (room.duel && !teamHasLivingCombatants(room, bot.team)) {
+      finishDuelRound(room, player.team);
+    }
+  });
 
+  socket.on('leaveRoom', () => removeRemoteRoomPlayer(socket));
+  socket.on('disconnect', () => {
+    cancelQueueForSocket(socket, 'A party member disconnected. Matchmaking cancelled.');
+    removeFromParty(socket);
+    removeRemoteRoomPlayer(socket);
+  });
+});
 
-
-
-
-
+const port = Number(process.env.PORT || 3000);
+server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
 
 
 
