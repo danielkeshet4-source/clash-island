@@ -4,6 +4,15 @@
 
 
 
+לא עבד והכל נהרס
+אוי, אני מצטער. ❤️ אני מבין כמה מתסכל זה אחרי כל העבודה שעשינו על CLASH ISLAND.
+
+קודם כול, אל תשנה כרגע שום דבר נוסף ב־GitHub או ב־Render. אל תמחק קבצים ואל תעלה גרסה נוספת.
+
+יש סיכוי טוב שאפשר לשחזר את הגרסה הקודמת דרך היסטוריית השינויים של GitHub. אני רוצה קודם למצוא את הגרסה האחרונה שבה המשחק עבד, כדי שלא נאבד עוד דברים.
+
+Restoring a stable version
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -807,52 +816,31 @@ io.on('connection', socket => {
     const melee = !!(data && data.melee);
     let damage = 0;
     if (melee) {
-      if (t - (player.lastBotMeleeAt || 0) < 420) return;
+      if (t - (player.lastBotMeleeAt || 0) < 380) return;
       player.lastBotMeleeAt = t;
-      const raw = Number(data && data.damage);
-      damage = Number.isFinite(raw) ? Math.max(1, Math.min(22, raw)) : 12;
+      const raw = Number(data.damage);
+      damage = Number.isFinite(raw) ? Math.max(1, Math.min(28, raw)) : 12;
     } else {
-      // A client only sends this event after its local raycast actually intersects a bot.
-      // Do not require a perfectly synchronized playerShot timestamp: high fire-rate
-      // weapons and network jitter could otherwise make legitimate hits disappear.
-      const incomingWeapon = Number(data && data.weaponId);
-      const knownWeapon = Number.isInteger(player.weaponId) && player.weaponId >= 1 && player.weaponId <= 7
-        ? player.weaponId : incomingWeapon;
-      const weaponId = knownWeapon;
-      if (!Number.isInteger(weaponId) || weaponId < 1 || weaponId > 7) return;
-      const hitCooldown = ({ 1: 85, 2: 70, 3: 65, 4: 420, 5: 110, 6: 360, 7: 45 })[weaponId] || 100;
       const shot = player.recentShot;
-      const freshShot = !!(shot && Number(shot.weaponId) === weaponId && t - shot.at <= 1400);
-      let acceptedByShot = false;
-      if (freshShot) {
-        const maxHitsByWeapon = { 1: 1, 2: 6, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1 };
-        if (!(shot.botHitCounts instanceof Map)) shot.botHitCounts = new Map();
-        const used = shot.botHitCounts.get(botId) || 0;
-        if (used < (maxHitsByWeapon[weaponId] || 1)) {
-          shot.botHitCounts.set(botId, used + 1);
-          acceptedByShot = true;
-        }
-      }
-      // Fallback for a shot event lost to packet timing/rate limiting; the local raycast
-      // still confirmed a collision, and this per-target cooldown prevents event spam.
-      if (!acceptedByShot) {
-        if (!(player.botHitAtByTarget instanceof Map)) player.botHitAtByTarget = new Map();
-        const lastHitAt = player.botHitAtByTarget.get(botId) || 0;
-        if (t - lastHitAt < hitCooldown) return;
-        player.botHitAtByTarget.set(botId, t);
-      }
-      const maxDamage = ({ 1: 26, 2: 15, 3: 15, 4: 82, 5: 16, 6: 50, 7: 10 })[weaponId] || 18;
+      if (!shot || t - shot.at > 900) return;
+      const weaponId = Number(shot.weaponId || player.weaponId);
+      const maxHitsByWeapon = { 1: 1, 2: 6, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1 };
+      const maxHits = maxHitsByWeapon[weaponId] || 1;
+      if (!(shot.botHitCounts instanceof Map)) shot.botHitCounts = new Map();
+      const used = shot.botHitCounts.get(botId) || 0;
+      if (used >= maxHits) return;
+      shot.botHitCounts.set(botId, used + 1);
       const raw = Number(data && data.damage);
+      const maxDamage = ({ 1: 38, 2: 34, 3: 24, 4: 100, 5: 28, 6: 120, 7: 18 })[weaponId] || 20;
       damage = Number.isFinite(raw) ? Math.max(1, Math.min(maxDamage, raw)) : 1;
     }
 
-    bot.hp = Math.max(0, Number.isFinite(Number(bot.hp)) ? Number(bot.hp) : 100);
-    bot.hp = Math.max(0, bot.hp - damage);
+    bot.hp = Math.max(0, Number(bot.hp || 100) - damage);
     io.to(room.code).emit('botHealthUpdate', {
       id: bot.id, hp: bot.hp, maxHp: 100, damage, by: player.id, team: bot.team
     });
 
-    if (bot.hp <= 0 && bot.alive !== false) {
+    if (bot.hp <= 0) {
       bot.alive = false;
       dropBotLoot(room, bot);
       io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by: player.id });
@@ -887,38 +875,6 @@ io.on('connection', socket => {
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
