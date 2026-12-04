@@ -1,0 +1,164 @@
+=== INDEX.HTML: replace function setAvatarHeldWeapon ===
+function setAvatarHeldWeapon(g,weaponId,tier){
+  if(!g)return;
+  const id=Number.isFinite(Number(weaponId))?Math.trunc(Number(weaponId)):-1;
+  const q=Math.max(0,Math.min(2,Number(tier)||0));
+  const sig=id+':'+q;
+  if(g.userData.heldWeaponSignature===sig&&g.userData.heldWeapon)return;
+  if(g.userData.heldWeapon){
+    const old=g.userData.heldWeapon;
+    if(old.parent)old.parent.remove(old);
+    old.traverse(o=>{
+      if(o.geometry&&o.geometry.dispose)o.geometry.dispose();
+      if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.dispose)m.dispose()}
+    });
+    g.userData.heldWeapon=null;
+  }
+  let held=null;
+  if(id>=1&&id<=7){
+    held=buildGun(id,false);
+    held.setTier(q);
+    // Third-person scale reduced to a believable compact carbine/rifle size.
+    held.scale.set(.46,.46,.46);
+    // The prop is parented to the right arm below; this local offset places its grip at the paw.
+    held.position.set(-.04,-.35,.055);
+    held.rotation.set(-1.18,0,.22);
+    const railMat=new THREE.MeshStandardMaterial({color:0x8b9bad,metalness:.72,roughness:.32,emissive:0x101820,emissiveIntensity:.24});
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.020,.019,.31),railMat);
+    rail.position.set(.052,.055,-.095);rail.castShadow=true;held.add(rail);
+    const accentMat=new THREE.MeshStandardMaterial({color:0xd5ad58,metalness:.62,roughness:.34,emissive:0x392609,emissiveIntensity:.2});
+    const accent=new THREE.Mesh(new THREE.BoxGeometry(.014,.014,.15),accentMat);
+    accent.position.set(.064,.028,-.15);held.add(accent);
+    held.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
+  }else if(id===8){
+    held=new THREE.Group();
+    const pouch=new THREE.Mesh(new THREE.BoxGeometry(.30,.24,.13),new THREE.MeshStandardMaterial({color:0x34452e,roughness:.85}));
+    held.add(pouch);
+    const crossMat=new THREE.MeshBasicMaterial({color:0xf4f4f4});
+    const crossV=new THREE.Mesh(new THREE.BoxGeometry(.055,.17,.014),crossMat);
+    const crossH=new THREE.Mesh(new THREE.BoxGeometry(.17,.055,.014),crossMat);
+    crossV.position.z=-.073;crossH.position.z=-.074;held.add(crossV,crossH);
+    held.position.set(-.01,-.43,.02);
+    held.rotation.set(-.35,0,.12);
+  }else if(id===0){
+    held=new THREE.Group();
+    const handle=new THREE.Mesh(new THREE.CylinderGeometry(.025,.03,.62,10),new THREE.MeshStandardMaterial({color:0x80552f,roughness:.8}));
+    handle.rotation.z=-.28;handle.position.y=-.02;held.add(handle);
+    const head=new THREE.Mesh(new THREE.BoxGeometry(.30,.13,.10),new THREE.MeshStandardMaterial({color:0xaeb8c4,metalness:.65,roughness:.32}));
+    head.position.set(0,.28,0);held.add(head);
+    held.position.set(.02,-.42,.02);
+    held.rotation.set(-.55,0,.12);
+  }
+  if(held){
+    const holder=g.armR||g;
+    holder.add(held);
+    g.userData.heldWeapon=held;
+    g.userData.heldWeaponParent=holder;
+    g.userData.heldWeaponBase=held.position.clone();
+    g.userData.heldWeaponSignature=sig;
+  }
+}
+
+
+=== INDEX.HTML: replace function poseWeaponHolder ===
+function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,movement=0){
+  if(!g||!g.armR||!g.arm)return;
+  const id=Number(weaponId);
+  const hasGun=Number.isInteger(id)&&id>=1&&id<=7;
+  const pitch=cl(Number(aimPitch)||0,-1.25,1.25);
+  const speed=cl(Number(movement)||0,0,1.5);
+  const phase=Number(g.userData.animPhase)||0;
+  const bob=Math.sin(phase*1.45)*Math.min(1,speed)*.022;
+  const kick=cl(Number(recoil)||0,0,1)*.14;
+  const blend=1-Math.exp(-Math.max(.001,dt)*18);
+  if(hasGun){
+    const ready=aiming?1.35:1.12;
+    const rightX=ready+pitch*.38+bob-kick;
+    const leftX=.91+pitch*.28+bob*.35-kick*.45;
+    g.armR.rotation.x+=(rightX-g.armR.rotation.x)*blend;
+    g.armR.rotation.z+=(-.18-g.armR.rotation.z)*blend;
+    g.arm.rotation.x+=(leftX-g.arm.rotation.x)*blend;
+    g.arm.rotation.z+=((.24)-g.arm.rotation.z)*blend;
+    if(g.head)g.head.rotation.x+=(-pitch*.13-g.head.rotation.x)*blend;
+  }
+  const held=g.userData&&g.userData.heldWeapon;
+  if(held&&held.parent===g.armR){
+    const base=g.userData.heldWeaponBase||new THREE.Vector3(-.04,-.35,.055);
+    held.position.x=base.x;
+    held.position.y=base.y+bob*.35-kick*.018;
+    held.position.z=base.z;
+    if(hasGun){
+      // Cancel the arm's local swing so the barrel stays aligned with the crosshair.
+      const rx=pitch-g.armR.rotation.x;
+      const rz=-g.armR.rotation.z;
+      held.rotation.x+=(rx-held.rotation.x)*blend;
+      held.rotation.y+=(0-held.rotation.y)*blend;
+      held.rotation.z+=(rz-held.rotation.z)*blend;
+    }
+  }
+}
+
+
+=== INDEX.HTML: replace function updateDuelBots ===
+function updateDuelBots(dt){
+  if(duelResetTimer)return;
+  const online=!!window.icNetActive,localTeam=Number(window.icNetTeam||0);
+  const isEnemyTeam=b=>online?Number(b.team)!==localTeam:(b.team==='enemy'||Number(b.team)===1||M.teams===1);
+  const isAllyTeam=b=>online?Number(b.team)===localTeam:(b.team==='ally'||(M.teams===2&&Number(b.team)===0));
+  for(const b of bots.slice()){
+    if(b.dead)continue;
+    const enemy=isEnemyTeam(b),ally=isAllyTeam(b);let target=null,best=1e9;
+    if(!online&&enemy&&M.teams===2){const friendly=bots.find(x=>isAllyTeam(x)&&!x.dead);if(friendly){best=b.m.position.distanceTo(friendly.m.position);target=friendly}}
+    if(enemy){const d=Math.hypot(me.x-b.m.position.x,me.z-b.m.position.z);if(d<best){best=d;target='player'}}
+    if(ally){for(const x of bots){if(x!==b&&isEnemyTeam(x)&&!x.dead){const d=b.m.position.distanceTo(x.m.position);if(d<best){best=d;target=x}}}}
+    if(!target)continue;
+    const p=b.m.position,tx=target==='player'?me.x:target.m.position.x,tz=target==='player'?me.z:target.m.position.z,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz)||1;
+    let vx=d>14?dx:d<7?-dx:0,vz=d>14?dz:d<7?-dz:0,l=Math.hypot(vx,vz)||1;
+    p.x+=(vx/l+(-dz/d)*Math.sin(t*.7+b.off)*.30)*2.8*dt;
+    p.z+=(vz/l+(dx/d)*Math.sin(t*.7+b.off)*.30)*2.8*dt;
+    push(p,.5,0);b.m.rotation.y=Math.atan2(-dx,-dz);anim(b.m,.72,'ground');
+    b.shootKick=Math.max(0,(b.shootKick||0)-dt*7.5);
+    poseWeaponHolder(b.m,b.weaponId,Math.atan2(-.1,Math.max(1,d)),true,b.shootKick,dt,.72);
+    b.cd-=dt;if(!b.reactAt)b.reactAt=t+1.4+R()*.9;
+    if(b.cd<=0&&t>=b.reactAt&&d<40){
+      b.cd=2.0+R()*1.25;b.reactAt=t+1.1+R()*1.0;b.shootKick=.75;
+      const o=new THREE.Vector3(p.x+dx/d*.72,1.42,p.z+dz/d*.72);
+      const tg=new THREE.Vector3(tx,target==='player'?1.05:(target.m.position.y+1.05),tz);
+      const targetRef=target==='player'?null:target;
+      const shot=botShotCheck(o,tg,targetRef,.075+Math.min(.09,d*.0011));
+      tracer(o,shot.end,ally?0x45e8ff:0xff6b6b,.028);
+      if(shot.hit&&R()<cl(.24-d*.002,.10,.22)){
+        if(target==='player')hurt(2);
+        else{target.hp-=4;if(target.hp<=0)botDie(target)}
+      }
+    }
+  }
+}
+
+
+=== INDEX.HTML: replace window.icNetDamageBot ===
+window.icNetDamageBot=(id,damage,melee=false)=>{
+    if(!started||!sock||!sock.connected||!id)return;
+    const weaponId=melee?0:Number(sid[wi]);
+    sock.emit('botHit',{id:String(id),damage:Math.min(120,Math.max(1,Number(damage)||1)),melee:!!melee,weaponId});
+  };
+
+
+=== INDEX.HTML: standard-map bot AI line replacements ===
+Find and replace each old line with the new line:
+OLD: p.x+=(vx/l+(-dz/d)*s)*5*dt;p.z+=(vz/l+(dx/d)*s)*5*dt;
+NEW: p.x+=(vx/l+(-dz/d)*s)*3.25*dt;p.z+=(vz/l+(dx/d)*s)*3.25*dt;
+
+OLD: b.cd=1.05+R()*.8;b.reactAt=t+.35+R()*.55;b.shootKick=1;
+NEW: b.cd=2.0+R()*1.25;b.reactAt=t+1.1+R()*1.0;b.shootKick=.75;
+
+OLD: if(!friendly&&b.cd<=0&&t>=b.reactAt&&d<82&&me.y<35){
+NEW: if(!friendly&&b.cd<=0&&t>=b.reactAt&&d<48&&me.y<35){
+
+OLD: const spread=.018+Math.min(.075,d*.0008);
+NEW: const spread=.07+Math.min(.10,d*.0012);
+
+OLD: const closeEnough=shot.hit&&R()<cl(.56-d*.0035,.22,.48);
+      if(closeEnough)hurt(4);
+NEW: const closeEnough=shot.hit&&R()<cl(.25-d*.0025,.10,.22);
+      if(closeEnough)hurt(2);
