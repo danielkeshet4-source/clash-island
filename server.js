@@ -665,7 +665,7 @@ io.on('connection', socket => {
     const originGap = Math.hypot(supplied.x - player.x, supplied.y - (player.y + 1.34), supplied.z - player.z);
     const origin = originGap <= 3.0 ? supplied : defaultOrigin;
     player.lastShot = t;
-    player.recentShot = { at: t, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range };
+    player.recentShot = { at: t, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, botHitCounts: new Map() };
     const shotColors = {1:0xffd36b,2:0xffa34a,3:0x7be7ff,4:0xff6b6b,5:0xffe08a,6:0x9af0c8,7:0xff9a55};
     socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, weaponTier: player.weaponTier, color: shotColors[weaponId] || 0xffd36b });
   });
@@ -735,6 +735,52 @@ io.on('connection', socket => {
     }
   });
 
+  // Authoritative NPC health: clients report confirmed local ray hits, while the
+  // server owns bot HP and broadcasts damage/death to every player in the match.
+  socket.on('botHit', data => {
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    const botId = String(data && data.id || '');
+    const bot = room && room.bots.find(candidate => candidate.id === botId);
+    if (!room || !room.started || !player || player.alive === false || player.hp <= 0 || !bot || bot.alive === false || bot.team === player.team) return;
+
+    const t = now();
+    const melee = !!(data && data.melee);
+    let damage = 0;
+    if (melee) {
+      if (t - (player.lastBotMeleeAt || 0) < 380) return;
+      player.lastBotMeleeAt = t;
+      const raw = Number(data.damage);
+      damage = Number.isFinite(raw) ? Math.max(1, Math.min(28, raw)) : 12;
+    } else {
+      const shot = player.recentShot;
+      if (!shot || t - shot.at > 900) return;
+      const weaponId = Number(shot.weaponId || player.weaponId);
+      const maxHitsByWeapon = { 1: 1, 2: 6, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1 };
+      const maxHits = maxHitsByWeapon[weaponId] || 1;
+      if (!(shot.botHitCounts instanceof Map)) shot.botHitCounts = new Map();
+      const used = shot.botHitCounts.get(botId) || 0;
+      if (used >= maxHits) return;
+      shot.botHitCounts.set(botId, used + 1);
+      const raw = Number(data && data.damage);
+      const maxDamage = ({ 1: 38, 2: 34, 3: 24, 4: 100, 5: 28, 6: 120, 7: 18 })[weaponId] || 20;
+      damage = Number.isFinite(raw) ? Math.max(1, Math.min(maxDamage, raw)) : 1;
+    }
+
+    bot.hp = Math.max(0, Number(bot.hp || 100) - damage);
+    io.to(room.code).emit('botHealthUpdate', {
+      id: bot.id, hp: bot.hp, maxHp: 100, damage, by: player.id, team: bot.team
+    });
+
+    if (bot.hp <= 0) {
+      bot.alive = false;
+      io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by: player.id });
+      if (room.duel && !teamHasLivingCombatants(room, bot.team)) {
+        finishDuelRound(room, player.team);
+      }
+    }
+  });
+
   socket.on('botEliminated', data => {
     const room = roomFor(socket);
     const player = room && room.players.get(socket.id);
@@ -759,13 +805,6 @@ io.on('connection', socket => {
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
-
-
-
-
-
-
-
 
 
 
