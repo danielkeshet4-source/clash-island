@@ -4,16 +4,6 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -67,6 +57,67 @@ function cleanAppearance(value) {
   const a = value && typeof value === 'object' ? value : {};
   const color = typeof a.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(a.color) ? a.color.toLowerCase() : null;
   return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)) };
+}
+function cleanInventorySnapshot(raw) {
+  const value = raw && typeof raw === 'object' ? raw : {};
+  const int = (v, min, max, fallback = 0) => Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Math.floor(Number(v)))) : fallback;
+  const slots = (Array.isArray(value.slots) ? value.slots : []).slice(0, 5).map(item => {
+    if (!item || typeof item !== 'object') return null;
+    const id = int(item.id, 1, 8, 0);
+    if (!id) return null;
+    return { id, tier: int(item.tier, 0, 2), mag: int(item.mag, 0, 500), res: int(item.res, 0, 2000) };
+  });
+  const backpack = (Array.isArray(value.backpack) ? value.backpack : []).slice(0, 15).map(item => {
+    if (!item || Number(item.id) !== 8) return null;
+    return { id: 8, mag: int(item.mag, 1, 3, 1) };
+  });
+  const ammoStock = Array(8).fill(0);
+  if (Array.isArray(value.ammoStock)) for (let i = 1; i <= 7; i++) ammoStock[i] = int(value.ammoStock[i], 0, 5000);
+  const mats = [0, 1, 2].map(i => int(Array.isArray(value.mats) ? value.mats[i] : 0, 0, 9999));
+  return { slots, backpack, ammoStock, mats };
+}
+function inventoryToLootItems(inventory) {
+  const inv = cleanInventorySnapshot(inventory);
+  const items = [];
+  const addMedkits = count => { for (let i = 0; i < Math.min(6, Math.max(0, count)); i++) items.push({ k: 'h', a: 0, rt: 0, amt: 1 }); };
+  for (const slot of inv.slots) {
+    if (!slot) continue;
+    if (slot.id >= 1 && slot.id <= 7) items.push({ k: 'w', a: slot.id, rt: slot.tier, mag: slot.mag, res: slot.res });
+    else if (slot.id === 8) addMedkits(slot.mag || 1);
+  }
+  for (const item of inv.backpack) if (item && item.id === 8) addMedkits(item.mag || 1);
+  for (let id = 1; id <= 7; id++) if (inv.ammoStock[id] > 0) items.push({ k: 'a', a: id, rt: 0, amt: inv.ammoStock[id] });
+  for (let id = 0; id < 3; id++) if (inv.mats[id] > 0) items.push({ k: 'm', a: id, rt: 0, amt: inv.mats[id] });
+  return items.slice(0, 32);
+}
+const BOT_CLIP = { 1: 30, 2: 8, 3: 30, 4: 1, 5: 24, 6: 5, 7: 100 };
+const BOT_RESERVE = { 1: 75, 2: 24, 3: 90, 4: 12, 5: 48, 6: 15, 7: 180 };
+function makeBotInventory(weaponId, weaponTier, index) {
+  const ammoStock = Array(8).fill(0);
+  const slots = [{ id: weaponId, tier: weaponTier, mag: BOT_CLIP[weaponId] || 20, res: BOT_RESERVE[weaponId] || 40 }];
+  if (index % 2 === 0) slots.push({ id: 8, tier: 0, mag: 1, res: 0 });
+  return cleanInventorySnapshot({ slots, backpack: [], ammoStock, mats: [0, 0, 0] });
+}
+function emitLootDrop(room, source, ownerId, position, inventory) {
+  const items = inventoryToLootItems(inventory);
+  if (!items.length) return;
+  const x = Number(position && position.x) || 0;
+  const y = Number(position && position.y) || 0;
+  const z = Number(position && position.z) || 0;
+  io.to(room.code).emit('lootDropped', {
+    dropId: `${room.code}:${source}:${ownerId}:${now()}`,
+    source, ownerId, x, y, z, items
+  });
+}
+function dropPlayerLoot(room, player) {
+  if (!player || player.lootDropped) return;
+  player.lootDropped = true;
+  emitLootDrop(room, 'player', player.id, player, player.inventory);
+}
+function dropBotLoot(room, bot) {
+  if (!bot || bot.lootDropped) return;
+  bot.lootDropped = true;
+  emitLootDrop(room, 'bot', bot.id, bot, bot.inventory);
 }
 function modeConfig(mode) { return MODE_CONFIG[Number(mode)] || null; }
 function seatOffsetForSlot(playerSlot) {
@@ -281,7 +332,8 @@ function createBotRoster(config, humanAssignments) {
       x = Math.cos(a) * radius;
       z = Math.sin(a) * radius;
     }
-    bots.push({ id: 'BOT_' + (i + 1), name: 'Bot ' + (i + 1), team, slot: humanAssignments.assignments.length + i, x, y: 0, z, hp: 100, alive: true, appearance: cleanAppearance(null), weaponId: 1 + (i % 7), weaponTier: 2 });
+    const weaponId = 1 + (i % 7), weaponTier = 2;
+    bots.push({ id: 'BOT_' + (i + 1), name: 'Bot ' + (i + 1), team, slot: humanAssignments.assignments.length + i, x, y: 0, z, hp: 100, alive: true, appearance: cleanAppearance(null), weaponId, weaponTier, inventory: makeBotInventory(weaponId, weaponTier, i), lootDropped: false });
   }
   return bots;
 }
@@ -310,7 +362,8 @@ function buildMatch(mode, tickets) {
       y: config.duel || mode === 2 ? 0 : 117,
       z: config.duel ? (assignment.team === 0 ? 24 : -24) : (mode === 2 ? seatZ : -10 + seatZ),
       yaw: config.duel ? (assignment.team === 0 ? 0 : Math.PI) : 0,
-      pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null
+      pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null,
+      inventory: cleanInventorySnapshot(null), lootDropped: false
     };
     players.set(socket.id, p);
     matchPlayers.push({ id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: assignment.teamSlot || 0, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, appearance: p.appearance, weaponId: p.weaponId, weaponTier: p.weaponTier });
@@ -488,10 +541,13 @@ function finishDuelRound(room, winnerTeam) {
       player.lastBotDamage = 0;
       player.lastMedkitAt = 0;
       player.recentShot = null;
+      player.lootDropped = false;
+      player.inventory = cleanInventorySnapshot(null);
     }
     for (const bot of room.bots) {
       bot.hp = 100;
       bot.alive = true;
+      bot.lootDropped = false;
     }
     io.to(room.code).emit('roundStarted', { round: room.round, scores: room.scores, players: publicPlayers(room) });
   }, 2800);
@@ -560,7 +616,7 @@ io.on('connection', socket => {
     if (roomFor(socket)) removeRemoteRoomPlayer(socket);
     const code = makeCode();
     const room = { code, mode, capacity: config.capacity, teamSize: config.teamSize, duel: true, hostId: socket.id, started: false, round: 1, scores: [0, 0], players: new Map(), bots: [], resetTimer: null };
-    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null });
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null, inventory: cleanInventorySnapshot(null), lootDropped: false });
     rooms.set(code, room); socket.join(code); socket.data.roomCode = code;
     socket.emit('roomCreated', { code, mode, capacity: room.capacity, hostId: socket.id, started: false, players: [...room.players.values()] });
   });
@@ -571,7 +627,7 @@ io.on('connection', socket => {
     if (room.players.size >= room.capacity) return socket.emit('roomError', { message: 'That room is full.' });
     if (roomFor(socket)) removeRemoteRoomPlayer(socket);
     const slot = room.players.size;
-    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null });
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null, inventory: cleanInventorySnapshot(null), lootDropped: false });
     socket.join(code); socket.data.roomCode = code;
     socket.emit('roomJoined', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
     io.to(code).emit('roomUpdate', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
@@ -627,6 +683,7 @@ io.on('connection', socket => {
     const phases = new Set(['ground','swim','fall','glide','jump']);
     player.phase = phases.has(data.phase) ? data.phase : 'ground';
     player.aiming = !!data.aiming;
+    if (data.inventory && typeof data.inventory === 'object') player.inventory = cleanInventorySnapshot(data.inventory);
     io.to(room.code).emit('playerState', {
       id: player.id, name: player.name, team: player.team, slot: player.slot, teamSlot: player.teamSlot || 0,
       x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch,
@@ -690,6 +747,7 @@ io.on('connection', socket => {
     io.to(target.id).emit('playerDamaged', { id: target.id, hp: target.hp, damage, from: attacker.name });
     if (target.hp <= 0) {
       target.alive = false;
+      dropPlayerLoot(room, target);
       io.to(room.code).emit('playerEliminated', { id: target.id, by: attacker.id, team: target.team });
       if (room.duel && !teamHasLivingCombatants(room, target.team)) {
         finishDuelRound(room, attacker.team);
@@ -728,6 +786,7 @@ io.on('connection', socket => {
     socket.emit('playerDamaged', { id: player.id, hp: player.hp, damage, from: 'BOT / ENVIRONMENT' });
     if (player.hp <= 0) {
       player.alive = false;
+      dropPlayerLoot(room, player);
       io.to(room.code).emit('playerEliminated', { id: player.id, by: 'BOT', team: player.team });
       if (room.duel && !teamHasLivingCombatants(room, player.team)) {
         finishDuelRound(room, player.team === 0 ? 1 : 0);
@@ -774,6 +833,7 @@ io.on('connection', socket => {
 
     if (bot.hp <= 0) {
       bot.alive = false;
+      dropBotLoot(room, bot);
       io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by: player.id });
       if (room.duel && !teamHasLivingCombatants(room, bot.team)) {
         finishDuelRound(room, player.team);
@@ -789,6 +849,7 @@ io.on('connection', socket => {
     if (!room || !room.started || !player || !bot || bot.alive === false || bot.team === player.team) return;
     bot.alive = false;
     bot.hp = 0;
+    dropBotLoot(room, bot);
     io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team });
     if (room.duel && !teamHasLivingCombatants(room, bot.team)) {
       finishDuelRound(room, player.team);
@@ -805,6 +866,10 @@ io.on('connection', socket => {
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
+
+
+
+
 
 
 
