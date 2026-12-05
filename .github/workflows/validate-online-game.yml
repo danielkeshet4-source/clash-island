@@ -2,7 +2,7 @@ name: Validate Clash Island
 on:
   push:
     branches:
-      - fix/bot-combat-and-weapon-grip
+      - main
   pull_request:
     branches:
       - main
@@ -14,6 +14,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Install dependencies
+        run: npm install
+      - name: Install Chromium for browser smoke tests
+        run: npx playwright install --with-deps chromium
       - name: Check server syntax
         run: node --check server.js
       - name: Check browser game syntax
@@ -27,6 +31,9 @@ jobs:
             return open >= 0 && close > open ? part.slice(open + 1, close) : '';
           }).filter(source => source.trim());
           if (scripts.length !== 1) throw new Error('Expected one inline game script, found ' + scripts.length);
+          if (!html.includes('<script src="/node_modules/three/build/three.min.js"></script>')) throw new Error('Local Three.js script is missing');
           fs.writeFileSync('/tmp/clash-island-inline.js', scripts[0]);
           NODE
           node --check /tmp/clash-island-inline.js
+      - name: Test real browser startup and account buttons
+        run: npm run test:browser
