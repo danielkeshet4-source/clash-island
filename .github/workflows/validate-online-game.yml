@@ -18,9 +18,11 @@ jobs:
           node - <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
-            .map(match => match[1])
-            .filter(source => source.trim());
+          const scripts = html.split('<script').slice(1).map(part => {
+            const open = part.indexOf('>');
+            const close = part.indexOf('</script>');
+            return open >= 0 && close > open ? part.slice(open + 1, close) : '';
+          }).filter(source => source.trim());
           if (scripts.length !== 1) throw new Error('Expected one inline game script, found ' + scripts.length);
           fs.writeFileSync('/tmp/clash-island-inline.js', scripts[0]);
           NODE
