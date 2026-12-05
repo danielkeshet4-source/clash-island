@@ -38,6 +38,9 @@ test('game boots and create-player/login controls work in Chromium', async () =>
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => window.THREE && window.THREE.REVISION === '128', null, { timeout: 15000 });
     await page.locator('#auth').waitFor({ state: 'visible' });
+    const startupHandlers = await page.locator('#aT1').evaluate(el => ({ onclickAttached: typeof el.onclick === 'function', disabled: el.disabled }));
+    assert.deepEqual(pageErrors, [], 'browser runtime errors during startup: ' + JSON.stringify({ pageErrors, startupHandlers }));
+    assert.equal(startupHandlers.onclickAttached, true, 'auth event handlers were not installed; the main game script stopped before account initialization');
 
     await page.evaluate(() => {
       window.__authEvents = [];
@@ -55,7 +58,7 @@ test('game boots and create-player/login controls work in Chromium', async () =>
     });
     await page.locator('#aT1').click();
     const authEvents = await page.evaluate(() => window.__authEvents);
-    assert.equal(await page.locator('#ago').textContent(), 'LOG IN', 'LOG IN tab click did not update form. hitTest=' + JSON.stringify(tabHitTest) + ' events=' + JSON.stringify(authEvents));
+    assert.equal(await page.locator('#ago').textContent(), 'LOG IN', 'LOG IN tab click did not update form. hitTest=' + JSON.stringify(tabHitTest) + ' events=' + JSON.stringify(authEvents) + ' pageErrors=' + JSON.stringify(pageErrors));
     assert.equal(await page.locator('#apw2').isVisible(), false);
 
     await page.locator('#aT0').click();
