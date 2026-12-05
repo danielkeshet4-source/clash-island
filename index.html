@@ -794,59 +794,104 @@ function char(c,bot){const g=new THREE.Group(),cm=bot?new THREE.MeshStandardMate
 function buildChickenModel(){
  const g=new THREE.Group();
  const mat=(c,r=.88,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
- const feather=mat(0xf1eee5,.98),feather2=mat(0xfff9ed,.97),shadow=mat(0xd8d1c4,.98),beak=mat(0xffa51f,.62),beakDark=mat(0x71351e,.8),comb=mat(0x9e2932,.75),leather=mat(0x38251f,.78),metal=mat(0x8c7257,.48,.55),eye=mat(0x111018,.18),white=mat(0xffffff,.25);
- const ball=(p,m,pos,sc,seg=28)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(12,seg>>1)),m);o.position.set(...pos);o.scale.set(...sc);o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
- const rod=(p,m,a,b,r1,r2=r1)=>{const d=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),14),m);o.position.copy(new THREE.Vector3(...a).add(new THREE.Vector3(...b)).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());o.castShadow=true;p.add(o);return o};
- const torso=new THREE.Group();torso.position.y=.72;g.add(torso);
- ball(torso,feather,[0,.34,0],[.49,.68,.38],36);
- ball(torso,feather2,[0,.40,-.29],[.36,.48,.13],32);
- // Muscular feathered chest contours.
- for(let row=0;row<3;row++)for(let side of [-1,1])ball(torso,feather2,[side*(.16+row*.025),.58-row*.17,-.385],[.16,.115,.055],22);
- // Broad feathered wings, with layered individual flight feathers.
+ const feather=mat(0xece8df,.98),featherLight=mat(0xfff9ef,.97),featherShade=mat(0xd2c9bc,.98),beak=mat(0xf5a323,.58),beakEdge=mat(0xc87919,.7),mouthMat=mat(0x321812,.9),comb=mat(0x9b2630,.72),combLight=mat(0xc94b4b,.68),leather=mat(0x34231d,.82),leatherEdge=mat(0x614331,.78),metal=mat(0x9b8060,.42,.62),eye=mat(0x090b10,.12),eyeGlint=mat(0xeee5d4,.2);
+ const ball=(p,m,pos,sc,seg=24)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(12,seg>>1)),m);o.position.set(...pos);o.scale.set(...sc);o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
+ const rod=(p,m,a,b,r1,r2=r1)=>{const d=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),12),m);o.position.copy(new THREE.Vector3(...a).add(new THREE.Vector3(...b)).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
+ const featherDrop=(p,m,pos,sc,rz=0,rx=0)=>{const f=ball(p,m,pos,sc,16);f.rotation.set(rx,0,rz);return f};
+ // Compact, powerful bird silhouette with a broad chest and rounded belly.
+ const torso=new THREE.Group();torso.position.y=.68;g.add(torso);
+ ball(torso,feather,[0,.30,0],[.53,.70,.39],36);
+ ball(torso,featherLight,[0,.38,-.285],[.405,.49,.135],32);
+ // Clearly sculpted pectoral muscles beneath the feather coat.
+ for(let row=0;row<3;row++)for(const side of [-1,1]){
+  const y=.58-row*.18,x=side*(.17+row*.012);
+  ball(torso,row===1?featherLight:feather,[x,y,-.386],[.185,.125,.052],22);
+ }
+ // Layered short feathers give the chest a visible natural plumage rather than a smooth toy surface.
+ for(let row=0;row<5;row++)for(let col=0;col<7;col++){
+  const x=(col-3)*.105+(row%2)*.035,y=.73-row*.145;
+  const z=-.405+Math.abs(x)*.12;
+  featherDrop(torso,(row+col)%4===0?featherShade:featherLight,[x,y,z],[.043,.105,.025],(col-3)*-.10,-.12);
+ }
+ // Long, broad feathered wings hanging down beside the body like the reference.
  const wings=[];
  for(const side of [-1,1]){
-  const w=new THREE.Group();w.position.set(side*.42,.57,0);torso.add(w);wings.push(w);
-  ball(w,feather,[side*.10,-.05,0],[.23,.43,.22],28).rotation.z=side*-.24;
-  for(let i=0;i<7;i++){const f=ball(w,i%2?feather2:shadow,[side*(.13+i*.025),-.12-i*.075,-.12],[.105,.25,.07],18);f.rotation.z=side*-.38}
+  const w=new THREE.Group();w.position.set(side*.43,.57,.015);torso.add(w);wings.push(w);
+  const shoulder=ball(w,feather,[side*.08,-.10,0],[.245,.46,.23],28);shoulder.rotation.z=side*-.16;
+  for(let i=0;i<11;i++){
+   const t=i/10;
+   const f=featherDrop(w,i%3===0?featherShade:featherLight,[side*(.15+t*.13),-.22-t*.085,-.105],[.09,.27,.045],side*-.22,-.10);
+   f.rotation.x=-.10;
+  }
+  for(let row=0;row<3;row++)for(let i=0;i<5;i++){
+   featherDrop(w,(i+row)%4===0?featherShade:featherLight,[side*(.06+i*.045),-.02-row*.17,-.205],[.055,.14,.027],side*-.22,-.08);
+  }
  }
- // Dark brown crossed leather harness and central brass fittings.
- rod(torso,leather,[-.34,.83,-.29],[.27,-.02,-.34],.055);
- rod(torso,leather,[.34,.83,-.29],[-.27,-.02,-.34],.055);
- rod(torso,leather,[-.43,.78,-.05],[-.43,.06,-.02],.075);
- rod(torso,leather,[.43,.78,-.05],[.43,.06,-.02],.075);
- const buckle=new THREE.Mesh(new THREE.BoxGeometry(.2,.13,.045),metal);buckle.position.set(0,.13,-.39);torso.add(buckle);
- const ring=new THREE.Mesh(new THREE.TorusGeometry(.055,.012,8,16),beak);ring.position.set(0,.13,-.42);torso.add(ring);
- // Neck and expressive chicken head.
- const neck=ball(g,feather,[0,1.65,0],[.29,.48,.27],30);
- const head=new THREE.Group();head.position.set(0,2.02,-.04);g.add(head);
- ball(head,feather,[0,0,0],[.46,.43,.39],36);
+ // Brown leather harness: two wide shoulder straps, chest cross straps, stitched edges and metal hardware.
+ const strap=(a,b,width=.075)=>{rod(torso,leather,a,b,width);rod(torso,leatherEdge,[a[0]*.92,a[1],a[2]-.012],[b[0]*.92,b[1],b[2]-.012],.012)};
+ strap([-.37,.91,-.25],[-.25,-.02,-.35],.075);
+ strap([.37,.91,-.25],[.25,-.02,-.35],.075);
+ rod(torso,leather,[-.47,.73,-.02],[-.47,.04,-.03],.085);
+ rod(torso,leather,[.47,.73,-.02],[.47,.04,-.03],.085);
+ // Collar hardware and twin bronze rings.
  for(const side of [-1,1]){
-  ball(head,eye,[side*.16,.075,-.355],[.105,.13,.055],28);
-  ball(head,white,[side*.125,.125,-.403],[.027,.032,.012],16);
-  const brow=new THREE.Mesh(new THREE.BoxGeometry(.22,.065,.07),leather);brow.position.set(side*.16,.255,-.34);brow.rotation.z=side*-.28;head.add(brow);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.095,.025,10,24),metal);ring.position.set(side*.13,.91,-.335);ring.rotation.x=Math.PI/2;torso.add(ring);
+  ball(torso,leatherEdge,[side*.13,.91,-.345],[.045,.045,.025],16);
  }
- // Open beak with a dark mouth cavity and a lower orange jaw.
- const mouth=ball(head,beakDark,[0,-.20,-.38],[.30,.22,.08],28);
- const upper=new THREE.Mesh(new THREE.ConeGeometry(.27,.22,5),beak);upper.rotation.x=-Math.PI/2;upper.position.set(0,-.01,-.49);head.add(upper);
- ball(head,beak,[0,-.38,-.42],[.24,.09,.10],24);
- // Red comb and wattles.
- for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.SphereGeometry(.14-i*.015,20,14),comb);c.scale.set(.8,1.45,.55);c.position.set((i-1)*.17,.39+(i===1?.08:0),.015);c.castShadow=true;head.add(c)}
- for(const side of [-1,1])ball(head,comb,[side*.12,-.46,-.12],[.075,.14,.07],20);
- // Tail feathers behind the belt line.
- for(let i=0;i<5;i++){const f=ball(torso,i%2?feather2:shadow,[(i-2)*.09,.16,.36],[.09,.24,.09],18);f.rotation.x=-.45;f.rotation.z=(i-2)*.15}
- // Scaly orange legs and three forward toes with dark claws.
+ // Wide utility belt with hanging leather tail and a solid buckle.
+ const belt=new THREE.Mesh(new THREE.BoxGeometry(.91,.17,.12),leather);belt.position.set(0,.02,-.02);torso.add(belt);
+ const buckle=new THREE.Mesh(new THREE.BoxGeometry(.22,.15,.055),metal);buckle.position.set(0,.02,-.405);torso.add(buckle);
+ const buckleInset=new THREE.Mesh(new THREE.BoxGeometry(.13,.075,.018),leather);buckleInset.position.set(0,.02,-.438);torso.add(buckleInset);
+ const beltTail=new THREE.Mesh(new THREE.BoxGeometry(.12,.43,.055),leather);beltTail.position.set(.25,-.24,-.08);beltTail.rotation.z=-.18;torso.add(beltTail);
+ // Tail feathers peeking behind the waist.
+ for(let i=0;i<6;i++){const f=featherDrop(torso,i%2?featherLight:featherShade,[(i-2.5)*.085,.10,.34],[.085,.25,.075],(i-2.5)*.12,-.45)}
+ // Thick neck and oversized fluffy head.
+ ball(g,feather,[0,1.58,0],[.31,.43,.29],30);
+ const head=new THREE.Group();head.position.set(0,1.98,-.045);g.add(head);
+ ball(head,feather,[0,0,0],[.51,.49,.43],40);
+ // Fine layered face feathers frame the eyes and cheeks.
+ for(let row=0;row<4;row++)for(let side of [-1,1]){
+  featherDrop(head,row%2?featherLight:featherShade,[side*(.34-row*.025),-.08-row*.105,-.285+row*.025],[.055,.13,.035],side*.22,-.12);
+ }
+ // Oversized glossy dark eyes and strong, sharply angled eyebrows.
+ for(const side of [-1,1]){
+  ball(head,leatherEdge,[side*.19,.075,-.366],[.17,.19,.075],28);
+  ball(head,eye,[side*.19,.085,-.414],[.145,.16,.065],32);
+  ball(head,eyeGlint,[side*.145,.145,-.472],[.035,.04,.014],16);
+  const brow=new THREE.Mesh(new THREE.BoxGeometry(.29,.095,.09),leather);
+  brow.position.set(side*.19,.285,-.365);brow.rotation.z=side*-.42;brow.castShadow=true;head.add(brow);
+ }
+ // Huge open shouting mouth: dark cavity, orange upper beak and a separate lower jaw.
+ const mouth=ball(head,mouthMat,[0,-.235,-.405],[.315,.255,.09],32);
+ const mouthInner=ball(head,mat(0x6b3022,.92),[0,-.34,-.478],[.205,.075,.018],24);
+ const upperBeak=ball(head,beak,[0,-.055,-.49],[.31,.095,.12],28);
+ upperBeak.rotation.z=.02;
+ const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.16,.23,5),beak);beakTip.rotation.x=-Math.PI/2;beakTip.position.set(0,-.105,-.57);head.add(beakTip);
+ ball(head,beakEdge,[0,-.16,-.48],[.29,.035,.045],24);
+ ball(head,beak,[0,-.455,-.45],[.255,.105,.10],28);
+ // Three large fleshy red comb lobes, tallest in the middle.
+ for(let i=0;i<3;i++){
+  const c=ball(head,i===1?combLight:comb,[(i-1)*.17,.43+(i===1?.12:0),.025],[.115,.245,.095],24);
+  c.rotation.z=(i-1)*-.18;
+ }
+ for(const side of [-1,1])ball(head,comb,[side*.13,-.49,-.17],[.08,.15,.075],20);
+ // Powerful orange legs, scaly joints, splayed toes and dark claws.
  const legs=[];
  for(const side of [-1,1]){
-  const leg=new THREE.Group();leg.position.set(side*.19,-.04,0);g.add(leg);legs.push(leg);
-  rod(leg,beak,[0,.33,0],[0,-.08,-.015],.075,.055);
-  ball(leg,beak,[0,-.08,-.10],[.10,.07,.19],18);
-  for(let toe=0;toe<3;toe++){const x=(toe-1)*.105;rod(leg,beak,[0,-.09,-.12],[x,-.13,-.37+(Math.abs(toe-1)*.045)],.052,.038);const claw=new THREE.Mesh(new THREE.ConeGeometry(.035,.12,8),beakDark);claw.rotation.x=-Math.PI/2;claw.position.set(x,-.13,-.42+(Math.abs(toe-1)*.045));leg.add(claw)}
-  rod(leg,beak,[0,-.08,.02],[0,-.13,.19],.045,.035);
+  const leg=new THREE.Group();leg.position.set(side*.205,-.015,0);g.add(leg);legs.push(leg);
+  rod(leg,beak,[0,.28,0],[0,-.20,-.015],.075,.06);
+  for(let band=0;band<4;band++)rod(leg,beakEdge,[0,.18-band*.085,-.055],[0,.18-band*.085,-.062],.061,.061);
+  ball(leg,beak,[0,-.20,-.105],[.12,.075,.20],20);
+  for(let toe=0;toe<3;toe++){
+   const x=(toe-1)*.12,endZ=-.40-Math.abs(toe-1)*.045;
+   rod(leg,beak,[0,-.20,-.12],[x,-.24,endZ],.055,.038);
+   const claw=new THREE.Mesh(new THREE.ConeGeometry(.035,.13,8),beakEdge);claw.rotation.x=-Math.PI/2;claw.position.set(x,-.24,endZ-.055);claw.castShadow=true;leg.add(claw);
+  }
+  rod(leg,beak,[0,-.20,.015],[0,-.25,.20],.045,.032);
  }
  g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;
  return g;
 }
-
 function bunnyPlayer(){
   const g=new THREE.Group();
   const fur=new THREE.MeshStandardMaterial({color:0xf0eee9,roughness:.98});
