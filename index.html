@@ -1898,7 +1898,6 @@ function dirF(){return new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin
 function botDie(b,fromNetwork=false){
   if(!b||b.dead)return;
   b.dead=1;
-  if(window.icNetActive&&!fromNetwork&&window.icNetBotEliminated)window.icNetBotEliminated(b.id);
   burst(b.m.position.clone().setY(1),0xffffff,26,8,1.2,10);
   b.m.rotation.order='YXZ';dying.push({m:b.m,t:0});
   {const ti=T.indexOf(b.m);if(ti>=0)T.splice(ti,1);const bi=bots.indexOf(b);if(bi>=0)bots.splice(bi,1)}
@@ -2470,9 +2469,6 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     if(!started||!sock||!sock.connected||!id)return;
     const weaponId=Number(sid[wi]);
     sock.emit('botHit',{id:String(id),damage:Math.min(120,Math.max(1,Number(damage)||1)),melee:!!melee,weaponId:Number.isInteger(weaponId)?weaponId:-1});
-  };
-  window.icNetBotEliminated=id=>{
-    if(started&&sock&&sock.connected&&id)sock.emit('botEliminated',{id:String(id)});
   };
   window.icNetCheckVictory=()=>{
     if(!window.icNetActive||!aliveHumans.has(sock&&sock.id))return;
