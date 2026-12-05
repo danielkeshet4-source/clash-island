@@ -2283,20 +2283,20 @@ function update(dt){
     let vx=0,vz=0;
     if(friendly){if(d>14){vx=dx;vz=dz}else{vx=Math.cos(b.off+t*.4);vz=Math.sin(b.off+t*.4)}}
     else if(bo){vx=-p.x;vz=-p.z}else if(d>22){if(d<110){vx=dx;vz=dz}else{vx=Math.cos(b.off+t*.05);vz=Math.sin(b.off+t*.05)}}else if(d<10){vx=-dx;vz=-dz}
-    const l=Math.hypot(vx,vz)||1,s=Math.sin(t*.7+b.off)*.8;p.x+=(vx/l+(-dz/d)*s)*3.3*dt;p.z+=(vz/l+(dx/d)*s)*3.3*dt;push(p,.5,0);b.m.rotation.y=Math.atan2(-dx,-dz);anim(b.m,1,'ground');b.shootKick=Math.max(0,(b.shootKick||0)-dt*7.5);poseWeaponHolder(b.m,b.weaponId,Math.atan2(-.1,Math.max(1,d)),true,b.shootKick,dt,1);
+    const l=Math.hypot(vx,vz)||1,s=Math.sin(t*.7+b.off)*.62;p.x+=(vx/l+(-dz/d)*s)*3.8*dt;p.z+=(vz/l+(dx/d)*s)*3.8*dt;push(p,.5,0);b.m.rotation.y=Math.atan2(-dx,-dz);anim(b.m,1,'ground');b.shootKick=Math.max(0,(b.shootKick||0)-dt*7.5);poseWeaponHolder(b.m,b.weaponId,Math.atan2(-.1,Math.max(1,d)),true,b.shootKick,dt,1);
     if(bo&&!friendly){b.hp-=2*dt;if(b.hp<=0){botDie(b);continue}}
     if(friendly)continue;
     b.cd-=dt;
     if(!b.reactAt)b.reactAt=t+.55+R()*.65;
     if(!friendly&&b.cd<=0&&t>=b.reactAt&&d<58&&me.y<35){
-      b.cd=2.0+R()*.9;b.reactAt=t+.75+R()*.8;b.shootKick=1;
+      b.cd=1.75+R()*.65;b.reactAt=t+.48+R()*.48;b.shootKick=1;
       const o=new THREE.Vector3(p.x+dx/d*.72,1.42,p.z+dz/d*.72);
       const tg=new THREE.Vector3(learned.x,me.y+1.05,learned.z);
-      const spread=.052+Math.min(.095,d*.0010);
+      const spread=.038+Math.min(.075,d*.00085);
       const shot=botShotCheck(o,tg,null,spread);
       tracer(o,shot.end,0xff6b6b,.035);burst(o,0xff9a6b,3,3,.7,0);
-      const closeEnough=shot.hit&&R()<cl(.28-d*.0023,.09,.24);
-      if(closeEnough)hurt(2);
+      const closeEnough=shot.hit&&R()<cl(.38-d*.0025,.13,.34);
+      if(closeEnough)hurt(3);
     }}
   for(let i=trs.length-1;i>=0;i--){const q=trs[i];q.t-=dt;q.l.position.copy(q.a).lerp(q.b,Math.min(1,1-q.t/q.D));if(q.t<=0){scene.remove(q.l);q.l.visible=false;tracerPool.push(q.l);trs.splice(i,1)}}
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').textContent=''}
