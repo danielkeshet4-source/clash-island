@@ -81,6 +81,7 @@ test('game boots and create-player/login controls work in Chromium', async () =>
 
     await page.locator('.tab[data-t="locker"]').click();
     assert.equal(await page.locator('#lk-sk .skin-choice').count(), 1, 'locker should show only the starter skin when Chicken is not owned');
+    await page.locator('#lk-close').click();
     await page.locator('.tab[data-t="shop"]').click();
     assert.equal(await page.locator('#shopSkins .shop-item').count(), 1, 'shop should contain only the Chicken Warrior bundle');
     assert.equal(await page.locator('#shopDances .shop-item').count(), 0, 'Chicken Dance should be included in the bundle, not sold separately');
