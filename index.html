@@ -970,22 +970,23 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
   const phase=Number(g.userData.animPhase)||0;
   const bob=Math.sin(phase*1.45)*Math.min(1,speed)*.035;
   const kick=cl(Number(recoil)||0,0,1)*.24;
-  const ready=aiming?1.42:1.18;
-  const rightX=ready+pitch*.48+bob-kick;
-  const leftX=.98+pitch*.34+bob*.45-kick*.68;
+  const ready=aiming?.88:.72;
+  const rightX=ready+pitch*.42+bob-kick;
+  const leftX=ready+.08+pitch*.30+bob*.45-kick*.60;
   const blend=1-Math.exp(-Math.max(.001,dt)*15);
   g.armR.rotation.x+=(rightX-g.armR.rotation.x)*blend;
-  g.armR.rotation.z+=(-.22-g.armR.rotation.z)*blend;
+  g.armR.rotation.z+=(-.18-g.armR.rotation.z)*blend;
   g.arm.rotation.x+=(leftX-g.arm.rotation.x)*blend;
-  g.arm.rotation.z+=(.30-g.arm.rotation.z)*blend;
+  g.arm.rotation.z+=(.62-g.arm.rotation.z)*blend;
   if(g.head)g.head.rotation.x+=(-pitch*.16-g.head.rotation.x)*blend;
   const held=g.userData&&g.userData.heldWeapon;
   if(held){
     const base=g.userData.heldWeaponBase||new THREE.Vector3(.34,1.13,-.33);
     held.position.y=base.y+bob*.55-kick*.035;
     held.rotation.x+=(pitch+kick*.18-held.rotation.x)*blend;
-    held.rotation.y+=((Number(g.userData.heldWeaponYaw)||.42)-held.rotation.y)*blend;
-    held.rotation.z+=((Number(g.userData.heldWeaponYaw)===.15?0:-.025)-held.rotation.z)*blend;
+    const heldYaw=Number.isFinite(Number(g.userData.heldWeaponYaw))?Number(g.userData.heldWeaponYaw):0;
+    held.rotation.y+=(heldYaw-held.rotation.y)*blend;
+    held.rotation.z+=(0-held.rotation.z)*blend;
   }
 }
 function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x1d1560);cam.fov=45;cam.updateProjectionMatrix()}
@@ -1075,9 +1076,9 @@ function setAvatarHeldWeapon(g,weaponId,tier){
     held=buildGun(id,false);
     held.setTier(q);
     // Third-person scale: about one forearm-to-muzzle length, not an oversized prop.
-    held.scale.set(.62,.62,.62);
-    held.position.set(.39,1.16,-.31);
-    held.rotation.set(0,.34,-.015);
+    held.scale.set(.68,.68,.68);
+    held.position.set(.27,1.06,-.46);
+    held.rotation.set(0,0,0);
     // A subtle outer receiver rail keeps dark guns readable against the navy outfit.
     const railMat=new THREE.MeshStandardMaterial({color:0x8b9bad,metalness:.72,roughness:.32,emissive:0x101820,emissiveIntensity:.24});
     const rail=new THREE.Mesh(new THREE.BoxGeometry(.026,.025,.40),railMat);
@@ -1089,7 +1090,7 @@ function setAvatarHeldWeapon(g,weaponId,tier){
     accent.position.set(.083,.038,-.20);
     held.add(accent);
     held.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
-    g.userData.heldWeaponYaw=.42;
+    g.userData.heldWeaponYaw=0;
   }else if(id===8){
     held=new THREE.Group();
     const pouch=new THREE.Mesh(new THREE.BoxGeometry(.30,.24,.13),new THREE.MeshStandardMaterial({color:0x34452e,roughness:.85}));
@@ -1924,7 +1925,7 @@ function spawnDuelBots(){
     const weaponId=Number.isFinite(Number(spec.weaponId))?Number(spec.weaponId):1+(i%7),weaponTier=Number.isFinite(Number(spec.weaponTier))?Number(spec.weaponTier):2;
     setAvatarHeldWeapon(g,weaponId,weaponTier);
     g.position.set(...p);g.rotation.y=team===localTeam?0:Math.PI;
-    const b={type:'bot',id:spec.id||('LOCAL_BOT_'+i),name:spec.name||('Bot '+(i+1)),team,hp:100,cd:1.1+R()*.7,off:R()*6,weaponId,weaponTier,inventory:spec.inventory||makeLocalBotInventory(weaponId,weaponTier,i),reactAt:t+.45+R()*.65,m:g};
+    const b={type:'bot',id:spec.id||('LOCAL_BOT_'+i),name:spec.name||('Bot '+(i+1)),team,hp:100,cd:2.0+R()*.8,off:R()*6,weaponId,weaponTier,inventory:spec.inventory||makeLocalBotInventory(weaponId,weaponTier,i),reactAt:t+1.2+R()*.8,m:g};
     g.userData.ref=b;scene.add(g);T.push(g);bots.push(b);
   }
 }
@@ -1943,20 +1944,20 @@ function updateDuelBots(dt){
     if(!target)continue;
     const p=b.m.position,tx=target==='player'?me.x:target.m.position.x,tz=target==='player'?me.z:target.m.position.z,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz)||1;
     let vx=d>12?dx:d<7?-dx:0,vz=d>12?dz:d<7?-dz:0,l=Math.hypot(vx,vz)||1;
-    p.x+=(vx/l+(-dz/d)*Math.sin(t*.7+b.off)*.45)*4.2*dt;p.z+=(vz/l+(dx/d)*Math.sin(t*.7+b.off)*.45)*4.2*dt;
+    p.x+=(vx/l+(-dz/d)*Math.sin(t*.7+b.off)*.45)*3.0*dt;p.z+=(vz/l+(dx/d)*Math.sin(t*.7+b.off)*.45)*3.0*dt;
     push(p,.5,0);b.m.rotation.y=Math.atan2(-dx,-dz);anim(b.m,1,'ground');b.shootKick=Math.max(0,(b.shootKick||0)-dt*7.5);
     poseWeaponHolder(b.m,b.weaponId,Math.atan2(-.1,Math.max(1,d)),true,b.shootKick,dt,1);
     b.cd-=dt;if(!b.reactAt)b.reactAt=t+.55+R()*.65;
-    if(b.cd<=0&&t>=b.reactAt&&d<62){
-      b.cd=1.0+R()*.75;b.reactAt=t+.35+R()*.55;b.shootKick=1;
+    if(b.cd<=0&&t>=b.reactAt&&d<48){
+      b.cd=2.1+R()*.9;b.reactAt=t+.8+R()*.8;b.shootKick=1;
       const o=new THREE.Vector3(p.x+dx/d*.72,1.42,p.z+dz/d*.72);
       const tg=new THREE.Vector3(tx,target==='player'?1.05:(target.m.position.y+1.05),tz);
       const targetRef=target==='player'?null:target;
-      const shot=botShotCheck(o,tg,targetRef,.018+Math.min(.07,d*.00085));
+      const shot=botShotCheck(o,tg,targetRef,.055+Math.min(.10,d*.0012));
       tracer(o,shot.end,ally?0x45e8ff:0xff6b6b,.035);
-      if(shot.hit&&R()<cl(.58-d*.004,.2,.48)){
-        if(target==='player')hurt(4);
-        else{target.hp-=8;if(target.hp<=0)botDie(target)}
+      if(shot.hit&&R()<cl(.28-d*.0025,.08,.24)){
+        if(target==='player')hurt(2);
+        else{target.hp-=4;if(target.hp<=0)botDie(target)}
       }
     }
   }
@@ -1998,7 +1999,7 @@ function fire(){const w=WP[sid[wi]],f=dirF(),F=fpv(),head=new THREE.Vector3(me.x
 function hurt(d){if(healT>0){healT=0;toast('MEDKIT CANCELLED')}if(window.icNetActive&&window.icNetBotDamage){window.icNetBotDamage(d);return}hp-=d;if(d>1){shake+=.5;dmgT=.35}if(hp<=0){hp=0;if(duelModeActive){finishDuelRound(false);hp=100;return}end(false)}}
 function end(win){if(mode==='over')return;mode='over';vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;bumpStats(win);document.exitPointerLock&&document.exitPointerLock();$('et').textContent=win?'#1 VICTORY ROYALE':'ELIMINATED';$('em').textContent=win?'You are the last one standing on the island.':'#'+(bots.length+1)+' of '+tot+'. Eliminations: '+elims;$('end').style.display='flex'}
 // bots
-const BC=[0x8b1e2d,0x2d2f5a,0x1f4d3a,0x5a2d6b,0x6b4a1f];function spawnBots(n,specs=null){tot=window.icNetActive?(window.icNetMatchCapacity||n+1):(n+1);for(let i=0;i<n;i++){const spec=specs&&specs[i],a=spec?0:R()*6.28,d=spec?0:25+Math.sqrt(R())*165,g=bunnyPlayer(),id=spec&&spec.id||('LOCAL_BOT_'+i),name=spec&&spec.name||('Bot '+(i+1)),weaponId=spec&&Number.isFinite(Number(spec.weaponId))?Number(spec.weaponId):1+(i%7),weaponTier=spec&&Number.isFinite(Number(spec.weaponTier))?Number(spec.weaponTier):1+(i%2);applyRabbitAppearance(g,spec&&spec.appearance,name);setAvatarHeldWeapon(g,weaponId,weaponTier);g.position.set(spec?Number(spec.x||0):Math.cos(a)*d,0,spec?Number(spec.z||0):Math.sin(a)*d);const b={type:'bot',id,name,team:spec&&Number.isFinite(Number(spec.team))?Number(spec.team):null,hp:100,cd:1+R(),off:R()*6,weaponId,weaponTier,inventory:spec&&spec.inventory?spec.inventory:makeLocalBotInventory(weaponId,weaponTier,i),m:g};g.userData.ref=b;scene.add(g);T.push(g);bots.push(b)}}
+const BC=[0x8b1e2d,0x2d2f5a,0x1f4d3a,0x5a2d6b,0x6b4a1f];function spawnBots(n,specs=null){tot=window.icNetActive?(window.icNetMatchCapacity||n+1):(n+1);for(let i=0;i<n;i++){const spec=specs&&specs[i],a=spec?0:R()*6.28,d=spec?0:25+Math.sqrt(R())*165,g=bunnyPlayer(),id=spec&&spec.id||('LOCAL_BOT_'+i),name=spec&&spec.name||('Bot '+(i+1)),weaponId=spec&&Number.isFinite(Number(spec.weaponId))?Number(spec.weaponId):1+(i%7),weaponTier=spec&&Number.isFinite(Number(spec.weaponTier))?Number(spec.weaponTier):1+(i%2);applyRabbitAppearance(g,spec&&spec.appearance,name);setAvatarHeldWeapon(g,weaponId,weaponTier);g.position.set(spec?Number(spec.x||0):Math.cos(a)*d,0,spec?Number(spec.z||0):Math.sin(a)*d);const b={type:'bot',id,name,team:spec&&Number.isFinite(Number(spec.team))?Number(spec.team):null,hp:100,cd:2.0+R(),off:R()*6,weaponId,weaponTier,inventory:spec&&spec.inventory?spec.inventory:makeLocalBotInventory(weaponId,weaponTier,i),reactAt:t+1.0+R()*.8,m:g};g.userData.ref=b;scene.add(g);T.push(g);bots.push(b)}}
 const storm=new THREE.Mesh(new THREE.CylinderGeometry(1,1,120,48,1,true),new THREE.MeshBasicMaterial({color:0x9b30ff,transparent:true,opacity:.28,side:THREE.BackSide}));storm.position.y=60;storm.scale.set(165,1,165);scene.add(storm);
 // Compact neon-lit competitive arena.
 const duelArena=new THREE.Group();scene.add(duelArena);const duelSolids=[];
@@ -2071,20 +2072,20 @@ function update(dt){
     let vx=0,vz=0;
     if(friendly){if(d>14){vx=dx;vz=dz}else{vx=Math.cos(b.off+t*.4);vz=Math.sin(b.off+t*.4)}}
     else if(bo){vx=-p.x;vz=-p.z}else if(d>22){if(d<110){vx=dx;vz=dz}else{vx=Math.cos(b.off+t*.05);vz=Math.sin(b.off+t*.05)}}else if(d<10){vx=-dx;vz=-dz}
-    const l=Math.hypot(vx,vz)||1,s=Math.sin(t*.7+b.off)*.8;p.x+=(vx/l+(-dz/d)*s)*5*dt;p.z+=(vz/l+(dx/d)*s)*5*dt;push(p,.5,0);b.m.rotation.y=Math.atan2(-dx,-dz);anim(b.m,1,'ground');b.shootKick=Math.max(0,(b.shootKick||0)-dt*7.5);poseWeaponHolder(b.m,b.weaponId,Math.atan2(-.1,Math.max(1,d)),true,b.shootKick,dt,1);
+    const l=Math.hypot(vx,vz)||1,s=Math.sin(t*.7+b.off)*.8;p.x+=(vx/l+(-dz/d)*s)*3.3*dt;p.z+=(vz/l+(dx/d)*s)*3.3*dt;push(p,.5,0);b.m.rotation.y=Math.atan2(-dx,-dz);anim(b.m,1,'ground');b.shootKick=Math.max(0,(b.shootKick||0)-dt*7.5);poseWeaponHolder(b.m,b.weaponId,Math.atan2(-.1,Math.max(1,d)),true,b.shootKick,dt,1);
     if(bo&&!friendly){b.hp-=2*dt;if(b.hp<=0){botDie(b);continue}}
     if(friendly)continue;
     b.cd-=dt;
     if(!b.reactAt)b.reactAt=t+.55+R()*.65;
-    if(!friendly&&b.cd<=0&&t>=b.reactAt&&d<82&&me.y<35){
-      b.cd=1.05+R()*.8;b.reactAt=t+.35+R()*.55;b.shootKick=1;
+    if(!friendly&&b.cd<=0&&t>=b.reactAt&&d<58&&me.y<35){
+      b.cd=2.0+R()*.9;b.reactAt=t+.75+R()*.8;b.shootKick=1;
       const o=new THREE.Vector3(p.x+dx/d*.72,1.42,p.z+dz/d*.72);
       const tg=new THREE.Vector3(me.x,me.y+1.05,me.z);
-      const spread=.018+Math.min(.075,d*.0008);
+      const spread=.052+Math.min(.095,d*.0010);
       const shot=botShotCheck(o,tg,null,spread);
       tracer(o,shot.end,0xff6b6b,.035);burst(o,0xff9a6b,3,3,.7,0);
-      const closeEnough=shot.hit&&R()<cl(.56-d*.0035,.22,.48);
-      if(closeEnough)hurt(4);
+      const closeEnough=shot.hit&&R()<cl(.28-d*.0023,.09,.24);
+      if(closeEnough)hurt(2);
     }}
   for(let i=trs.length-1;i>=0;i--){const q=trs[i];q.t-=dt;q.l.position.copy(q.a).lerp(q.b,Math.min(1,1-q.t/q.D));if(q.t<=0){scene.remove(q.l);q.l.geometry.dispose();q.l.material.dispose();trs.splice(i,1)}}
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').textContent=''}
@@ -2467,7 +2468,8 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   };
   window.icNetDamageBot=(id,damage,melee=false)=>{
     if(!started||!sock||!sock.connected||!id)return;
-    sock.emit('botHit',{id:String(id),damage:Math.min(120,Math.max(1,Number(damage)||1)),melee:!!melee});
+    const weaponId=Number(sid[wi]);
+    sock.emit('botHit',{id:String(id),damage:Math.min(120,Math.max(1,Number(damage)||1)),melee:!!melee,weaponId:Number.isInteger(weaponId)?weaponId:-1});
   };
   window.icNetBotEliminated=id=>{
     if(started&&sock&&sock.connected&&id)sock.emit('botEliminated',{id:String(id)});
