@@ -2012,7 +2012,7 @@ function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window
     if(r.hp<=0){const h=r.house;h.doorOpen=true;scene.remove(r.m);const ti=T.indexOf(r.m);if(ti>=0)T.splice(ti,1);const oi=O.indexOf(h.doorCollider);if(oi>=0)O.splice(oi,1);toast('DOOR BROKEN');}
     return;
   }
-  if(r.type==='bot'){r.fl=.1;r.m.body.material.emissive.setHex(0xaa2222)}
+  if(r.type==='bot'){r.fl=.1}
   if(r.type==='bot'){const hs=p.y-r.m.position.y>1.5,dd=hs?dmg*2:dmg;dn(dd,hs?'#ffd23f':'#fff');$('cross').classList.add('hit');setTimeout(()=>$('cross').classList.remove('hit'),90);if(window.icNetActive&&r.id&&!String(r.id).startsWith('LOCAL_BOT_')){
       // Predict the health locally for instant hit feedback; the server's botHealthUpdate
       // remains authoritative and overwrites this value as soon as the packet arrives.
@@ -2100,7 +2100,7 @@ function update(dt){
   Rs=(M.training||duelModeActive)?100000:(t<60?330:Math.max(22,330-(t-60)*2.0*(M.fs||1)));storm.scale.set(Rs,1,Rs);
   const out=!M.training&&!duelModeActive&&Math.hypot(me.x,me.z)>Rs&&ph==='ground';$('vig').style.opacity=out?1:0;if(out)hurt(3*dt);
   $('tc').textContent=duelModeActive?(M.n+' · ROUND '+duelRound+' · '+duelWins[0]+' - '+duelWins[1]):M.training?'TRAINING MODE':ph==='bus'?'BATTLE BUS':t<60?'STORM FORMING IN '+Math.ceil(60-t):'SAFE ZONE '+Math.round(Rs)+'m';
-  if(duelModeActive)updateDuelBots(dt);else for(const b of bots.slice()){if(b.fl>0){b.fl-=dt;if(b.fl<=0)b.m.body.material.emissive.setHex(0)}
+  if(duelModeActive)updateDuelBots(dt);else for(const b of bots.slice()){if(b.fl>0)b.fl=Math.max(0,b.fl-dt)
     const learned=predictedPlayerPosition(),p=b.m.position,dx=learned.x-p.x,dz=learned.z-p.z,d=Math.hypot(dx,dz)||1,bo=Math.hypot(p.x,p.z)>Rs-4;
     const friendly=!!window.icNetActive&&Number(b.team)===Number(window.icNetTeam);
     let vx=0,vz=0;
@@ -2416,7 +2416,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     });
     sock.on('botHealthUpdate',d=>{
       const bot=bots.find(item=>item.id===d.id);
-      if(bot){bot.hp=cl(Number.isFinite(Number(d.hp))?Number(d.hp):bot.hp,0,100);bot.hitFlash=.12;if(bot.hp<=0){botDie(bot,true)}else if(bot.m&&bot.m.body&&bot.m.body.material&&bot.m.body.material.emissive){bot.m.body.material.emissive.setHex(0x5c1720);setTimeout(()=>{if(bot.m&&bot.m.body&&bot.m.body.material&&bot.m.body.material.emissive)bot.m.body.material.emissive.setHex(0x000000)},110)}}
+      if(bot){bot.hp=cl(Number.isFinite(Number(d.hp))?Number(d.hp):bot.hp,0,100);bot.hitFlash=.12;if(bot.hp<=0)botDie(bot,true)}
     });
     sock.on('botEliminated',d=>{
       const bot=bots.find(item=>item.id===d.id);
