@@ -870,21 +870,6 @@ io.on('connection', socket => {
     }
   });
 
-  socket.on('botEliminated', data => {
-    const room = roomFor(socket);
-    const player = room && room.players.get(socket.id);
-    const botId = String(data && data.id || '');
-    const bot = room && room.bots.find(candidate => candidate.id === botId);
-    if (!room || !room.started || !player || !bot || bot.alive === false || bot.team === player.team) return;
-    bot.alive = false;
-    bot.hp = 0;
-    dropBotLoot(room, bot);
-    io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team });
-    if (room.duel && !teamHasLivingCombatants(room, bot.team)) {
-      finishDuelRound(room, player.team);
-    }
-  });
-
   socket.on('leaveRoom', () => removeRemoteRoomPlayer(socket));
   socket.on('disconnect', () => {
     cancelQueueForSocket(socket, 'A party member disconnected. Matchmaking cancelled.');
