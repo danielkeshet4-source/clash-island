@@ -2017,7 +2017,7 @@ function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window
       // Predict the health locally for instant hit feedback; the server's botHealthUpdate
       // remains authoritative and overwrites this value as soon as the packet arrives.
       r.hp=cl((Number.isFinite(Number(r.hp))?Number(r.hp):100)-dd,0,100);
-      if(window.icNetDamageBot)window.icNetDamageBot(r.id,dd,!!pick);
+      if(window.icNetDamageBot)window.icNetDamageBot(r.id,dd,!!pick,r.m&&r.m.position?{x:r.m.position.x,y:r.m.position.y,z:r.m.position.z}:null);
     }else{r.hp-=dd;if(r.hp<=0){elims++;$('el').textContent=elims;toast('ELIMINATED A PLAYER');botDie(r)}}}
   else if(r.type==='tree'){if(pick){mats[0]+=15;toast('+15 WOOD')}r.hp-=pick?1:.2;r.m.scale.multiplyScalar(.95);if(r.hp<=0)kill(r)}
   else if(r.type==='rock'){if(pick){mats[1]+=10;toast('+10 STONE')}}
@@ -2500,10 +2500,11 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   window.icNetHeal=()=>{
     if(started&&sock&&sock.connected)sock.emit('useMedkit');
   };
-  window.icNetDamageBot=(id,damage,melee=false)=>{
+  window.icNetDamageBot=(id,damage,melee=false,position=null)=>{
     if(!started||!sock||!sock.connected||!id)return;
     const weaponId=Number(sid[wi]);
-    sock.emit('botHit',{id:String(id),damage:Math.min(120,Math.max(1,Number(damage)||1)),melee:!!melee,weaponId:Number.isInteger(weaponId)?weaponId:-1});
+    const p=position&&typeof position==='object'?position:{};
+    sock.emit('botHit',{id:String(id),damage:Math.min(120,Math.max(1,Number(damage)||1)),melee:!!melee,weaponId:Number.isInteger(weaponId)?weaponId:-1,x:Number(p.x),y:Number(p.y),z:Number(p.z)});
   };
   window.icNetCheckVictory=()=>{
     if(!window.icNetActive||!aliveHumans.has(sock&&sock.id))return;
