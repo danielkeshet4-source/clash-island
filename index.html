@@ -60,6 +60,7 @@ body.play .lobby{display:none}.lobby>*{pointer-events:auto}
 .pn{position:absolute;top:90px;left:4vw;width:min(290px,88vw);background:var(--panel);border-radius:12px;padding:16px;line-height:1.7;font-size:14px}
 .pn h3{margin:0 0 6px;font-size:22px;color:var(--gold)}.pn p{margin:10px 0 6px;color:var(--mute);font-weight:800}
 
+#shopPanel{z-index:5}#shopPanel .shop-item{width:118px!important;height:94px!important;display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:center;background:linear-gradient(145deg,#ffffff24,#ffffff0b);border:1px solid #ffffff35;border-radius:10px;color:#fff;font-weight:800}#shopPanel .shop-item strong{font:20px 'Lilita One';color:#ffd23f}#shopPanel .shop-item small{font-size:10px;color:#d8d6f2}#shopPanel .locker-intro{padding:14px 0}#shopPanel .locker-intro h2{margin:4px 0;color:#ffd23f;font:28px 'Lilita One'}#shopPanel .locker-section{margin-top:10px}
 /* Fortnite-inspired locker */
 .locker-panel{left:auto;right:3vw;top:82px;width:min(760px,94vw);max-height:calc(100vh - 105px);overflow:auto;padding:18px 20px;background:linear-gradient(135deg,rgba(18,20,65,.97),rgba(31,18,83,.96));border:1px solid rgba(255,255,255,.2);box-shadow:0 18px 55px #05051dcc}
 .locker-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff2b;padding-bottom:12px}
@@ -285,7 +286,7 @@ body.play #skinRotate{display:none}
 <div class="ui game-ui" id="cross"></div><div class="ui game-ui" id="scope"></div><div class="ui game-ui" id="scope2"></div><div class="ui game-ui" id="toast"></div><div class="ui game-ui" id="vig"></div><div class="ui game-ui" id="dmg"></div><div class="ui game-ui" id="hint"></div><div class="ui game-ui" id="cbar"><i></i></div><div class="ui game-ui" id="healv"></div>
 <div class="lobby">
 <div id="skinRotate">↔ <span>DRAG</span> TO ROTATE YOUR SKIN</div>
-<nav><span class="logo t">CLASH ISLAND</span><button class="tab on" data-t="play">LOBBY</button><button class="tab" data-t="locker">LOCKER</button><button class="tab" data-t="ctrl">CONTROLS</button><span class="grow"></span><span class="chip">LEVEL<b>7</b></span><span class="chip">V-COINS<b>1,250</b></span></nav>
+<nav><span class="logo t">CLASH ISLAND</span><button class="tab on" data-t="play">LOBBY</button><button class="tab" data-t="locker">LOCKER</button><button class="tab" data-t="shop">SHOP</button><button class="tab" data-t="ctrl">CONTROLS</button><span class="grow"></span><span class="chip">LEVEL<b>7</b></span><span class="chip">KBucks<b id="kbucksBalance">0</b></span></nav>
 <aside class="pn locker-panel" id="lk" hidden>
  <header class="locker-topbar">
   <div class="locker-brand"><span class="locker-mark">✦</span><div><h3 class="t">LOCKER</h3><small>YOUR STYLE. YOUR ISLAND.</small></div></div>
@@ -308,6 +309,13 @@ body.play #skinRotate{display:none}
   </section>
  </div>
  <footer class="locker-footer"><span>CLASH ISLAND <b>•</b> LOCKER</span><span>YOUR LOADOUT IS READY WHEN YOU ARE</span></footer>
+</aside>
+<aside class="pn locker-panel" id="shopPanel" hidden>
+ <header class="locker-topbar"><div class="locker-brand"><span class="locker-mark">✦</span><div><h3 class="t">CLASH SHOP</h3><small>SPEND YOUR KBucks</small></div></div><button class="locker-close" id="shop-close" type="button">✕ <span>BACK TO LOBBY</span></button></header>
+ <div class="locker-intro"><span class="eyebrow">ITEM STORE</span><h2>SKINS & EMOTES</h2><p>Win matches to earn 10 KBucks. Purchases are saved to your player profile on this device.</p></div>
+ <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">◈</span><div><b>OUTFIT SKINS</b><small>Color styles for Ninja Rabbit</small></div></div><div class="row" id="shopSkins"></div></div>
+ <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">♪</span><div><b>DANCES</b><small>Unlock dances and use them in a match</small></div></div><div class="row" id="shopDances"></div></div>
+ <p id="shopMessage" style="color:#ffd23f;font-weight:800"></p>
 </aside>
 <aside class="pn" id="ct" hidden><h3 class="t">CONTROLS</h3><kbd>W A S D</kbd> Move &nbsp;<kbd>SPACE</kbd> Jump<br><kbd>SHIFT</kbd> Sprint &nbsp;<kbd>MOUSE</kbd> Look<br><kbd>LMB</kbd> Fire / Build &nbsp;<kbd>RMB</kbd> Aim<br><kbd>1</kbd>-<kbd>5</kbd> Weapons &nbsp;<kbd>WHEEL</kbd> Swap<br><kbd>Q</kbd> Open backpack &nbsp; <kbd>B</kbd> Build mode<br><kbd>Z</kbd> Wall <kbd>X</kbd> Floor <kbd>C</kbd> Stairs <kbd>V</kbd> Roof<br><kbd>Q</kbd> Open backpack (5 quick slots + 15 storage)<br><kbd>T</kbd> 1st / 3rd person<br><kbd>E</kbd> Open / close nearby house door; hold to open chest / pick up <kbd>R</kbd> Reload (uses found ammo only) <kbd>G</kbd> Material<br>Medkit: <kbd>E</kbd> picks it up into a slot, select it and press <kbd>LMB</kbd> to use (hold still for the healing animation)<br><kbd>F</kbd> Drop weapon. Right-click a quick slot to store its item in the backpack; click a backpack item to move/swap it into a quick slot.<br>Hold W beside a tree trunk to climb; climb all the way to the green treetop canopy and stand on top of it; wide branches are platforms too. Hit trees (wood) and rocks (stone) with the pickaxe. Chests drop guns, ammo and metal on the ground; press E to collect. Ammo is limited; find ammo boxes and press R to reload.</aside>
 <div class="me"><span><span id="pname">PLAYER</span><br><small id="pstat">Solo</small></span><button id="emo">EMOTE (E)</button><button id="lgo" class="me2">LOG OUT</button></div>
@@ -2111,7 +2119,7 @@ addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(mode==='play'&&!bm){let n=wi;for(let j=0;j<5;j++){n=(n+(e.deltaY>0?1:4))%5;if(own[n])break}wi=n}});
 const kn=e=>e.code.startsWith('Key')?e.code[3].toLowerCase():e.code==='Space'?' ':e.code.startsWith('Digit')?e.code[5]:e.key.length===1?e.key.toLowerCase():e.key;
 addEventListener('keydown',e=>{if(quickSettingsOpen)return;if(e.target&&e.target.tagName==='INPUT')return;const k=kn(e);if(!K[k]){jp[k]=1;if(k==='w'){const now=performance.now();if(now-lastWPress<320){sprintActive=true;}lastWPress=now;}}K[k]=1;if(k==='Tab'&&mode==='play'){toggleInventory();e.preventDefault();return}if(k==='m'&&mode==='play'&&!duelModeActive){$('mapScreen').classList.toggle('show');if(document.pointerLockElement)document.exitPointerLock();e.preventDefault();return}if(k==='Escape'&&$('mapScreen').classList.contains('show')){$('mapScreen').classList.remove('show');e.preventDefault();return}if(k.startsWith('Arrow')||k===' ')e.preventDefault();
-  if(mode==='lobby'&&k==='e')emo=ck();
+  if(mode==='lobby'&&k==='e')playShopDance();if(mode==='play'&&k==='n'&&!e.repeat)playShopDance();
   if(mode!=='play')return;if(inventoryOpen){if(k==='Escape'||k==='Tab'){toggleInventory(false);e.preventDefault()}return}if(k==='e'&&!e.repeat&&toggleNearestHouseDoor()){eLock=true;e.preventDefault();return}const bk2={z:'wall',x:'floor',c:'stairs',v:'roof'};
   if(bk2[k]){if(M.nb)return toast('BUILDING DISABLED');bk=bk2[k];bm=true}else if(k==='q'||k==='b'){if(!M.nb)bm=!bm}else if(k==='t')tp=!tp;else if(k==='r')reload();else if(k==='f'){if(wi>0&&own[wi])dropSlot(wi);else toast('NOTHING TO DROP')}else if(k==='g'){mi=(mi+1)%3;toast(['WOOD','STONE','METAL'][mi]+' SELECTED')}else if(k>='1'&&k<='5'){wi=+k-1;bm=false}});
 addEventListener('keyup',e=>{const k=kn(e);K[k]=0;if(k==='e')eLock=false;if(k==='w')sprintActive=false});addEventListener('blur',()=>{K={};eLock=false;sprintActive=false;down=false;ads=false});
@@ -2261,11 +2269,11 @@ $('aT0').onclick=()=>{setAM(0);$('an').focus()};$('aT1').onclick=()=>{setAM(1);$
 const NA=['Swift','Brave','Lucky','Neon','Shadow','Turbo','Frosty','Blazing','Sneaky','Mighty','Cosmic','Wild'],NB=['Falcon','Panda','Ninja','Comet','Viper','Otter','Rocket','Wolf','Tiger','Pirate','Lynx','Shark'];
 $('adice').onclick=()=>{const U=users();let n;for(let i=0;i<60;i++){n=NA[R()*NA.length|0]+NB[R()*NB.length|0]+(10+(R()*90|0));if(!U[nkey(n)])break}$('an').value=n;setAM(0);amsg('');$('ap').focus()};
 function saveCos(){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.skin=skin;u.color=curCol;u.hat=hatI;u.back=backI;u.mode=Math.max(0,MD.indexOf(M));saveUsers(U);if(window.icSyncPartyAppearance)window.icSyncPartyAppearance()}
-function bumpStats(win){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.games=(u.games||0)+1;if(win)u.wins=(u.wins||0)+1;u.elims=(u.elims||0)+elims;saveUsers(U);showStats(u)}
-function showStats(u){$('pname').textContent=u.name;$('pstat').textContent=(u.wins||0)+' wins / '+(u.games||0)+' games / '+(u.elims||0)+' elims'}
+function bumpStats(win){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.games=(u.games||0)+1;if(win){u.wins=(u.wins||0)+1;u.kbucks=(u.kbucks||0)+10}u.elims=(u.elims||0)+elims;saveUsers(U);showStats(u)}
+function showStats(u){$('pname').textContent=u.name;$('pstat').textContent=(u.wins||0)+' wins / '+(u.games||0)+' games / '+(u.elims||0)+' elims';const balance=$('kbucksBalance');if(balance)balance.textContent=String(Number(u.kbucks)||0)}
 function applyAcct(){const u=users()[acct];if(!u)return;showStats(u);setAvatarNameTag(meG,u.name||'PLAYER');setSkin(u.skin||0);if(u.color){setCol(u.color);curCol=u.color}setHat(u.hat||0);setBack(u.back||0);
   M=MD[u.mode||0]||MD[0];refreshModePicker();$('auth').style.display='none';$('ap').value=$('ap2').value=''}
-function enter(k,remember){acct=k;const U=users();if(remember){U[k].token=rnd();saveUsers(U);ls.s(SSK,JSON.stringify({k,t:U[k].token}))}else ls.d(SSK);applyAcct()}
+function enter(k,remember){acct=k;const profile=users()[k];if(profile){if(!Number.isFinite(Number(profile.kbucks)))profile.kbucks=0;if(!Array.isArray(profile.ownedSkins))profile.ownedSkins=['default'];if(!Array.isArray(profile.ownedDances))profile.ownedDances=['groove'];saveUsers(users())}const U=users();if(remember){U[k].token=rnd();saveUsers(U);ls.s(SSK,JSON.stringify({k,t:U[k].token}))}else ls.d(SSK);applyAcct()}
 async function submitAuth(){if(busy)return;const n=$('an').value.trim().normalize('NFC'),p=$('ap').value,U=users(),k=nkey(n);
   if(!n)return amsg('Type a player name.');
   busy=true;$('ago').disabled=true;
@@ -2619,8 +2627,22 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   $n('partyFindMatch').title='The group leader starts the 20-second matchmaking search.';
   clearParty('Create a group and share its 6-character code with your friends.');
   const oldUpdate=update;
-  update=function(dt){oldUpdate(dt);if(window.icNetTick)window.icNetTick(dt)};
+  update=function(dt){oldUpdate(dt);if(danceUntil>ck()&&mode==='play'){const q=ck(),w=Math.sin(q*12),v=Math.cos(q*12);if(meG.arm){meG.arm.rotation.x=-1.5+v*.5;meG.arm.rotation.z=-.65+w*.35}if(meG.armR){meG.armR.rotation.x=-1.5-v*.5;meG.armR.rotation.z=.65-w*.35}meG.body.rotation.y=Math.sin(q*7)*.22;meG.legL.rotation.x=w*.45;meG.legR.rotation.x=-w*.45}else if(danceUntil&&danceUntil<=ck())danceUntil=0;if(window.icNetTick)window.icNetTick(dt)};
 })();
+
+const SHOP_SKINS=[{id:'gold',name:'GOLD NINJA',color:'#ffd23f',price:30},{id:'crimson',name:'CRIMSON',color:'#d93655',price:20},{id:'ice',name:'ICE BLUE',color:'#62d8ff',price:20},{id:'shadow',name:'SHADOW',color:'#454b68',price:25},{id:'emerald',name:'EMERALD',color:'#35c98a',price:25}];
+const SHOP_DANCES=[{id:'groove',name:'ISLAND GROOVE',icon:'🕺',price:0},{id:'bounce',name:'BOUNCE',icon:'💃',price:20},{id:'robot',name:'ROBOT',icon:'🤖',price:25},{id:'victory',name:'VICTORY',icon:'🏆',price:30}];
+let activeDance='groove',danceUntil=0;
+const shopAccount=()=>{const U=users();return acct&&U[acct]?U[acct]:null};
+function renderShop(){const u=shopAccount();if(!u)return;if(!Array.isArray(u.ownedSkins))u.ownedSkins=['default'];if(!Array.isArray(u.ownedDances))u.ownedDances=['groove'];const skins=$('shopSkins'),dances=$('shopDances');skins.innerHTML='';dances.innerHTML='';
+ for(const item of SHOP_SKINS){const owned=u.ownedSkins.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item';b.innerHTML='<strong>●</strong><span>'+item.name+'</span><small>'+(owned?(u.color===item.color?'EQUIPPED':'OWNED · EQUIP'):item.price+' KBucks')+'</small>';b.querySelector('strong').style.color=item.color;b.onclick=()=>{const p=shopAccount();if(!p)return;if(!p.ownedSkins.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}p.kbucks=(Number(p.kbucks)||0)-item.price;p.ownedSkins.push(item.id)}p.color=item.color;saveUsers(users());setCol(item.color);curCol=item.color;saveCos();renderShop();$('shopMessage').textContent=item.name+' EQUIPPED';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};skins.append(b)}
+ for(const item of SHOP_DANCES){const owned=u.ownedDances.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item';b.innerHTML='<strong>'+item.icon+'</strong><span>'+item.name+'</span><small>'+(owned?'OWNED · SELECT':item.price+' KBucks')+'</small>';b.onclick=()=>{const p=shopAccount();if(!p)return;if(!p.ownedDances.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}p.kbucks=(Number(p.kbucks)||0)-item.price;p.ownedDances.push(item.id);saveUsers(users())}activeDance=item.id;renderShop();$('shopMessage').textContent=item.name+' READY · PRESS N OR EMOTE';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};dances.append(b)}
+}
+let shopDanceActive=false;
+function playShopDance(){const u=shopAccount();if(!u)return toast('LOG IN TO USE DANCES');const owned=Array.isArray(u.ownedDances)?u.ownedDances:['groove'];if(!owned.includes(activeDance))activeDance=owned[0]||'groove';danceUntil=ck()+4.2;shopDanceActive=true;toast('EMOTE: '+(SHOP_DANCES.find(x=>x.id===activeDance)||SHOP_DANCES[0]).name)}
+$('shop-close').onclick=()=>document.querySelector('.tab[data-t="play"]').click();
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{const panel=$('shopPanel');panel.hidden=b.dataset.t!=='shop';if(b.dataset.t==='shop')renderShop()}));
+$('emo').onclick=playShopDance;
 </script>
 </body>
 </html>
