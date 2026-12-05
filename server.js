@@ -840,6 +840,14 @@ io.on('connection', socket => {
     const raw = Number(data && data.damage);
     const cap = melee ? 35 : caps[weaponId];
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(cap, raw)) : (melee ? 25 : 1);
+    // Bot movement is simulated on clients, so use the confirmed hit location for its loot drop.
+    const mapBound = room.duel ? 36 : 380;
+    const hitX = Number(data && data.x), hitY = Number(data && data.y), hitZ = Number(data && data.z);
+    if (Number.isFinite(hitX) && Number.isFinite(hitZ) && Math.abs(hitX) <= mapBound && Math.abs(hitZ) <= mapBound) {
+      bot.x = hitX;
+      bot.z = hitZ;
+      if (Number.isFinite(hitY)) bot.y = Math.max(-10, Math.min(room.duel ? 25 : 180, hitY));
+    }
     bot.maxHp = 100;
     bot.hp = Math.max(0, Math.min(100, Number.isFinite(Number(bot.hp)) ? Number(bot.hp) : 100) - damage);
     io.to(room.code).emit('botHealthUpdate', {
