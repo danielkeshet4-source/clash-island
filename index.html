@@ -368,7 +368,7 @@ body.play #skinRotate{display:none}
 const $=id=>document.getElementById(id),R=Math.random,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),L=(c,f)=>new THREE.MeshLambertMaterial({color:c,flatShading:!!f});
 let quickSettingsOpen=false,hadGamePointerLock=false,mouseSensitivity=Number(localStorage.getItem('icMouseSensitivity')||1),quickLanguage=localStorage.getItem('icLanguage')||'en';
 function showMouseLockPrompt(show){const el=$('mouseLockPrompt');if(el)el.classList.toggle('show',!!show)}
-function requestGamePointerLock(){if(mode!=='play'||quickSettingsOpen||inventoryOpen)return;try{const result=$('gl').requestPointerLock();if(result&&typeof result.catch==='function')result.catch(()=>showMouseLockPrompt(true));}catch(_){showMouseLockPrompt(true)}if(!document.pointerLockElement)showMouseLockPrompt(true)}
+function requestGamePointerLock(){if(mode!=='play'||quickSettingsOpen||inventoryOpen||document.pointerLockElement)return;try{const result=$('gl').requestPointerLock();if(result&&typeof result.catch==='function')result.catch(()=>showMouseLockPrompt(false));}catch(_){showMouseLockPrompt(false)}}
 const quickSettings=$('quickSettings');
 $('mouseSensitivity').value=String(Math.max(.5,Math.min(3,mouseSensitivity)));
 $('quickLanguage').value=quickLanguage;
@@ -2098,14 +2098,14 @@ addEventListener('pointerlockchange',()=>{
   document.body.classList.toggle('pointer-locked',locked);
   if(locked){hadGamePointerLock=true;showMouseLockPrompt(false);}
   else if(mode==='play'&&!quickSettingsOpen&&!inventoryOpen&&!$('mapScreen').classList.contains('show')){
-    if(hadGamePointerLock)openQuickSettings();else showMouseLockPrompt(true);
+    if(hadGamePointerLock)openQuickSettings();
   }
   if(typeof fit==='function'&&mode==='play')fit();
 });
 $('gl').addEventListener('pointerdown',()=>{if(mode==='play'&&!quickSettingsOpen&&!inventoryOpen&&!document.pointerLockElement)requestGamePointerLock()});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&document.pointerLockElement){e.preventDefault();document.exitPointerLock();}});
+
 addEventListener('mousemove',e=>{if(!quickSettingsOpen&&(document.pointerLockElement||(mode==='play'&&e.buttons))){const s=.0025*mouseSensitivity*(ads&&fpv()?cam.fov/75:1);yaw-=e.movementX*s;sway=cl(sway-e.movementX*.0006,-.06,.06);pitch=cl(pitch-e.movementY*s,-1.48,1.38)}});
-addEventListener('mousedown',e=>{if(mode!=='play'||quickSettingsOpen)return;if(e.button===0){down=true;if(!document.pointerLockElement)try{$('gl').requestPointerLock()}catch(_){}}if(e.button===2)ads=true});
+addEventListener('mousedown',e=>{if(mode!=='play'||quickSettingsOpen)return;if(e.button===0){down=true;}if(e.button===2)ads=true});
 addEventListener('mouseup',e=>{if(e.button===0)down=false;if(e.button===2)ads=false});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(mode==='play'&&!bm){let n=wi;for(let j=0;j<5;j++){n=(n+(e.deltaY>0?1:4))%5;if(own[n])break}wi=n}});
@@ -2239,7 +2239,7 @@ let last=performance.now(),lastRender=0;const FRAME_MS=1000/60;
 function loop(n){requestAnimationFrame(loop);if(n-lastRender<FRAME_MS)return;const dt=Math.min((n-last)/1000,.05);last=n;lastRender=n;if(mode==='play'&&!quickSettingsOpen)update(dt);if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
   lob.visible=mode!=='play';
   jp={};fx(dt);camera(dt);const fp=mode==='lobby'?meG.position:me;sun.position.set(fp.x+40,fp.y+80,fp.z+20);sun.target.position.copy(fp);
-  $('focus').style.display=mode==='play'&&!document.hasFocus()?'flex':'none';
+  $('focus').style.display='none';
   ren.clear();ren.render(scene,cam);if(vmG.visible){ren.clearDepth();ren.render(vm,vmCam)}}
 requestAnimationFrame(loop);
 // ---- accounts: unique name + password, remembered on this device ----
