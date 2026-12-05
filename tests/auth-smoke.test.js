@@ -39,8 +39,23 @@ test('game boots and create-player/login controls work in Chromium', async () =>
     await page.waitForFunction(() => window.THREE && window.THREE.REVISION === '128', null, { timeout: 15000 });
     await page.locator('#auth').waitFor({ state: 'visible' });
 
+    await page.evaluate(() => {
+      window.__authEvents = [];
+      for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click']) {
+        document.addEventListener(type, event => {
+          if (event.target.closest && event.target.closest('#aT1')) window.__authEvents.push({ type, target: event.target.id || event.target.tagName });
+        }, true);
+      }
+    });
+    const tabHitTest = await page.locator('#aT1').evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      const style = getComputedStyle(el);
+      return { rect: { x: r.x, y: r.y, width: r.width, height: r.height }, hit: hit && (hit.id || hit.tagName), pointerEvents: style.pointerEvents, display: style.display, visibility: style.visibility };
+    });
     await page.locator('#aT1').click();
-    assert.equal(await page.locator('#ago').textContent(), 'LOG IN');
+    const authEvents = await page.evaluate(() => window.__authEvents);
+    assert.equal(await page.locator('#ago').textContent(), 'LOG IN', 'LOG IN tab click did not update form. hitTest=' + JSON.stringify(tabHitTest) + ' events=' + JSON.stringify(authEvents));
     assert.equal(await page.locator('#apw2').isVisible(), false);
 
     await page.locator('#aT0').click();
