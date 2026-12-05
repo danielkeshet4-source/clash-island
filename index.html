@@ -374,6 +374,7 @@ body.play #skinRotate{display:none}
 <script src="/node_modules/three/build/three.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
+let acct=null;
 const $=id=>document.getElementById(id),R=Math.random,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),L=(c,f)=>new THREE.MeshLambertMaterial({color:c,flatShading:!!f});
 let quickSettingsOpen=false,hadGamePointerLock=false,mouseSensitivity=Number(localStorage.getItem('icMouseSensitivity')||1),quickLanguage=localStorage.getItem('icLanguage')||'en';
 function showMouseLockPrompt(show){const el=$('mouseLockPrompt');if(el)el.classList.toggle('show',!!show)}
@@ -2322,7 +2323,7 @@ function loop(n){requestAnimationFrame(loop);if(n-lastRender<FRAME_MS)return;con
   ren.clear();ren.render(scene,cam);if(vmG.visible){ren.clearDepth();ren.render(vm,vmCam)}}
 requestAnimationFrame(loop);
 // ---- accounts: unique name + password, remembered on this device ----
-const AK='ic_users_v1',SSK='ic_session_v1',mem={};let acct=null,am=0,busy=false;
+const AK='ic_users_v1',SSK='ic_session_v1',mem={};let am=0,busy=false;
 const ls={g(k){try{const v=localStorage.getItem(k);if(v!==null)return v}catch(e){}return mem[k]===undefined?null:mem[k]},
   s(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}},d(k){delete mem[k];try{localStorage.removeItem(k)}catch(e){}}};
 const users=()=>{try{const u=JSON.parse(ls.g(AK)||'{}');return u&&typeof u==='object'?u:{}}catch(e){return{}}},saveUsers=u=>ls.s(AK,JSON.stringify(u));
