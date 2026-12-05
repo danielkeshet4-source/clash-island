@@ -161,6 +161,8 @@ body.play #skinRotate{display:none}
 .invslot.storage.filled{border-style:solid;border-color:rgba(141,229,199,.65);background:linear-gradient(145deg,rgba(75,190,160,.17),rgba(75,190,160,.05))}
 #inventoryInfo{color:#d7dcf4;line-height:1.8}
 #inventoryClose{margin-top:14px;background:#ffd23f;color:#21183c;padding:9px 26px;border-radius:7px;font-weight:900}
+#mouseLockPrompt{display:none;position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 22px;border:1px solid #ffd23f;border-radius:10px;background:rgba(8,12,32,.9);color:#fff;font:900 18px Arial;letter-spacing:1px;pointer-events:none;text-shadow:0 2px 5px #000}
+#mouseLockPrompt.show{display:block}
 @media(max-width:600px){#inventorySlots,#inventoryStorage{grid-template-columns:repeat(2,minmax(0,1fr))}.invslot{min-height:72px}}
 
 /* Full-screen locker redesign */
@@ -265,6 +267,7 @@ body.play #skinRotate{display:none}
 <body>
 <div id="inventoryScreen"><div id="inventoryPanel"><h2>BACKPACK</h2><div>YOUR LOADOUT & BACKPACK · PRESS TAB TO CLOSE</div><div class="invgroup">WEAPON SLOTS</div><div id="inventorySlots"></div><div class="invgroup">EXTRA STORAGE · MEDKITS & AMMO ONLY</div><div id="inventoryStorage"></div><div id="inventoryInfo"></div><button id="inventoryClose">CLOSE</button></div></div>
 
+<div id="mouseLockPrompt" aria-live="polite">CLICK TO LOCK MOUSE</div>
 <div id="quickSettings" role="dialog" aria-modal="true" aria-labelledby="quickTitle"><div id="quickCard">
  <div id="quickHead"><div><h2 id="quickTitle">QUICK SETTINGS</h2><small>GAME PAUSED · ESC TO RESUME</small></div><span style="font-size:34px">⚙️</span></div>
  <div class="qs-row"><label for="mouseSensitivity">Mouse sensitivity<small>Adjust how fast the camera turns</small></label><input id="mouseSensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></div>
@@ -363,11 +366,13 @@ body.play #skinRotate{display:none}
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const $=id=>document.getElementById(id),R=Math.random,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),L=(c,f)=>new THREE.MeshLambertMaterial({color:c,flatShading:!!f});
-let quickSettingsOpen=false,mouseSensitivity=Number(localStorage.getItem('icMouseSensitivity')||1),quickLanguage=localStorage.getItem('icLanguage')||'en';
+let quickSettingsOpen=false,hadGamePointerLock=false,mouseSensitivity=Number(localStorage.getItem('icMouseSensitivity')||1),quickLanguage=localStorage.getItem('icLanguage')||'en';
+function showMouseLockPrompt(show){const el=$('mouseLockPrompt');if(el)el.classList.toggle('show',!!show)}
+function requestGamePointerLock(){if(mode!=='play'||quickSettingsOpen||inventoryOpen)return;try{const result=$('gl').requestPointerLock();if(result&&typeof result.catch==='function')result.catch(()=>showMouseLockPrompt(true));}catch(_){showMouseLockPrompt(true)}if(!document.pointerLockElement)showMouseLockPrompt(true)}
 const quickSettings=$('quickSettings');
 $('mouseSensitivity').value=String(Math.max(.5,Math.min(3,mouseSensitivity)));
 $('quickLanguage').value=quickLanguage;
-function closeQuickSettings(resume=true){if(!quickSettingsOpen)return;quickSettingsOpen=false;quickSettings.classList.remove('show');if(resume&&mode==='play'){try{$('gl').requestPointerLock()}catch(_){}}}
+function closeQuickSettings(resume=true){if(!quickSettingsOpen)return;quickSettingsOpen=false;quickSettings.classList.remove('show');if(typeof fit==='function')fit();if(resume&&mode==='play')requestGamePointerLock();else showMouseLockPrompt(false);}
 function openQuickSettings(){if(mode!=='play')return;quickSettingsOpen=true;quickSettings.classList.add('show');down=false;ads=false;K={};jp={};if(document.pointerLockElement)document.exitPointerLock();}
 function setQuickLanguage(lang){quickLanguage=lang;localStorage.setItem('icLanguage',lang);const he=lang==='he';document.documentElement.lang=he?'he':'en';document.documentElement.dir=he?'rtl':'ltr';$('quickTitle').textContent=he?'הגדרות מהירות':'QUICK SETTINGS';$('quickHead').querySelector('small').textContent=he?'המשחק מושהה · ESC להמשך':'GAME PAUSED · ESC TO RESUME';$('quickResume').textContent=he?'המשך משחק':'RESUME';$('quickControls').textContent=he?'מקשי שליטה':'CONTROLS';$('quickReset').textContent=he?'איפוס הגדרות':'RESET SETTINGS';$('quickExit').textContent=he?'יציאה ללובי':'EXIT TO LOBBY';$('quickSettings .qs-hint')?.replaceChildren(document.createTextNode(he?'לחץ ESC כדי לסגור ולהמשיך לשחק':'Press ESC to close this menu and continue playing'));}
 setQuickLanguage(quickLanguage);
@@ -378,7 +383,7 @@ $('quickQuality').addEventListener('change',e=>{localStorage.setItem('icQuality'
 $('quickResume').onclick=()=>closeQuickSettings(true);
 $('quickControls').onclick=()=>{const he=quickLanguage==='he';toast(he?'תנועה: WASD · קפיצה: SPACE · ריצה: SHIFT · ירי: לחצן שמאלי':'MOVE: WASD · JUMP: SPACE · SPRINT: SHIFT · FIRE: LEFT CLICK')};
 $('quickReset').onclick=()=>{mouseSensitivity=1;$('mouseSensitivity').value='1';localStorage.setItem('icMouseSensitivity','1');$('quickQuality').value='high';localStorage.setItem('icQuality','high');setQuickLanguage('en');$('quickLanguage').value='en'};
-$('quickExit').onclick=()=>{if(window.icNetLeave)window.icNetLeave();if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;storm.visible=true;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;closeQuickSettings(false);mode='lobby';vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;vmG.position.set(0,0,0);vmG.rotation.set(0,0,0);document.body.classList.remove('play','pointer-locked');document.exitPointerLock?.();K={};jp={};down=false;ads=false;bots.forEach(b=>{if(b.m){scene.remove(b.m);const i=T.indexOf(b.m);if(i>=0)T.splice(i,1)}});bots.length=0;plat.visible=true;bus.visible=false;meG.visible=true;$('end').style.display='none';toast('BACK TO LOBBY')};
+$('quickExit').onclick=()=>{if(window.icNetLeave)window.icNetLeave();if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;storm.visible=true;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;closeQuickSettings(false);hadGamePointerLock=false;showMouseLockPrompt(false);if(typeof fit==='function')fit();mode='lobby';vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;vmG.position.set(0,0,0);vmG.rotation.set(0,0,0);document.body.classList.remove('play','pointer-locked');document.exitPointerLock?.();K={};jp={};down=false;ads=false;bots.forEach(b=>{if(b.m){scene.remove(b.m);const i=T.indexOf(b.m);if(i>=0)T.splice(i,1)}});bots.length=0;plat.visible=true;bus.visible=false;meG.visible=true;$('end').style.display='none';toast('BACK TO LOBBY')};
 $('quickSettings').addEventListener('pointerdown',e=>{if(e.target===quickSettings)closeQuickSettings(true)});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||mode!=='play')return;e.preventDefault();e.stopImmediatePropagation();if(quickSettingsOpen)closeQuickSettings(true);else{if(inventoryOpen)toggleInventory(false);if($('mapScreen').classList.contains('show'))$('mapScreen').classList.remove('show');openQuickSettings()}},true);
 
@@ -753,7 +758,7 @@ function spawnChest(x,z,gy0=0){
   const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.14),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x332000,metalness:.25,roughness:.22}));gem.position.set(0,.12,.69);lidB.add(gem);lid.gem=gem;
   g.position.set(x,gy0,z);g.scale.setScalar(.5);g.rotation.y=(R()*4|0)*Math.PI/2;
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.5,1.2,16,10,1,true),new THREE.MeshBasicMaterial({color:0xffc83d,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}));beam.position.set(x,8+gy0,z);scene.add(beam);
-  const o={type:'chest',s:.5,by:gy0,x,z,hx:.65,hz:.65,y0:gy0,y1:gy0+.55,hp:1e9,prog:0,open:false,openAnim:0,kick:0,lid,beam};{const a=R(),b=R();o.rt=a<.52?0:a<.88?1:2;o.id=b<.18?1:b<.36?2:b<.54?3:b<.7?4:b<.8?5:b<.9?6:7;beam.material.color.setHex(RC[o.rt]);lid.gem.material.color.setHex(RC[o.rt]);const rm=new THREE.MeshBasicMaterial({color:RC[o.rt]});addBox(g,new THREE.BoxGeometry(1.5,.035,.012),rm,[0,.06,.64]);addBox(lidB,new THREE.BoxGeometry(.9,.03,.012),rm,[0,-.62,.7])}o.lb=0;o.leak=leak;o.seam=seam;leak.material.color.setHex(RC[o.rt]);sh(g);add(g,o);chests.push(o);return o
+  const o={type:'chest',s:.5,by:gy0,x,z,hx:.65,hz:.65,y0:gy0,y1:gy0+.55,hp:1e9,prog:0,open:false,openAnim:0,kick:0,lid,beam};{const a=R(),b=R();o.rt=a<.68?0:a<.95?1:2;o.id=b<.18?1:b<.36?2:b<.54?3:b<.7?4:b<.8?5:b<.9?6:7;beam.material.color.setHex(RC[o.rt]);lid.gem.material.color.setHex(RC[o.rt]);const rm=new THREE.MeshBasicMaterial({color:RC[o.rt]});addBox(g,new THREE.BoxGeometry(1.5,.035,.012),rm,[0,.06,.64]);addBox(lidB,new THREE.BoxGeometry(.9,.03,.012),rm,[0,-.62,.7])}o.lb=0;o.leak=leak;o.seam=seam;leak.material.color.setHex(RC[o.rt]);sh(g);add(g,o);chests.push(o);return o
 }
 // Stable chest placement: a small fixed number of roaming chests, kept outside houses,
 // plus exactly one chest inside each cottage. Avoid unbounded retry loops during startup.
@@ -1596,7 +1601,7 @@ for(let i=0;i<84;i++){const a=R()*6.28,d=14+Math.sqrt(R())*325,id=ammoTypes[R()*
 // Medkits are no longer scattered as a separate world pickup type; they appear as part of chest and elimination loot piles.
 
 function stockRoom(cx,cz,hx,hz,wn,mn,hn){const pt=()=>({x:cx+(R()*2-1)*hx,z:cz+(R()*2-1)*hz});
-  for(let j=0;j<wn;j++){const q=pt(),b=R(),wid=b<.16?1:b<.32?2:b<.48?3:b<.62?4:b<.75?5:b<.88?6:7,r=R(),rt=r<.5?0:r<.85?1:2,lo=spawnLoot('w',q.x,q.z,wid,rt);lo.mag=Math.ceil(WP[wid].ms*(.5+R()*.5));lo.res=0;lo.g.position.y=.05}
+  for(let j=0;j<wn;j++){const q=pt(),b=R(),wid=b<.16?1:b<.32?2:b<.48?3:b<.62?4:b<.75?5:b<.88?6:7,r=R(),rt=r<.68?0:r<.95?1:2,lo=spawnLoot('w',q.x,q.z,wid,rt);lo.mag=Math.ceil(WP[wid].ms*(.5+R()*.5));lo.res=0;lo.g.position.y=.05}
   for(let j=0;j<mn;j++){const q=pt();spawnLoot('m',q.x,q.z,j%3,0).g.position.y=.05}
   for(let j=0;j<hn;j++)if(R()<.12){const q=pt();spawnLoot('h',q.x,q.z,0,0).g.position.y=.05}}
 for(const h of houses)stockRoom(h.x,h.z,3,3,0,2,1);
@@ -1627,7 +1632,15 @@ function giveMed(){for(let i=1;i<5;i++)if(own[i]&&sid[i]===8){if(mag[i]<3){mag[i
   let sl=wi>0&&!own[wi]?wi:own.indexOf(0,1);if(sl<0){if(storeInBackpack(8,0,1,0))return 0;return -1}
   own[sl]=1;sid[sl]=8;rar[sl]=0;mag[sl]=1;res[sl]=0;return sl}
 function dropSlot(i){if(i<1||!own[i])return;if(sid[i]===8){const f0=-Math.sin(yaw),g0=-Math.cos(yaw),n=mag[i];for(let j=0;j<n;j++){const l=spawnLoot('h',me.x+f0*2.2+(j-(n-1)/2)*.8,me.z+g0*2.2,0,0);l.cd=1.5}own[i]=0;sid[i]=-1;mag[i]=res[i]=0;healT=0;return}const f=-Math.sin(yaw),g2=-Math.cos(yaw),lo=spawnLoot('w',me.x+f*2.2,me.z+g2*2.2,sid[i],rar[i]);lo.mag=mag[i];lo.res=res[i];lo.cd=1.5;own[i]=0;sid[i]=-1;mag[i]=res[i]=0;rlT=0;burst(new THREE.Vector3(me.x+f*2,me.y+1,me.z+g2*2),RC[lo.rt],8,4,.7,6)}
-function giveW(id,q,m,rs){let sl=wi>0&&!own[wi]?wi:own.indexOf(0,1);if(sl<0){toast('WEAPON SLOTS FULL · DROP A WEAPON FIRST');return -1}own[sl]=1;sid[sl]=id;rar[sl]=q;mag[sl]=m!=null?Math.min(WP[id].ms,Math.max(0,m)):WP[id].ms;const carried=rs!=null?Math.max(0,rs):(ammoStock[id]||0);const reserveFloor=Math.max(0,WP[id].ms*5-mag[sl]);res[sl]=Math.max(carried,reserveFloor);if(rs==null)ammoStock[id]=0;return sl}
+function giveW(id,q,m,rs){
+ let sl=wi>0&&!own[wi]?wi:own.indexOf(0,1);
+ // A full loadout automatically swaps the picked-up gun with the selected slot,
+ // dropping the replaced item beside the player instead of refusing the pickup.
+ if(sl<0){sl=wi>0&&wi<5?wi:1;dropSlot(sl)}
+ own[sl]=1;sid[sl]=id;rar[sl]=q;mag[sl]=m!=null?Math.min(WP[id].ms,Math.max(0,m)):WP[id].ms;
+ const carried=rs!=null?Math.max(0,rs):(ammoStock[id]||0),reserveFloor=Math.max(0,WP[id].ms*5-mag[sl]);
+ res[sl]=Math.max(carried,reserveFloor);if(rs==null)ammoStock[id]=0;wi=sl;return sl;
+}
 function collectAmmo(id,amount){
   // Defensive pickup handler: every ammo pickup must return a valid result, even if its data is malformed.
   id=Number(id);amount=Math.max(0,Math.floor(Number(amount)||0));
@@ -1704,7 +1717,7 @@ function openChest(o){o.from=o.lb||0;o.open=true;o.prog=1;o.openAnim=0;o.kick=.2
   // Chests only spill loot onto the ground. Weapons and bullets must be collected with E.
   const first=spawnLoot('w',o.x+.85,o.z,id,rt);first.mag=WP[id].ms;first.res=Math.max(0,25-WP[id].ms);
   // Each chest drops one guaranteed gun and may drop one additional gun: never more than two.
-  if(R()<.5){const a=R()*6.28,d=.9+R()*2.2,wid=1+(R()*7|0),wr=Math.max(0,Math.min(2,rt+(R()<.22?1:0)));const lo=spawnLoot('w',o.x+Math.cos(a)*d,o.z+Math.sin(a)*d,wid,wr);lo.mag=WP[wid].ms;lo.res=Math.max(0,25-WP[wid].ms)}
+  if(R()<.5){const a=R()*6.28,d=.9+R()*2.2,wid=1+(R()*7|0),rr=R(),wr=rr<.68?0:rr<.95?1:2;const lo=spawnLoot('w',o.x+Math.cos(a)*d,o.z+Math.sin(a)*d,wid,wr);lo.mag=WP[wid].ms;lo.res=Math.max(0,25-WP[wid].ms)}
   for(let j=0;j<3;j++){const a=R()*6.28,d=1+R()*2,wid=1+(R()*7|0);spawnLoot('a',o.x+Math.cos(a)*d,o.z+Math.sin(a)*d,wid,0)}
   if(R()<.12){const a=R()*6.28,d=1+R()*2;spawnLoot('h',o.x+Math.cos(a)*d,o.z+Math.sin(a)*d,0,0)}
   for(let j=0;j<3;j++){const a=R()*6.28,d=1+R()*2;spawnLoot('m',o.x+Math.cos(a)*d,o.z+Math.sin(a)*d,j%3,0)}
@@ -1751,10 +1764,33 @@ function inventoryWeaponArt(id){
  const path=profiles[Math.max(0,Math.min(profiles.length-1,id-1))];
  return '<svg class="inv-art" viewBox="0 0 120 64" aria-hidden="true"><path d="'+path+'" fill="#c8d5e5" stroke="#26374c" stroke-width="3" stroke-linejoin="round"/><path d="M48 34l-4 22h14l9-20M19 27h-8v9h12M91 27h19" fill="#687b91" stroke="#26374c" stroke-width="3" stroke-linejoin="round"/><path d="M54 24h23" stroke="#fff" stroke-width="2" opacity=".75"/></svg>';
 }
+let inventoryDrag=null;
+function swapLoadoutSlots(from,to){
+ if(from===to||from<=0||to<=0||from>4||to>4)return;
+ for(const v of [own,sid,rar,mag,res]){const tmp=v[from];v[from]=v[to];v[to]=tmp;}
+ if(wi===from)wi=to;else if(wi===to)wi=from;
+ drawInventory();
+}
+function takeStoredMedkit(){
+ for(let i=0;i<backpack.length;i++){const item=backpack[i];if(item&&Number(item.id)===8){const n=Math.max(1,Number(item.mag)||1);if(n>1)item.mag=n-1;else backpack[i]=null;return true}}
+ for(let i=1;i<5;i++)if(own[i]&&sid[i]===8){if(mag[i]>1)mag[i]--;else{own[i]=0;sid[i]=-1;rar[i]=0;mag[i]=res[i]=0}return true}
+ if(medkits>0){medkits--;return true}
+ return false;
+}
+function moveStoredMedkit(to){
+ if(to<=0||to>4||own[to])return toast('CHOOSE AN EMPTY WEAPON SLOT');
+ if(!takeStoredMedkit())return toast('NO MEDKITS IN STORAGE');
+ own[to]=1;sid[to]=8;rar[to]=0;mag[to]=1;res[to]=0;wi=to;drawInventory();toast('MEDKIT MOVED TO SLOT '+(to+1));
+}
+function moveStoredAmmo(id,to){
+ if(to<=0||to>4||!own[to]||sid[to]!==id)return toast('DROP AMMO ON ITS MATCHING WEAPON');
+ const w=WP[id],stored=Math.max(0,Number(ammoStock[id])||0),room=Math.max(0,w.ms*6-(Number(res[to])||0)),n=Math.min(stored,room);
+ if(!n)return toast(stored?'WEAPON AMMO IS FULL':'NO EXTRA AMMO IN STORAGE');
+ res[to]=(Number(res[to])||0)+n;ammoStock[id]=stored-n;drawInventory();toast('MOVED '+n+' '+AMMO_NAMES[id]+' TO WEAPON');
+}
 function drawInventory(){
  const makeSlot=(item,click,extraClass='')=>{const d=document.createElement('div');d.className='invslot'+(item?' filled':'')+extraClass;d.title=item?.title||'Empty';d.innerHTML=item?item.art+(item.count?'<span class="inv-ammo">'+item.count+'</span>':''):'<span class="inv-empty">＋</span>';if(click)d.onclick=click;return d};
- // Show the normal five equipped slots here. These are display/select only;
- // weapons can never be moved into the extra storage section.
+ // Weapon slots support drag-to-swap and right-click-to-drop. Medkits and ammo can be moved out of storage.
  const meds=$('inventorySlots');meds.innerHTML='';
  for(let i=0;i<5;i++){
    const has=!!own[i];
@@ -1762,7 +1798,13 @@ function drawInventory(){
    const art=has?inventoryWeaponArt(id):'';
    const title=has?(id===0?'Pickaxe':id===8?'Medkit':(WP[id]?.n||'Weapon')):'Empty';
    const count=has?(id===8?'×'+(mag[i]||0):id===0?'':(mag[i]+' / '+(res[i]||0))):'';
-   meds.append(makeSlot(has?{title,art,count}:null,()=>{if(has){wi=i;toast(title.toUpperCase()+' SELECTED');drawInventory()}},has&&i===wi?' selected':''));
+   const slotEl=makeSlot(has?{title,art,count}:null,()=>{if(has){wi=i;toast(title.toUpperCase()+' SELECTED');drawInventory()}},has&&i===wi?' selected':'');
+   slotEl.dataset.weaponSlot=String(i);slotEl.draggable=has&&i>0;
+   slotEl.addEventListener('dragstart',e=>{if(i===0||!has){e.preventDefault();return}inventoryDrag={type:'weapon',from:i};if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','weapon:'+i)}});
+   slotEl.addEventListener('dragover',e=>{if(inventoryDrag)e.preventDefault()});
+   slotEl.addEventListener('drop',e=>{e.preventDefault();if(!inventoryDrag)return;const drag=inventoryDrag;inventoryDrag=null;if(drag.type==='weapon')swapLoadoutSlots(drag.from,i);else if(drag.type==='medkit')moveStoredMedkit(i);else if(drag.type==='ammo')moveStoredAmmo(drag.id,i)});
+   slotEl.addEventListener('contextmenu',e=>{if(i>0&&own[i]){e.preventDefault();dropSlot(i);drawInventory();toast('ITEM DROPPED')}});
+   meds.append(slotEl);
  }
  const stash=$('inventoryStorage');stash.innerHTML='';
  // The extra storage contains only medkits and ammo stacks, never weapons.
@@ -1770,17 +1812,19 @@ function drawInventory(){
  for(let i=1;i<5;i++)if(own[i]&&sid[i]===8)medCount+=Number(mag[i])||0;
  for(const item of backpack)if(item&&item.id===8)medCount+=Number(item.mag)||1;
  const medArt=inventoryWeaponArt(8);
- stash.append(makeSlot(medCount?{title:'Medkits',art:medArt,count:'×'+medCount}:null,null,' storage'));
+ const medSlot=makeSlot(medCount?{title:'Medkits · drag to an empty weapon slot',art:medArt,count:'×'+medCount}:null,()=>{const target=own.findIndex((v,i)=>i>0&&!v);if(target<0)return toast('WEAPON SLOTS FULL');moveStoredMedkit(target)},' storage');
+ medSlot.draggable=medCount>0;medSlot.addEventListener('dragstart',e=>{if(!medCount){e.preventDefault();return}inventoryDrag={type:'medkit'};if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','medkit')}});stash.append(medSlot);
  for(let id=1;id<=7;id++){
    let count=Number(ammoStock[id])||0;
    for(let i=1;i<5;i++)if(own[i]&&sid[i]===id)count+=Number(res[i])||0;
    const art='<svg class="inv-art" viewBox="0 0 120 64" aria-hidden="true"><path d="M48 9h24l7 12v26H41V21z" fill="#d5dce8" stroke="#52657d" stroke-width="3"/><path d="M48 9h24l-4 13H52z" fill="#f2c14e"/><path d="M45 34h30" stroke="#8b9bb0" stroke-width="5"/></svg>';
-   stash.append(makeSlot(count?{title:AMMO_NAMES[id],art,count:String(count)}:null,null,' storage'));
+   const ammoSlot=makeSlot(count?{title:AMMO_NAMES[id]+' · drag to matching weapon',art,count:String(count)}:null,()=>moveStoredAmmo(id,wi),' storage');
+   ammoSlot.draggable=count>0;ammoSlot.addEventListener('dragstart',e=>{if(!count){e.preventDefault();return}inventoryDrag={type:'ammo',id};if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','ammo:'+id)}});stash.append(ammoSlot);
  }
  for(let i=stash.children.length;i<15;i++)stash.append(makeSlot(null,null,' storage'));
- $('inventoryInfo').textContent='WEAPONS STAY IN YOUR 5 LOADOUT SLOTS · EXTRA STORAGE ACCEPTS MEDKITS & AMMO ONLY';
+ $('inventoryInfo').textContent='DRAG WEAPONS BETWEEN SLOTS · RIGHT-CLICK A WEAPON TO DROP IT · DRAG AMMO TO ITS MATCHING WEAPON · DRAG MEDKITS TO AN EMPTY SLOT';
 }
-function toggleInventory(force){inventoryOpen=force===undefined?!inventoryOpen:force;$('inventoryScreen').classList.toggle('show',inventoryOpen);if(inventoryOpen){drawInventory();down=false;ads=false;if(document.pointerLockElement)document.exitPointerLock()}else if(mode==='play'){try{$('gl').requestPointerLock()}catch(_){}}}
+function toggleInventory(force){inventoryOpen=force===undefined?!inventoryOpen:force;$('inventoryScreen').classList.toggle('show',inventoryOpen);if(inventoryOpen){drawInventory();down=false;ads=false;if(document.pointerLockElement)document.exitPointerLock()}else if(mode==='play')requestGamePointerLock();}
 $('inventoryClose').onclick=()=>toggleInventory(false);
 // physics
 function push(p,rad,y){
@@ -1929,14 +1973,14 @@ function spawnDuelBots(){
     const spec=specs[i]||{},team=window.icNetActive?Number(spec.team||0):(M.teams===1?1:(i===0?0:1));
     const g=bunnyPlayer(),p=window.icNetActive?[Number(spec.x||0),0,Number(spec.z||0)]:(team===0?[-7,0,23]:M.teams===1?[0,0,-23]:i===1?[-7,0,-23]:[7,0,-23]);
     applyRabbitAppearance(g,spec.appearance,spec.name||randomLocalBotName(i));
-    const weaponId=Number.isFinite(Number(spec.weaponId))?Number(spec.weaponId):1+(i%7),weaponTier=Number.isFinite(Number(spec.weaponTier))?Number(spec.weaponTier):2;
+    const weaponId=Number.isFinite(Number(spec.weaponId))?Number(spec.weaponId):1+(i%7),tierRoll=R(),weaponTier=Number.isFinite(Number(spec.weaponTier))?Number(spec.weaponTier):(tierRoll<.68?0:tierRoll<.95?1:2);
     setAvatarHeldWeapon(g,weaponId,weaponTier);
     g.position.set(...p);g.rotation.y=team===localTeam?0:Math.PI;
     const b={type:'bot',id:spec.id||('LOCAL_BOT_'+i),name:spec.name||('Bot '+(i+1)),team,hp:100,cd:2.0+R()*.8,off:R()*6,weaponId,weaponTier,inventory:spec.inventory||makeLocalBotInventory(weaponId,weaponTier,i),reactAt:t+1.2+R()*.8,m:g};
     g.userData.ref=b;scene.add(g);T.push(g);bots.push(b);
   }
 }
-function startDuelRound(){toggleInventory(false);for(const q of O.slice())if(q.type==='piece'&&q.duelBuild)kill(q);keys.clear();clearDuelBots();resetDuelLoot();down=false;ads=false;fireCd=0;rlT=0;hp=100;hpUiValue=100;medkits=0;healT=0;own=[1,1,1,1,1];sid=[0,8,1,2,4];rar=[0,0,2,2,2];mag=[0,2,WP[1].ms,WP[2].ms,WP[4].ms];res=[0,0,240,180,90];ammoStock=[0,0,0,0,0,0,0,0];wi=2;backpack=Array(15).fill(null);mats=[9999,9999,9999];elims=0;bm=false;ph='ground';vy=0;me.set(0,0,24);meG.position.copy(me);meG.rotation.set(0,0,0);yaw=0;pitch=.12;bus.visible=false;glider.visible=false;plat.visible=false;spawnDuelBots();$('al').textContent=String((window.icNetActive?Number(window.icNetAliveHumanCount||1):1)+bots.length);$('el').textContent='0';$('tc').textContent=M.n+' · ROUND '+duelRound+' · '+duelWins[0]+' - '+duelWins[1];toast('ROUND '+duelRound+' · LEGENDARY KIT + MEDKIT · EQUAL LOOT');drawInventory();try{$('gl').requestPointerLock()}catch(_){}}
+function startDuelRound(){toggleInventory(false);for(const q of O.slice())if(q.type==='piece'&&q.duelBuild)kill(q);keys.clear();clearDuelBots();resetDuelLoot();down=false;ads=false;fireCd=0;rlT=0;hp=100;hpUiValue=100;medkits=0;healT=0;own=[1,1,1,1,1];sid=[0,8,1,2,4];rar=[0,0,2,2,2];mag=[0,2,WP[1].ms,WP[2].ms,WP[4].ms];res=[0,0,240,180,90];ammoStock=[0,0,0,0,0,0,0,0];wi=2;backpack=Array(15).fill(null);mats=[9999,9999,9999];elims=0;bm=false;ph='ground';vy=0;me.set(0,0,24);meG.position.copy(me);meG.rotation.set(0,0,0);yaw=0;pitch=.12;bus.visible=false;glider.visible=false;plat.visible=false;spawnDuelBots();$('al').textContent=String((window.icNetActive?Number(window.icNetAliveHumanCount||1):1)+bots.length);$('el').textContent='0';$('tc').textContent=M.n+' · ROUND '+duelRound+' · '+duelWins[0]+' - '+duelWins[1];toast('ROUND '+duelRound+' · LEGENDARY KIT + MEDKIT · EQUAL LOOT');drawInventory();requestGamePointerLock();if(typeof fit==='function')fit();}
 const BOT_LEARNING_KEY='clash_island_bot_learning_v1';
 let botLearning={dx:0,dz:0,lastX:null,lastZ:null,timer:0,saveTimer:0};
 try{const saved=JSON.parse(localStorage.getItem(BOT_LEARNING_KEY)||'null');if(saved&&Number.isFinite(saved.dx)&&Number.isFinite(saved.dz)){const n=Math.hypot(saved.dx,saved.dz)||1;botLearning.dx=saved.dx/n;botLearning.dz=saved.dz/n}}catch(_){}
@@ -2046,15 +2090,19 @@ for(const z of [-10,10]){arenaBox(-8,1.05,z,5,2.1,2.2,arenaMat);arenaBox(8,1.05,
 for(const x of [-30,30])for(const z of [-30,30]){const q=new THREE.Mesh(new THREE.CylinderGeometry(.65,.85,8,8),arenaTrim);q.position.set(x,4,z);duelArena.add(q)}
 duelArena.visible=false;
 // flow
-function start(){toggleInventory(false);mode='play';duelModeActive=!!M.duel;duelArena.visible=duelModeActive;storm.visible=!duelModeActive;for(const q of loot)if(!q.duelLoot)q.g.visible=!duelModeActive;scene.fog=new THREE.Fog(0xc9e9ff,250,980);scene.background=new THREE.Color(0x75c8ff);cam.fov=75;cam.updateProjectionMatrix();meG.rotation.set(0,0,0);meG.position.set(0,0,0);window.focus();ph='bus';t=0;hp=100;hpUiValue=100;medkits=0;healT=0;mats=[0,0,0];own=[1,0,0,0,0];backpack=Array(15).fill(null);sid=[0,-1,-1,-1,-1];rar=[0,0,0,0,0];mag=[0,0,0,0,0];res=[0,0,0,0,0];ammoStock=[0,0,0,0,0,0,0,0];wi=0;rlT=0;mi=0;elims=0;bm=false;document.body.classList.add('play');plat.visible=false;bus.visible=!M.training&&!M.duel;busT=0;pitch=.15;yaw=-Math.PI/2;if(M.duel){duelRound=1;duelWins=[0,0];if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}startDuelRound();return}if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;storm.visible=true;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;spawnBots(window.icNetActive?(window.icNetMatchBots||[]).length:(M.training?M.b:11),window.icNetActive?(window.icNetMatchBots||[]):null);if(M.g){wi=giveW(M.g[0],M.g[1])}if(M.training){ph='ground';meG.position.set(0,0,0);toast('TRAINING MODE - 8 BOTS · NO STORM')}
-  $('al').textContent=(window.icNetActive?(window.icNetHumanCount||1):1)+bots.length;toast('PRESS SPACE OR W TO JUMP FROM THE BUS');try{$('gl').requestPointerLock()}catch(e){}}
+function start(){toggleInventory(false);hadGamePointerLock=false;showMouseLockPrompt(false);mode='play';duelModeActive=!!M.duel;duelArena.visible=duelModeActive;storm.visible=!duelModeActive;for(const q of loot)if(!q.duelLoot)q.g.visible=!duelModeActive;scene.fog=new THREE.Fog(0xc9e9ff,250,980);scene.background=new THREE.Color(0x75c8ff);cam.fov=75;cam.updateProjectionMatrix();meG.rotation.set(0,0,0);meG.position.set(0,0,0);window.focus();ph='bus';t=0;hp=100;hpUiValue=100;medkits=0;healT=0;mats=[0,0,0];own=[1,0,0,0,0];backpack=Array(15).fill(null);sid=[0,-1,-1,-1,-1];rar=[0,0,0,0,0];mag=[0,0,0,0,0];res=[0,0,0,0,0];ammoStock=[0,0,0,0,0,0,0,0];wi=0;rlT=0;mi=0;elims=0;bm=false;document.body.classList.add('play');plat.visible=false;bus.visible=!M.training&&!M.duel;busT=0;pitch=.15;yaw=-Math.PI/2;if(M.duel){duelRound=1;duelWins=[0,0];if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}startDuelRound();return}if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;storm.visible=true;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;spawnBots(window.icNetActive?(window.icNetMatchBots||[]).length:(M.training?M.b:11),window.icNetActive?(window.icNetMatchBots||[]):null);if(M.g){wi=giveW(M.g[0],M.g[1])}if(M.training){ph='ground';meG.position.set(0,0,0);toast('TRAINING MODE - 8 BOTS · NO STORM')}
+  $('al').textContent=(window.icNetActive?(window.icNetHumanCount||1):1)+bots.length;toast('PRESS SPACE OR W TO JUMP FROM THE BUS');requestGamePointerLock();if(typeof fit==='function')fit();}
 $('play').onclick=()=>{if(acct&&window.icQueueSelectedMode)window.icQueueSelectedMode()};$('go2').onclick=()=>location.reload();$('focus').onclick=()=>{window.focus();try{$('gl').requestPointerLock()}catch(e){}};
 addEventListener('pointerlockchange',()=>{
   const locked=document.pointerLockElement===$('gl');
   document.body.classList.toggle('pointer-locked',locked);
-  // Browsers may consume the first Escape to release pointer lock. Open settings as soon as it is released.
-  if(!locked&&mode==='play'&&!quickSettingsOpen&&!inventoryOpen&&!$('mapScreen').classList.contains('show'))openQuickSettings();
+  if(locked){hadGamePointerLock=true;showMouseLockPrompt(false);}
+  else if(mode==='play'&&!quickSettingsOpen&&!inventoryOpen&&!$('mapScreen').classList.contains('show')){
+    if(hadGamePointerLock)openQuickSettings();else showMouseLockPrompt(true);
+  }
+  if(typeof fit==='function'&&mode==='play')fit();
 });
+$('gl').addEventListener('pointerdown',()=>{if(mode==='play'&&!quickSettingsOpen&&!inventoryOpen&&!document.pointerLockElement)requestGamePointerLock()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.pointerLockElement){e.preventDefault();document.exitPointerLock();}});
 addEventListener('mousemove',e=>{if(!quickSettingsOpen&&(document.pointerLockElement||(mode==='play'&&e.buttons))){const s=.0025*mouseSensitivity*(ads&&fpv()?cam.fov/75:1);yaw-=e.movementX*s;sway=cl(sway-e.movementX*.0006,-.06,.06);pitch=cl(pitch-e.movementY*s,-1.48,1.38)}});
 addEventListener('mousedown',e=>{if(mode!=='play'||quickSettingsOpen)return;if(e.button===0){down=true;if(!document.pointerLockElement)try{$('gl').requestPointerLock()}catch(_){}}if(e.button===2)ads=true});
