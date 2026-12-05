@@ -3,6 +3,9 @@ on:
   push:
     branches:
       - fix/bot-combat-and-weapon-grip
+  pull_request:
+    branches:
+      - main
 jobs:
   syntax:
     runs-on: ubuntu-latest
