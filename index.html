@@ -797,7 +797,9 @@ function buildChickenModel(){
  const feather=mat(0xece8df,.98),featherLight=mat(0xfff9ef,.97),featherShade=mat(0xd2c9bc,.98),beak=mat(0xf5a323,.58),beakEdge=mat(0xc87919,.7),mouthMat=mat(0x321812,.9),comb=mat(0x9b2630,.72),combLight=mat(0xc94b4b,.68),leather=mat(0x34231d,.82),leatherEdge=mat(0x614331,.78),metal=mat(0x9b8060,.42,.62),eye=mat(0x090b10,.12),eyeGlint=mat(0xeee5d4,.2);
  const ball=(p,m,pos,sc,seg=24)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(12,seg>>1)),m);o.position.set(...pos);o.scale.set(...sc);o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
  const rod=(p,m,a,b,r1,r2=r1)=>{const d=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),12),m);o.position.copy(new THREE.Vector3(...a).add(new THREE.Vector3(...b)).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
- const featherDrop=(p,m,pos,sc,rz=0,rx=0)=>{const f=ball(p,m,pos,sc,16);f.rotation.set(rx,0,rz);return f};
+ const featherGeo=(()=>{const g=new THREE.BufferGeometry(),v=[],ix=[],rows=9,cols=4;for(let i=0;i<=rows;i++){const t=.035+i/rows*.93,width=Math.pow(Math.sin(Math.PI*t),.72)*.5;for(let j=0;j<=cols;j++){const u=j/cols*2-1,x=u*width,z=.12*Math.sin(Math.PI*t)*(1-u*u);v.push(x,t-.5,z)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;ix.push(a,b,a+1,b,b+1,a+1)}g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();return g})();
+ feather.side=THREE.DoubleSide;featherLight.side=THREE.DoubleSide;featherShade.side=THREE.DoubleSide;
+ const featherDrop=(p,m,pos,sc,rz=0,rx=0)=>{const f=new THREE.Mesh(featherGeo,m);f.position.set(...pos);f.scale.set(sc[0]*2,sc[1]*2,sc[2]*2);f.rotation.set(rx,0,rz);f.castShadow=true;f.receiveShadow=true;p.add(f);return f};
  // Compact, powerful bird silhouette with a broad chest and rounded belly.
  const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(1.13,1.10,1.06);g.add(torso);
  ball(torso,feather,[0,.30,0],[.53,.70,.39],36);
@@ -2803,6 +2805,25 @@ $('emo').onclick=playShopDance;
 #lk-bb button:disabled,#lk-sk button:disabled{opacity:.48;filter:grayscale(.7);cursor:not-allowed}
 </style>
 
+<style>
+/* Premium presentation for the single Chicken Warrior bundle and owned-only locker. */
+#shopPanel,#lk{backdrop-filter:blur(18px);background:linear-gradient(145deg,rgba(7,13,38,.97),rgba(28,20,67,.97));border:1px solid rgba(255,218,128,.42);box-shadow:0 24px 80px #020617dd,inset 0 1px #ffffff20}
+#shopPanel .locker-intro h2{font-size:clamp(30px,4vw,48px);line-height:1.02;text-shadow:0 3px 0 #7d3e10,0 0 24px #ffc44c66}
+#shopPanel .chicken-store-section{padding:16px;border:1px solid #f5c66c66;border-radius:16px;background:radial-gradient(ellipse at 50% 0%,#f4b94b25,transparent 70%),linear-gradient(145deg,#ffffff10,#ffffff04)}
+#shopPanel .chicken-bundle-card{width:min(310px,100%)!important;height:300px!important;border-radius:16px!important;box-shadow:0 14px 38px #0008,inset 0 0 0 1px #fff2!important;transition:transform .18s,box-shadow .18s}
+#shopPanel .chicken-bundle-card:hover{transform:translateY(-5px) scale(1.015);box-shadow:0 20px 48px #000b,0 0 28px #ffc44c44!important}
+#shopPanel .shop-mini-preview{height:238px!important;inset:0 0 58px!important}
+#shopPanel .chicken-bundle-card span{font:18px 'Lilita One';letter-spacing:.4px}
+#shopPanel .chicken-bundle-card small{font-size:11px!important;letter-spacing:.5px}
+#lk .locker-layout{gap:24px}
+#lk .locker-inventory{background:linear-gradient(160deg,#111a48cc,#11152ecc);border:1px solid #ffffff20;border-radius:16px;padding:16px}
+#lk .locker-stage{border:1px solid #ffffff28;border-radius:18px;background:radial-gradient(ellipse at 50% 28%,#ffd36b24,transparent 48%),linear-gradient(155deg,#25235b,#080d26);box-shadow:inset 0 0 50px #05091c99}
+#lk .stage-art{min-height:420px;background:radial-gradient(ellipse at 50% 78%,#f4c66a24,transparent 42%),linear-gradient(180deg,#334b7a55,#10173566)}
+#lk .stage-avatar{max-height:500px!important;filter:drop-shadow(0 18px 24px #0009)}
+#lk .locker-section .row button{transition:transform .16s,border-color .16s,background .16s}
+#lk .locker-section .row button:hover{transform:translateY(-3px)}
+#lk .locker-section .row button.selected{box-shadow:0 0 0 2px #ffd23f,0 0 24px #ffd23f55}
+</style>
 </body>
 </html>
 
