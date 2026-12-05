@@ -1984,7 +1984,12 @@ function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window
     return;
   }
   if(r.type==='bot'){r.fl=.1;r.m.body.material.emissive.setHex(0xaa2222)}
-  if(r.type==='bot'){const hs=p.y-r.m.position.y>1.5,dd=hs?dmg*2:dmg;dn(dd,hs?'#ffd23f':'#fff');$('cross').classList.add('hit');setTimeout(()=>$('cross').classList.remove('hit'),90);if(window.icNetActive&&r.id&&!String(r.id).startsWith('LOCAL_BOT_')){\n      // Predict the health locally for instant hit feedback; the server's botHealthUpdate\n      // remains authoritative and overwrites this value as soon as the packet arrives.\n      r.hp=cl((Number.isFinite(Number(r.hp))?Number(r.hp):100)-dd,0,100);\n      if(window.icNetDamageBot)window.icNetDamageBot(r.id,dd,!!pick);\n    }else{r.hp-=dd;if(r.hp<=0){elims++;$('el').textContent=elims;toast('ELIMINATED A PLAYER');botDie(r)}}}
+  if(r.type==='bot'){const hs=p.y-r.m.position.y>1.5,dd=hs?dmg*2:dmg;dn(dd,hs?'#ffd23f':'#fff');$('cross').classList.add('hit');setTimeout(()=>$('cross').classList.remove('hit'),90);if(window.icNetActive&&r.id&&!String(r.id).startsWith('LOCAL_BOT_')){
+      // Predict the health locally for instant hit feedback; the server's botHealthUpdate
+      // remains authoritative and overwrites this value as soon as the packet arrives.
+      r.hp=cl((Number.isFinite(Number(r.hp))?Number(r.hp):100)-dd,0,100);
+      if(window.icNetDamageBot)window.icNetDamageBot(r.id,dd,!!pick);
+    }else{r.hp-=dd;if(r.hp<=0){elims++;$('el').textContent=elims;toast('ELIMINATED A PLAYER');botDie(r)}}}
   else if(r.type==='tree'){if(pick){mats[0]+=15;toast('+15 WOOD')}r.hp-=pick?1:.2;r.m.scale.multiplyScalar(.95);if(r.hp<=0)kill(r)}
   else if(r.type==='rock'){if(pick){mats[1]+=10;toast('+10 STONE')}}
   else if(r.type==='crate'){r.hp-=pick?2:1;if(r.hp<=0){wood+=30;toast('+30 WOOD');kill(r)}}
