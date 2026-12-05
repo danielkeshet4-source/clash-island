@@ -345,7 +345,7 @@ function createBotRoster(config, humanAssignments) {
       x = Math.cos(a) * radius;
       z = Math.sin(a) * radius;
     }
-    const weaponId = 1 + (i % 7), weaponTier = 2;
+    const weaponId = 1 + (i % 7), tierRoll = Math.random(), weaponTier = tierRoll < 0.68 ? 0 : tierRoll < 0.95 ? 1 : 2;
     bots.push({ id: 'BOT_' + (i + 1), name: randomBotName(i), team, slot: humanAssignments.assignments.length + i, x, y: 0, z, hp: 100, alive: true, appearance: cleanAppearance(null), weaponId, weaponTier, inventory: makeBotInventory(weaponId, weaponTier, i), lootDropped: false });
   }
   return bots;
