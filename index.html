@@ -895,6 +895,14 @@ function buildChickenModel(){
  // Extra overlapping flight-feather layers create the long, broad wing-arm silhouette from the reference.
  for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.10+i*.035),y=-.16-row*.19;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.245],[.052,.19,.026],side*-.18,-.12)}}
  g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;
+ // Connect the chicken's visible anatomy to the game's shared animation and weapon systems.
+ // Without these aliases the hidden rabbit rig moves while the chicken remains rigid.
+ g.body=torso;g.head=head;g.arm=wings[0];g.armR=wings[1];g.legL=legs[0];g.legR=legs[1];
+ // Add a visible rear-facing toe on each foot, matching a real chicken's four-toed foot.
+ for(const leg of legs){
+  const rear=rod(leg,beak,[0,-.20,.015],[0,-.27,.235],.052,.034);
+  rear.castShadow=true;
+ }
  return g;
 }
 function bunnyPlayer(){
@@ -2780,8 +2788,8 @@ function mountChickenPreview(canvas){
   const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x55445b,2.0));
   const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(3,5,4);scenePreview.add(key);
   const rim=new THREE.DirectionalLight(0xffc56b,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
-  const model=buildChickenModel();scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.62:.88);model.rotation.y=-.25;
-  const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(3.25,2.55,5.4);camera.lookAt(0,1.2,0);
+  const model=buildChickenModel();scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.62:.88);model.rotation.y=0;
+  const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(0,2.45,-6.2);camera.lookAt(0,1.18,0);
   const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();model.rotation.y+=.003;renderer.render(scenePreview,camera);requestAnimationFrame(draw)};
   draw();
  }catch(e){canvas.dataset.previewReady='0'}
