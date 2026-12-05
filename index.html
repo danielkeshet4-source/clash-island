@@ -1077,7 +1077,7 @@ function setAvatarHeldWeapon(g,weaponId,tier){
     held.setTier(q);
     // Third-person scale: about one forearm-to-muzzle length, not an oversized prop.
     held.scale.set(.68,.68,.68);
-    held.position.set(.27,1.06,-.46);
+    held.position.set(.30,1.08,-.43);
     held.rotation.set(0,0,0);
     // A subtle outer receiver rail keeps dark guns readable against the navy outfit.
     const railMat=new THREE.MeshStandardMaterial({color:0x8b9bad,metalness:.72,roughness:.32,emissive:0x101820,emissiveIntensity:.24});
@@ -1984,7 +1984,7 @@ function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window
     return;
   }
   if(r.type==='bot'){r.fl=.1;r.m.body.material.emissive.setHex(0xaa2222)}
-  if(r.type==='bot'){const hs=p.y-r.m.position.y>1.5,dd=hs?dmg*2:dmg;dn(dd,hs?'#ffd23f':'#fff');$('cross').classList.add('hit');setTimeout(()=>$('cross').classList.remove('hit'),90);if(window.icNetActive&&r.id&&!String(r.id).startsWith('LOCAL_BOT_')){if(window.icNetDamageBot)window.icNetDamageBot(r.id,dd,!!pick)}else{r.hp-=dd;if(r.hp<=0){elims++;$('el').textContent=elims;toast('ELIMINATED A PLAYER');botDie(r)}}}
+  if(r.type==='bot'){const hs=p.y-r.m.position.y>1.5,dd=hs?dmg*2:dmg;dn(dd,hs?'#ffd23f':'#fff');$('cross').classList.add('hit');setTimeout(()=>$('cross').classList.remove('hit'),90);if(window.icNetActive&&r.id&&!String(r.id).startsWith('LOCAL_BOT_')){\n      // Predict the health locally for instant hit feedback; the server's botHealthUpdate\n      // remains authoritative and overwrites this value as soon as the packet arrives.\n      r.hp=cl((Number.isFinite(Number(r.hp))?Number(r.hp):100)-dd,0,100);\n      if(window.icNetDamageBot)window.icNetDamageBot(r.id,dd,!!pick);\n    }else{r.hp-=dd;if(r.hp<=0){elims++;$('el').textContent=elims;toast('ELIMINATED A PLAYER');botDie(r)}}}
   else if(r.type==='tree'){if(pick){mats[0]+=15;toast('+15 WOOD')}r.hp-=pick?1:.2;r.m.scale.multiplyScalar(.95);if(r.hp<=0)kill(r)}
   else if(r.type==='rock'){if(pick){mats[1]+=10;toast('+10 STONE')}}
   else if(r.type==='crate'){r.hp-=pick?2:1;if(r.hp<=0){wood+=30;toast('+30 WOOD');kill(r)}}
@@ -2381,7 +2381,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     });
     sock.on('botHealthUpdate',d=>{
       const bot=bots.find(item=>item.id===d.id);
-      if(bot){bot.hp=cl(Number(d.hp)||0,0,100);bot.hitFlash=.12;if(bot.m&&bot.m.body&&bot.m.body.material&&bot.m.body.material.emissive){bot.m.body.material.emissive.setHex(0x5c1720);setTimeout(()=>{if(bot.m&&bot.m.body&&bot.m.body.material&&bot.m.body.material.emissive)bot.m.body.material.emissive.setHex(0x000000)},110)}}
+      if(bot){bot.hp=cl(Number.isFinite(Number(d.hp))?Number(d.hp):bot.hp,0,100);bot.hitFlash=.12;if(bot.m&&bot.m.body&&bot.m.body.material&&bot.m.body.material.emissive){bot.m.body.material.emissive.setHex(0x5c1720);setTimeout(()=>{if(bot.m&&bot.m.body&&bot.m.body.material&&bot.m.body.material.emissive)bot.m.body.material.emissive.setHex(0x000000)},110)}}
     });
     sock.on('botEliminated',d=>{
       const bot=bots.find(item=>item.id===d.id);
