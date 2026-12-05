@@ -303,7 +303,7 @@ body.play #skinRotate{display:none}
   </section>
   <section class="locker-stage">
    <div class="stage-top"><span><i class="live-dot"></i> CHARACTER PREVIEW</span><span class="stage-rotate">↻ DRAG TO ROTATE</span></div>
-   <div class="stage-art"><div class="stage-orbit orbit-one"></div><div class="stage-orbit orbit-two"></div><div class="stage-spark spark-a">✦</div><div class="stage-spark spark-b">✧</div><div class="stage-avatar">🐰</div><div class="stage-floor"></div><div class="stage-caption"><span>CLASH ISLAND</span><b>READY FOR DROP-IN</b></div></div>
+   <div class="stage-art"><div class="stage-orbit orbit-one"></div><div class="stage-orbit orbit-two"></div><div class="stage-spark spark-a">✦</div><div class="stage-spark spark-b">✧</div><canvas id="lockerCharacterPreview" class="stage-avatar"></canvas><div class="stage-floor"></div><div class="stage-caption"><span>CLASH ISLAND</span><b>READY FOR DROP-IN</b></div></div>
    <div class="loadout-card"><div class="loadout-card-head"><div><small>CURRENT LOADOUT</small><b>YOUR EQUIPPED ITEMS</b></div><span class="loadout-status">SAVED LOCALLY</span></div><div class="loadout-tags"><i id="loadoutSkin">NINJA RABBIT</i><i id="loadoutBack">NO BACK BLING</i><i id="loadoutHat">NO HEADWEAR</i></div></div>
    <div class="locker-tip"><span>✦</span> Select any item on the left to equip it instantly.</div>
   </section>
@@ -788,6 +788,63 @@ function char(c,bot){const g=new THREE.Group(),cm=bot?new THREE.MeshStandardMate
   const cg=new THREE.PlaneGeometry(.9,1.4,1,6);cg.translate(0,-.7,0);g.cape=mt(new THREE.Mesh(cg),0,1.5,.4,new THREE.MeshLambertMaterial({color:0xd13a3a,side:THREE.DoubleSide}));
   g.crest=mt(new THREE.Mesh(new THREE.ConeGeometry(.12,.55,5)),0,2.2,.05,new THREE.MeshBasicMaterial({color:0xfff2a0}))}
   g.body=b;if(bot)g.scale.setScalar(1.28+R()*.12);return g}
+
+function buildChickenModel(){
+ const g=new THREE.Group();
+ const mat=(c,r=.88,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+ const feather=mat(0xf1eee5,.98),feather2=mat(0xfff9ed,.97),shadow=mat(0xd8d1c4,.98),beak=mat(0xffa51f,.62),beakDark=mat(0x71351e,.8),comb=mat(0x9e2932,.75),leather=mat(0x38251f,.78),metal=mat(0x8c7257,.48,.55),eye=mat(0x111018,.18),white=mat(0xffffff,.25);
+ const ball=(p,m,pos,sc,seg=28)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(12,seg>>1)),m);o.position.set(...pos);o.scale.set(...sc);o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
+ const rod=(p,m,a,b,r1,r2=r1)=>{const d=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),14),m);o.position.copy(new THREE.Vector3(...a).add(new THREE.Vector3(...b)).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());o.castShadow=true;p.add(o);return o};
+ const torso=new THREE.Group();torso.position.y=.72;g.add(torso);
+ ball(torso,feather,[0,.34,0],[.49,.68,.38],36);
+ ball(torso,feather2,[0,.40,-.29],[.36,.48,.13],32);
+ // Muscular feathered chest contours.
+ for(let row=0;row<3;row++)for(let side of [-1,1])ball(torso,feather2,[side*(.16+row*.025),.58-row*.17,-.385],[.16,.115,.055],22);
+ // Broad feathered wings, with layered individual flight feathers.
+ const wings=[];
+ for(const side of [-1,1]){
+  const w=new THREE.Group();w.position.set(side*.42,.57,0);torso.add(w);wings.push(w);
+  ball(w,feather,[side*.10,-.05,0],[.23,.43,.22],28).rotation.z=side*-.24;
+  for(let i=0;i<7;i++){const f=ball(w,i%2?feather2:shadow,[side*(.13+i*.025),-.12-i*.075,-.12],[.105,.25,.07],18);f.rotation.z=side*-.38}
+ }
+ // Dark brown crossed leather harness and central brass fittings.
+ rod(torso,leather,[-.34,.83,-.29],[.27,-.02,-.34],.055);
+ rod(torso,leather,[.34,.83,-.29],[-.27,-.02,-.34],.055);
+ rod(torso,leather,[-.43,.78,-.05],[-.43,.06,-.02],.075);
+ rod(torso,leather,[.43,.78,-.05],[.43,.06,-.02],.075);
+ const buckle=new THREE.Mesh(new THREE.BoxGeometry(.2,.13,.045),metal);buckle.position.set(0,.13,-.39);torso.add(buckle);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.055,.012,8,16),beak);ring.position.set(0,.13,-.42);torso.add(ring);
+ // Neck and expressive chicken head.
+ const neck=ball(g,feather,[0,1.65,0],[.29,.48,.27],30);
+ const head=new THREE.Group();head.position.set(0,2.02,-.04);g.add(head);
+ ball(head,feather,[0,0,0],[.46,.43,.39],36);
+ for(const side of [-1,1]){
+  ball(head,eye,[side*.16,.075,-.355],[.105,.13,.055],28);
+  ball(head,white,[side*.125,.125,-.403],[.027,.032,.012],16);
+  const brow=new THREE.Mesh(new THREE.BoxGeometry(.22,.065,.07),leather);brow.position.set(side*.16,.255,-.34);brow.rotation.z=side*-.28;head.add(brow);
+ }
+ // Open beak with a dark mouth cavity and a lower orange jaw.
+ const mouth=ball(head,beakDark,[0,-.20,-.38],[.30,.22,.08],28);
+ const upper=new THREE.Mesh(new THREE.ConeGeometry(.27,.22,5),beak);upper.rotation.x=-Math.PI/2;upper.position.set(0,-.01,-.49);head.add(upper);
+ ball(head,beak,[0,-.38,-.42],[.24,.09,.10],24);
+ // Red comb and wattles.
+ for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.SphereGeometry(.14-i*.015,20,14),comb);c.scale.set(.8,1.45,.55);c.position.set((i-1)*.17,.39+(i===1?.08:0),.015);c.castShadow=true;head.add(c)}
+ for(const side of [-1,1])ball(head,comb,[side*.12,-.46,-.12],[.075,.14,.07],20);
+ // Tail feathers behind the belt line.
+ for(let i=0;i<5;i++){const f=ball(torso,i%2?feather2:shadow,[(i-2)*.09,.16,.36],[.09,.24,.09],18);f.rotation.x=-.45;f.rotation.z=(i-2)*.15}
+ // Scaly orange legs and three forward toes with dark claws.
+ const legs=[];
+ for(const side of [-1,1]){
+  const leg=new THREE.Group();leg.position.set(side*.19,-.04,0);g.add(leg);legs.push(leg);
+  rod(leg,beak,[0,.33,0],[0,-.08,-.015],.075,.055);
+  ball(leg,beak,[0,-.08,-.10],[.10,.07,.19],18);
+  for(let toe=0;toe<3;toe++){const x=(toe-1)*.105;rod(leg,beak,[0,-.09,-.12],[x,-.13,-.37+(Math.abs(toe-1)*.045)],.052,.038);const claw=new THREE.Mesh(new THREE.ConeGeometry(.035,.12,8),beakDark);claw.rotation.x=-Math.PI/2;claw.position.set(x,-.13,-.42+(Math.abs(toe-1)*.045));leg.add(claw)}
+  rod(leg,beak,[0,-.08,.02],[0,-.13,.19],.045,.035);
+ }
+ g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;
+ return g;
+}
+
 function bunnyPlayer(){
   const g=new THREE.Group();
   const fur=new THREE.MeshStandardMaterial({color:0xf0eee9,roughness:.98});
@@ -931,6 +988,8 @@ function bunnyPlayer(){
   // including the trousers, sleeves, face bandana, headband and bandana tails.
   g.clothingMaterials=[suit,suitLight,pants,pantsSeam,maskMat,seamMat,red];
   g.userData.isBunny=true;
+  g.userData.rabbitParts=g.children.slice();
+  g.userData.chickenRig=buildChickenModel();g.add(g.userData.chickenRig);g.userData.chickenRig.visible=false;
   return sh(g);
 }
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
@@ -1016,7 +1075,7 @@ const hats=[
 function setCol(c){(meG.clothingMaterials||[]).forEach(m=>m.color.set(c))}
 function setHat(i){hatI=i;if(hat)meG.remove(hat);hat=hats[i]?sh(hats[i]()):null;if(hat)meG.add(hat);const b=$('lk-ht');if(b)b.querySelectorAll('button').forEach((x,j)=>x.classList.toggle('selected',j===i));const tag=$('loadoutHat');if(tag)tag.textContent=['NO HEADWEAR','PINK PARTY HAT','BLUE CAP','GOLD CROWN','HOLO HALO','SHADOW HOOD','PURPLE SPIKE'][i]||'HEADWEAR'}
 let backItem=null,backI=0;
-const backNames=['NONE','MINI PACK','TURBO TANK','FROST WINGS','KATANA SET','STAR SHELL'];
+const backNames=['NONE','MINI PACK','TURBO TANK','FROST WINGS','KATANA SET','STAR SHELL','EGG BACKPACK'];
 function makeBack(i){
  if(!i)return null;
  const g=new THREE.Group();g.position.set(0,1.05,.34);
@@ -1026,6 +1085,7 @@ function makeBack(i){
  if(i===3){for(const side of [-1,1]){const w=new THREE.Mesh(new THREE.ConeGeometry(.28,.85,5),mat(0x9cecff,.4));w.position.set(side*.27,.12,.02);w.rotation.z=side*-1.15;w.rotation.x=.2;g.add(w);const core=new THREE.Mesh(new THREE.SphereGeometry(.09,12,8),mat(0xffffff));core.position.set(side*.3,.12,.16);g.add(core)}}
  if(i===4){for(const x of [-.13,.13]){const sw=new THREE.Mesh(new THREE.BoxGeometry(.07,.78,.08),mat(0x293047,.5));sw.position.set(x,.02,.04);sw.rotation.z=x<0?-.22:.22;g.add(sw);const h=new THREE.Mesh(new THREE.BoxGeometry(.22,.07,.12),mat(0xffc83d));h.position.set(x,.39,.04);g.add(h)}}
  if(i===5){const shl=new THREE.Mesh(new THREE.IcosahedronGeometry(.32,1),mat(0xff7d35,.55));shl.position.set(0,.04,.04);g.add(shl);const star=new THREE.Mesh(new THREE.OctahedronGeometry(.18),mat(0xffe66d,.5));star.position.set(0,.04,.25);g.add(star)}
+ if(i===6){const egg=new THREE.Mesh(new THREE.SphereGeometry(.34,28,20),mat(0xf3e7c5,.3));egg.scale.set(.78,1.18,.72);egg.position.set(0,.08,.05);egg.castShadow=true;g.add(egg);const band=new THREE.Mesh(new THREE.TorusGeometry(.24,.035,8,24),mat(0x8b5632,.5));band.rotation.x=Math.PI/2;band.position.set(0,.03,.28);g.add(band);const strap= new THREE.Mesh(new THREE.BoxGeometry(.48,.08,.07),mat(0x38251f));strap.position.set(0,.12,.29);g.add(strap)}
  return g;
 }
 function setBack(i){backI=i;if(backItem)meG.remove(backItem);backItem=makeBack(i);if(backItem)meG.add(backItem);$('lk-bb').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('selected',j===i));$('loadoutBack').textContent=backNames[i]||'BACK BLING'}
@@ -1050,13 +1110,22 @@ function setAvatarNameTag(g,name){
   ctx.font='900 49px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.9)';ctx.lineWidth=7;ctx.strokeText(text.toUpperCase(),256,65,440);ctx.fillStyle='#ffffff';ctx.fillText(text.toUpperCase(),256,65,440);
   tag.material.map.needsUpdate=true;g.userData.nameText=text;
 }
+
+function setAvatarSkin(g,id){
+ if(!g||!g.userData)return;
+ const chicken=id==='chicken';
+ (g.userData.rabbitParts||[]).forEach(part=>{part.visible=!chicken});
+ if(g.userData.chickenRig)g.userData.chickenRig.visible=chicken;
+ g.userData.skinId=chicken?'chicken':'default';
+}
 function applyRabbitAppearance(g,appearance,name){
   if(!g)return;
   const a=appearance&&typeof appearance==='object'?appearance:{};
   const color=cleanAvatarColor(a.color);
   const hatIndex=Math.max(0,Math.min(6,Number(a.hat)||0));
-  const backIndex=Math.max(0,Math.min(5,Number(a.back)||0));
-  const signature=[color||'default',hatIndex,backIndex].join('|');
+  const backIndex=Math.max(0,Math.min(6,Number(a.back)||0));
+  const skinId=a.skin==='chicken'?'chicken':'default';
+  const signature=[color||'default',hatIndex,backIndex,skinId].join('|');
   if(g.userData.appearanceSignature!==signature){
     const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];
     (g.clothingMaterials||[]).forEach((m,i)=>color?m.color.set(color):m.color.setHex(base[i]??0x102b50));
@@ -1064,6 +1133,7 @@ function applyRabbitAppearance(g,appearance,name){
     if(g.userData.avatarBack){g.remove(g.userData.avatarBack);g.userData.avatarBack=null}
     if(hatIndex&&hats[hatIndex]){g.userData.avatarHat=sh(hats[hatIndex]());g.add(g.userData.avatarHat)}
     if(backIndex){g.userData.avatarBack=makeBack(backIndex);if(g.userData.avatarBack)g.add(g.userData.avatarBack)}
+    setAvatarSkin(g,skinId);
     g.userData.appearanceSignature=signature;
   }
   setAvatarNameTag(g,name||'PLAYER');
@@ -1126,11 +1196,11 @@ function setAvatarHeldWeapon(g,weaponId,tier){
   if(held){const attachTo=(id>=1&&id<=7&&g.armR)?g.armR:g;attachTo.add(held);g.userData.heldWeapon=held;g.userData.heldWeaponBase=held.position.clone()}
   g.userData.heldWeaponSignature=sig;
 }
-var skin=0,hatI=0,curCol=null;const SK=[{n:'NINJA RABBIT',e:'🐰',c:0x102b50,trim:0x1d4773,cc:0x102b50}];
-function setSkin(i){const k=SK[0];skin=0;if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}$('lk-sk').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('selected',j===0));$('loadoutSkin').textContent=k.n;}
-SK.forEach((k,i)=>{const b=document.createElement('button');b.className='skin-choice';b.innerHTML='<span>'+k.e+'</span><small>'+k.n+'</small>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title=k.n;b.onclick=()=>{setSkin(0);saveCos()};$('lk-sk').append(b)});setSkin(0);
-const backs=['🚫','🎒','🚀','🪽','⚔️','⭐'];
-backs.forEach((e,i)=>{const b=document.createElement('button');b.textContent=e;b.title=backNames[i];b.setAttribute('aria-label',backNames[i]);b.onclick=()=>{setBack(i);saveCos()};$('lk-bb').append(b)});setBack(0);
+var skin=0,hatI=0,curCol=null;const SK=[{n:'NINJA RABBIT',e:'🐰',id:'default'},{n:'THE CHICKEN',e:'',id:'chicken'}];
+function setSkin(i){skin=i==='chicken'?'chicken':0;setAvatarSkin(meG,skin);if(skin==='chicken'){setBack(6);curCol=null}else if(backI===6)setBack(0);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('selected',SK[j].id===skin));$('loadoutSkin').textContent=k.n;$('loadoutBack').textContent=skin==='chicken'?'EGG BACKPACK':(backNames[backI]||'NO BACK BLING');}
+SK.forEach((k,i)=>{const b=document.createElement('button');b.className='skin-choice';const chickenOwned=!!(acct&&users()[acct]&&Array.isArray(users()[acct].ownedSkins)&&users()[acct].ownedSkins.includes('chicken'));b.innerHTML='<span class="skin-choice-model">'+(k.id==='default'?'🐰':(chickenOwned?'':'LOCKED'))+'</span><small>'+k.n+'</small>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title=k.n;if(k.id==='chicken'&&!chickenOwned)b.disabled=true;b.onclick=()=>{if(k.id==='chicken'&&!chickenOwned)return;setSkin(k.id);saveCos()};$('lk-sk').append(b);if(k.id==='chicken'){const c=document.createElement('canvas');c.className='skin-tile-preview';b.prepend(c);mountChickenPreview(c)}});setSkin(0);
+const backs=['🚫','🎒','🚀','🪽','⚔️','⭐',''];
+backs.forEach((e,i)=>{const b=document.createElement('button');b.textContent=e;b.title=backNames[i];b.setAttribute('aria-label',backNames[i]);if(i===6){b.innerHTML='<span class="egg-pack-icon"></span>';b.classList.add('egg-pack-choice');const owned=!!(acct&&users()[acct]&&Array.isArray(users()[acct].ownedSkins)&&users()[acct].ownedSkins.includes('chicken'));b.disabled=!owned}b.onclick=()=>{setBack(i);saveCos()};$('lk-bb').append(b)});setBack(0);
 function capeAnim(g,sp){
   const c=g.cape;if(!c||!c.visible||!c.geometry||!c.geometry.attributes)return;
   const P=c.geometry.attributes.position,t=ck(),wind=Math.sin(t*1.35)*.035;
@@ -1144,7 +1214,7 @@ function capeAnim(g,sp){
 }
 [['#102b50','NAVY'],['#ffd23f','GOLD'],['#ff5c8a','PINK'],['#4cc9f0','ICE'],['#06d6a0','MINT'],['#b388ff','VIOLET'],['#ff8b45','ORANGE'],['#e8eef8','WHITE']].forEach(([c,n])=>{const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label','Full outfit color '+n);b.title=n;b.onclick=()=>{setCol(c);curCol=c;saveCos();$('lk-sw').querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b))};$('lk-sw').append(b)});
 ['🚫','🎉','🧢','👑','💫','🥷','🔮'].forEach((e,i)=>{const b=document.createElement('button');b.textContent=e;b.title=['None','Party hat','Blue cap','Crown','Holo halo','Shadow hood','Purple spike'][i];b.setAttribute('aria-label','Headwear '+i);b.onclick=()=>{setHat(i);saveCos()};$('lk-ht').append(b)});setHat(0);
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));$('lk').hidden=b.dataset.t!=='locker';$('ct').hidden=b.dataset.t!=='ctrl'});$('lk-close').onclick=()=>document.querySelector('.tab[data-t="play"]').click();
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));$('lk').hidden=b.dataset.t!=='locker';$('ct').hidden=b.dataset.t!=='ctrl';if(b.dataset.t==='locker')mountChickenPreview($('lockerCharacterPreview'))});$('lk-close').onclick=()=>document.querySelector('.tab[data-t="play"]').click();
 $('emo').onclick=()=>{emo=ck()};
 // weapons and first-person models
 const WP=[{n:'PICKAXE',rc:'#9aa0aa'},{n:'ASSAULT RIFLE',rc:'#62c850',dmg:15,cd:.12,sp:.012,pel:1,rng:200,kick:.05,rk:.004},{n:'PUMP SHOTGUN',rc:'#b45cf0',dmg:13,cd:.85,sp:.07,pel:6,rng:55,kick:.18,rk:.03},{n:'SMG',rc:'#3b9bff',dmg:9,cd:.085,sp:.03,pel:1,rng:140,kick:.03,rk:.003},{n:'SNIPER RIFLE',rc:'#ffb020',dmg:80,cd:1.1,sp:0,pel:1,rng:360,kick:.22,rk:.02},{n:'DUAL PISTOLS',rc:'#e6b84c',dmg:11,cd:.22,sp:.035,pel:2,rng:150,kick:.045,rk:.006},{n:'CROSSBOW',rc:'#9bd4c4',dmg:48,cd:.72,sp:.004,pel:1,rng:260,kick:.12,rk:.012},{n:'MINIGUN',rc:'#d96b42',dmg:7,cd:.045,sp:.045,pel:1,rng:180,kick:.025,rk:.002},{n:'MEDKIT',rc:'#31d16b',ms:0,rl:0,cd:.3}];
@@ -2268,10 +2338,10 @@ function setAM(m){am=m;$('aT0').classList.toggle('on',m===0);$('aT1').classList.
 $('aT0').onclick=()=>{setAM(0);$('an').focus()};$('aT1').onclick=()=>{setAM(1);$('an').focus()};
 const NA=['Swift','Brave','Lucky','Neon','Shadow','Turbo','Frosty','Blazing','Sneaky','Mighty','Cosmic','Wild'],NB=['Falcon','Panda','Ninja','Comet','Viper','Otter','Rocket','Wolf','Tiger','Pirate','Lynx','Shark'];
 $('adice').onclick=()=>{const U=users();let n;for(let i=0;i<60;i++){n=NA[R()*NA.length|0]+NB[R()*NB.length|0]+(10+(R()*90|0));if(!U[nkey(n)])break}$('an').value=n;setAM(0);amsg('');$('ap').focus()};
-function saveCos(){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.skin=skin;u.color=curCol;u.hat=hatI;u.back=backI;u.mode=Math.max(0,MD.indexOf(M));saveUsers(U);if(window.icSyncPartyAppearance)window.icSyncPartyAppearance()}
+function saveCos(){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.skin=skin;u.color=curCol;u.hat=hatI;u.back=backI;u.dance=activeDance;u.mode=Math.max(0,MD.indexOf(M));saveUsers(U);if(window.icSyncPartyAppearance)window.icSyncPartyAppearance()}
 function bumpStats(win){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.games=(u.games||0)+1;if(win){u.wins=(u.wins||0)+1;u.kbucks=(u.kbucks||0)+10}u.elims=(u.elims||0)+elims;saveUsers(U);showStats(u)}
 function showStats(u){$('pname').textContent=u.name;$('pstat').textContent=(u.wins||0)+' wins / '+(u.games||0)+' games / '+(u.elims||0)+' elims';const balance=$('kbucksBalance');if(balance)balance.textContent=String(Number(u.kbucks)||0)}
-function applyAcct(){const u=users()[acct];if(!u)return;showStats(u);setAvatarNameTag(meG,u.name||'PLAYER');setSkin(u.skin||0);if(u.color){setCol(u.color);curCol=u.color}setHat(u.hat||0);setBack(u.back||0);
+function applyAcct(){const u=users()[acct];if(!u)return;showStats(u);setAvatarNameTag(meG,u.name||'PLAYER');setSkin(u.skin||0);if(u.color){setCol(u.color);curCol=u.color}setHat(u.hat||0);setBack(u.back||0);if(typeof activeDance!=='undefined'&&Array.isArray(u.ownedDances)&&u.ownedDances.includes(u.dance))activeDance=u.dance;
   M=MD[u.mode||0]||MD[0];refreshModePicker();$('auth').style.display='none';$('ap').value=$('ap2').value=''}
 function enter(k,remember){acct=k;const profile=users()[k];if(profile){if(!Number.isFinite(Number(profile.kbucks)))profile.kbucks=0;if(!Array.isArray(profile.ownedSkins))profile.ownedSkins=['default'];if(!Array.isArray(profile.ownedDances))profile.ownedDances=['groove'];saveUsers(users())}const U=users();if(remember){U[k].token=rnd();saveUsers(U);ls.s(SSK,JSON.stringify({k,t:U[k].token}))}else ls.d(SSK);applyAcct()}
 async function submitAuth(){if(busy)return;const n=$('an').value.trim().normalize('NFC'),p=$('ap').value,U=users(),k=nkey(n);
@@ -2307,7 +2377,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   const aliveHumans=new Map();
   window.icNetTeam=null;window.icNetSeatOffset={x:0,z:0};window.icNetPlayers=netPlayers;window.icNetMatchBots=[];window.icNetAliveHumanCount=1;window.icNetAliveHumanTeams=[];
   const playerName=()=>((acct&&users()[acct]&&users()[acct].name)||'PLAYER').slice(0,16);
-  const playerAppearance=()=>({color:cleanAvatarColor(curCol),hat:Number(hatI)||0,back:Number(backI)||0});
+  const playerAppearance=()=>({color:cleanAvatarColor(curCol),hat:Number(hatI)||0,back:Number(backI)||0,skin:skin==='chicken'?'chicken':'default'});
   const playerInventorySnapshot=()=>({
     slots:own.map((has,i)=>has&&i>0?{id:Number(sid[i]),tier:Number(rar[i])||0,mag:Number(mag[i])||0,res:Number(res[i])||0}:null),
     backpack:backpack.map(item=>item?{id:Number(item.id),mag:Number(item.mag)||1}:null),
@@ -2627,23 +2697,57 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   $n('partyFindMatch').title='The group leader starts the 20-second matchmaking search.';
   clearParty('Create a group and share its 6-character code with your friends.');
   const oldUpdate=update;
-  update=function(dt){oldUpdate(dt);if(danceUntil>ck()&&mode==='play'){const q=ck(),w=Math.sin(q*12),v=Math.cos(q*12);if(meG.arm){meG.arm.rotation.x=-1.5+v*.5;meG.arm.rotation.z=-.65+w*.35}if(meG.armR){meG.armR.rotation.x=-1.5-v*.5;meG.armR.rotation.z=.65-w*.35}meG.body.rotation.y=Math.sin(q*7)*.22;meG.legL.rotation.x=w*.45;meG.legR.rotation.x=-w*.45}else if(danceUntil&&danceUntil<=ck())danceUntil=0;if(window.icNetTick)window.icNetTick(dt)};
+  update=function(dt){oldUpdate(dt);if(danceUntil>ck()&&mode==='play'){const q=ck(),w=Math.sin(q*12),v=Math.cos(q*12);if(activeDance==='chicken'&&meG.userData.chickenRig){const rig=meG.userData.chickenRig;rig.userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*(.35+Math.abs(w)*.9);wing.rotation.x=Math.sin(q*15+i)*.22});rig.userData.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(q*12+i*Math.PI)*.65});rig.userData.torso.position.y=.72+Math.abs(w)*.10;rig.userData.head.rotation.z=Math.sin(q*8)*.18}else{if(meG.arm){meG.arm.rotation.x=-1.5+v*.5;meG.arm.rotation.z=-.65+w*.35}if(meG.armR){meG.armR.rotation.x=-1.5-v*.5;meG.armR.rotation.z=.65-w*.35}meG.body.rotation.y=Math.sin(q*7)*.22;meG.legL.rotation.x=w*.45;meG.legR.rotation.x=-w*.45}}else if(danceUntil&&danceUntil<=ck())danceUntil=0;if(window.icNetTick)window.icNetTick(dt)};
 })();
 
-const SHOP_SKINS=[{id:'gold',name:'GOLD NINJA',color:'#ffd23f',price:30},{id:'crimson',name:'CRIMSON',color:'#d93655',price:20},{id:'ice',name:'ICE BLUE',color:'#62d8ff',price:20},{id:'shadow',name:'SHADOW',color:'#454b68',price:25},{id:'emerald',name:'EMERALD',color:'#35c98a',price:25}];
+
+function mountChickenPreview(canvas){
+ if(!canvas||canvas.dataset.previewReady==='1')return;
+ canvas.dataset.previewReady='1';
+ try{
+  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setClearColor(0x000000,0);
+  const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x55445b,2.0));
+  const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(3,5,4);scenePreview.add(key);
+  const rim=new THREE.DirectionalLight(0xffc56b,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
+  const model=buildChickenModel();scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.62:.88);model.rotation.y=-.25;
+  const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(3.25,2.55,5.4);camera.lookAt(0,1.2,0);
+  const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();model.rotation.y+=.003;renderer.render(scenePreview,camera);requestAnimationFrame(draw)};
+  draw();
+ }catch(e){canvas.dataset.previewReady='0'}
+}
+
+const SHOP_SKINS=[{id:'gold',name:'GOLD NINJA',color:'#ffd23f',price:30},{id:'crimson',name:'CRIMSON',color:'#d93655',price:20},{id:'ice',name:'ICE BLUE',color:'#62d8ff',price:20},{id:'shadow',name:'SHADOW',color:'#454b68',price:25},{id:'emerald',name:'EMERALD',color:'#35c98a',price:25},{id:'chicken',name:'THE CHICKEN BUNDLE',color:'#f1eee5',price:30000}];
 const SHOP_DANCES=[{id:'groove',name:'ISLAND GROOVE',icon:'🕺',price:0},{id:'bounce',name:'BOUNCE',icon:'💃',price:20},{id:'robot',name:'ROBOT',icon:'🤖',price:25},{id:'victory',name:'VICTORY',icon:'🏆',price:30}];
 let activeDance='groove',danceUntil=0;
 const shopAccount=()=>{const U=users();return acct&&U[acct]?U[acct]:null};
 function renderShop(){const u=shopAccount();if(!u)return;if(!Array.isArray(u.ownedSkins))u.ownedSkins=['default'];if(!Array.isArray(u.ownedDances))u.ownedDances=['groove'];const skins=$('shopSkins'),dances=$('shopDances');skins.innerHTML='';dances.innerHTML='';
- for(const item of SHOP_SKINS){const owned=u.ownedSkins.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item';b.innerHTML='<strong>●</strong><span>'+item.name+'</span><small>'+(owned?(u.color===item.color?'EQUIPPED':'OWNED · EQUIP'):item.price+' KBucks')+'</small>';b.querySelector('strong').style.color=item.color;b.onclick=()=>{const p=shopAccount();if(!p)return;if(!p.ownedSkins.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}p.kbucks=(Number(p.kbucks)||0)-item.price;p.ownedSkins.push(item.id)}p.color=item.color;saveUsers(users());setCol(item.color);curCol=item.color;saveCos();renderShop();$('shopMessage').textContent=item.name+' EQUIPPED';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};skins.append(b)}
+ for(const item of SHOP_SKINS){const owned=u.ownedSkins.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item'+(item.id==='chicken'?' chicken-bundle-card':'');if(item.id==='chicken'){b.innerHTML='<canvas class="shop-mini-preview"></canvas><span>'+item.name+'</span><small>EGG BACKPACK + CHICKEN DANCE</small><strong>'+(owned?'OWNED':'30,000 KBucks')+'</strong>';mountChickenPreview(b.querySelector('canvas'))}else{b.innerHTML='<strong>●</strong><span>'+item.name+'</span><small>'+(owned?(u.color===item.color?'EQUIPPED':'OWNED · EQUIP'):item.price+' KBucks')+'</small>';b.querySelector('strong').style.color=item.color}b.onclick=()=>{const p=shopAccount();if(!p)return;if(!p.ownedSkins.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}p.kbucks=(Number(p.kbucks)||0)-item.price;p.ownedSkins.push(item.id)}if(item.id==='chicken'){p.ownedDances=p.ownedDances||['groove'];if(!p.ownedDances.includes('chicken'))p.ownedDances.push('chicken');skin='chicken';setSkin('chicken');activeDance='chicken';saveCos()}else{p.color=item.color;setCol(item.color);curCol=item.color;saveCos()}saveUsers(users());renderShop();$('shopMessage').textContent=item.id==='chicken'?'THE CHICKEN BUNDLE EQUIPPED · EGG BACKPACK + CHICKEN DANCE':item.name+' EQUIPPED';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};skins.append(b)}
  for(const item of SHOP_DANCES){const owned=u.ownedDances.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item';b.innerHTML='<strong>'+item.icon+'</strong><span>'+item.name+'</span><small>'+(owned?'OWNED · SELECT':item.price+' KBucks')+'</small>';b.onclick=()=>{const p=shopAccount();if(!p)return;if(!p.ownedDances.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}p.kbucks=(Number(p.kbucks)||0)-item.price;p.ownedDances.push(item.id);saveUsers(users())}activeDance=item.id;renderShop();$('shopMessage').textContent=item.name+' READY · PRESS N OR EMOTE';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};dances.append(b)}
 }
 let shopDanceActive=false;
-function playShopDance(){const u=shopAccount();if(!u)return toast('LOG IN TO USE DANCES');const owned=Array.isArray(u.ownedDances)?u.ownedDances:['groove'];if(!owned.includes(activeDance))activeDance=owned[0]||'groove';danceUntil=ck()+4.2;shopDanceActive=true;toast('EMOTE: '+(SHOP_DANCES.find(x=>x.id===activeDance)||SHOP_DANCES[0]).name)}
+function playShopDance(){const u=shopAccount();if(!u)return toast('LOG IN TO USE DANCES');const owned=Array.isArray(u.ownedDances)?u.ownedDances:['groove'];if(!owned.includes(activeDance))activeDance=owned[0]||'groove';danceUntil=ck()+4.2;shopDanceActive=true;toast('EMOTE: '+(activeDance==='chicken'?'CHICKEN DANCE':(SHOP_DANCES.find(x=>x.id===activeDance)||SHOP_DANCES[0]).name))}
 $('shop-close').onclick=()=>document.querySelector('.tab[data-t="play"]').click();
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{const panel=$('shopPanel');panel.hidden=b.dataset.t!=='shop';if(b.dataset.t==='shop')renderShop()}));
 $('emo').onclick=playShopDance;
+
 </script>
+
+<style>
+/* Real 3D Chicken bundle previews in the shop and locker. */
+.stage-avatar{display:block!important;position:relative;z-index:2;width:min(100%,440px)!important;height:100%!important;min-height:220px!important;max-height:430px!important;object-fit:contain;animation:none!important}
+#shopPanel .chicken-bundle-card{width:190px!important;height:190px!important;justify-content:flex-end!important;position:relative;overflow:hidden;background:linear-gradient(155deg,#40335d,#161b3e)!important;border:1px solid #ffcf58!important}
+#shopPanel .shop-mini-preview{position:absolute;inset:0 0 48px;width:100%;height:142px;pointer-events:none}
+#shopPanel .chicken-bundle-card span,#shopPanel .chicken-bundle-card small,#shopPanel .chicken-bundle-card strong{position:relative;z-index:2;text-align:center}
+#shopPanel .chicken-bundle-card strong{font-size:17px!important;color:#ffd23f}
+#lk-sk .skin-choice{width:124px!important;height:106px!important;overflow:hidden;position:relative}
+#lk-sk .skin-tile-preview{position:absolute;inset:0;width:100%;height:78px;pointer-events:none}
+#lk-sk .skin-choice-model{position:relative;z-index:1;margin-top:auto;font-size:10px}
+#lk-sk .skin-choice small{position:relative;z-index:2;background:#10183ddd;padding:3px 5px;border-radius:4px}
+.egg-pack-choice{display:grid!important;place-items:center}
+.egg-pack-icon{display:block;width:22px;height:30px;border-radius:48% 48% 45% 45%;background:linear-gradient(90deg,#c7b99b,#fff3d6 45%,#d7c9a8);border:2px solid #8b6747;transform:rotate(8deg);box-shadow:inset -4px 0 0 #b7a585}
+#lk-bb button:disabled,#lk-sk button:disabled{opacity:.48;filter:grayscale(.7);cursor:not-allowed}
+</style>
+
 </body>
 </html>
 
