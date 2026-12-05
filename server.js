@@ -709,7 +709,9 @@ io.on('connection', socket => {
     const room = roomFor(socket), player = room && room.players.get(socket.id);
     if (!room || !room.started || !player || !data) return;
     const t = now();
-    if (t - player.lastShot < 110 || player.hp <= 0) return;
+    const requestedWeapon = Number(data.weaponId);
+    const shotInterval = requestedWeapon === 3 ? 155 : 110;
+    if (t - player.lastShot < shotInterval || player.hp <= 0) return;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const suppliedDx = n(data.dx), suppliedDy = n(data.dy), suppliedDz = n(data.dz);
     const suppliedLen = Math.hypot(suppliedDx, suppliedDy, suppliedDz);
@@ -817,7 +819,7 @@ io.on('connection', socket => {
     const botId = String(data && data.id || '').slice(0, 80);
     const bot = room && room.bots.find(candidate => candidate.id === botId);
     if (!room || !room.started || !player || player.alive === false || player.hp <= 0 ||
-        !bot || bot.alive === false || Number(bot.team) === Number(player.team)) return;
+        !bot || bot.alive === false) return;
 
     const t = now();
     const melee = !!(data && data.melee);
@@ -826,7 +828,7 @@ io.on('connection', socket => {
     if (!melee && !validWeapon) return;
 
     if (!player.botHitAtByTarget) player.botHitAtByTarget = new Map();
-    const cooldown = melee ? 360 : ({ 1: 75, 2: 55, 3: 65, 4: 300, 5: 80, 6: 220, 7: 35 })[weaponId];
+    const cooldown = melee ? 360 : 15;
     const lastHit = player.botHitAtByTarget.get(botId) || 0;
     if (t - lastHit < cooldown) return;
     player.botHitAtByTarget.set(botId, t);
@@ -838,7 +840,8 @@ io.on('connection', socket => {
     const raw = Number(data && data.damage);
     const cap = melee ? 35 : caps[weaponId];
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(cap, raw)) : (melee ? 25 : 1);
-    bot.hp = Math.max(0, (Number.isFinite(Number(bot.hp)) ? Number(bot.hp) : 100) - damage);
+    bot.maxHp = 100;
+    bot.hp = Math.max(0, Math.min(100, Number.isFinite(Number(bot.hp)) ? Number(bot.hp) : 100) - damage);
     io.to(room.code).emit('botHealthUpdate', {
       id: bot.id, hp: bot.hp, maxHp: 100, damage, by: player.id, team: bot.team
     });

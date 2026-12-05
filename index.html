@@ -1135,7 +1135,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelect
 $('emo').onclick=()=>{emo=ck()};
 // weapons and first-person models
 const WP=[{n:'PICKAXE',rc:'#9aa0aa'},{n:'ASSAULT RIFLE',rc:'#62c850',dmg:15,cd:.12,sp:.012,pel:1,rng:200,kick:.05,rk:.004},{n:'PUMP SHOTGUN',rc:'#b45cf0',dmg:13,cd:.85,sp:.07,pel:6,rng:55,kick:.18,rk:.03},{n:'SMG',rc:'#3b9bff',dmg:9,cd:.07,sp:.03,pel:1,rng:140,kick:.03,rk:.003},{n:'SNIPER RIFLE',rc:'#ffb020',dmg:80,cd:1.1,sp:0,pel:1,rng:360,kick:.22,rk:.02},{n:'DUAL PISTOLS',rc:'#e6b84c',dmg:11,cd:.22,sp:.035,pel:2,rng:150,kick:.045,rk:.006},{n:'CROSSBOW',rc:'#9bd4c4',dmg:48,cd:.72,sp:.004,pel:1,rng:260,kick:.12,rk:.012},{n:'MINIGUN',rc:'#d96b42',dmg:7,cd:.045,sp:.045,pel:1,rng:180,kick:.025,rk:.002},{n:'MEDKIT',rc:'#31d16b',ms:0,rl:0,cd:.3}];
-[[0,0],[30,1.8],[8,2.6],[30,1.5],[5,2.4],[30,1.9],[8,2.2],[100,4.2]].forEach((a,i)=>{WP[i].ms=a[0];WP[i].rl=a[1]});
+[[0,0],[30,1.8],[8,2.6],[40,1.5],[5,2.4],[30,1.9],[8,2.2],[100,4.2]].forEach((a,i)=>{WP[i].ms=a[0];WP[i].rl=a[1]});
 [0,55,62,58,18,62,34,58].forEach((z,i)=>WP[i].zoom=z);
 const vmG=new THREE.Group();vm.add(vmG);vm.add(vmCam);
 const bx=(g,w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),L(c));m.position.set(x,y,z);g.add(m);return m};
@@ -1627,7 +1627,7 @@ function giveMed(){for(let i=1;i<5;i++)if(own[i]&&sid[i]===8){if(mag[i]<3){mag[i
   let sl=wi>0&&!own[wi]?wi:own.indexOf(0,1);if(sl<0){if(storeInBackpack(8,0,1,0))return 0;return -1}
   own[sl]=1;sid[sl]=8;rar[sl]=0;mag[sl]=1;res[sl]=0;return sl}
 function dropSlot(i){if(i<1||!own[i])return;if(sid[i]===8){const f0=-Math.sin(yaw),g0=-Math.cos(yaw),n=mag[i];for(let j=0;j<n;j++){const l=spawnLoot('h',me.x+f0*2.2+(j-(n-1)/2)*.8,me.z+g0*2.2,0,0);l.cd=1.5}own[i]=0;sid[i]=-1;mag[i]=res[i]=0;healT=0;return}const f=-Math.sin(yaw),g2=-Math.cos(yaw),lo=spawnLoot('w',me.x+f*2.2,me.z+g2*2.2,sid[i],rar[i]);lo.mag=mag[i];lo.res=res[i];lo.cd=1.5;own[i]=0;sid[i]=-1;mag[i]=res[i]=0;rlT=0;burst(new THREE.Vector3(me.x+f*2,me.y+1,me.z+g2*2),RC[lo.rt],8,4,.7,6)}
-function giveW(id,q,m,rs){let sl=wi>0&&!own[wi]?wi:own.indexOf(0,1);if(sl<0){toast('WEAPON SLOTS FULL · DROP A WEAPON FIRST');return -1}own[sl]=1;sid[sl]=id;rar[sl]=q;mag[sl]=m!=null?m:WP[id].ms;res[sl]=rs!=null?rs:(ammoStock[id]||0);if(rs==null)ammoStock[id]=0;if(m==null&&mag[sl]+res[sl]<25)res[sl]=25-mag[sl];return sl}
+function giveW(id,q,m,rs){let sl=wi>0&&!own[wi]?wi:own.indexOf(0,1);if(sl<0){toast('WEAPON SLOTS FULL · DROP A WEAPON FIRST');return -1}own[sl]=1;sid[sl]=id;rar[sl]=q;mag[sl]=m!=null?Math.min(WP[id].ms,Math.max(0,m)):WP[id].ms;const carried=rs!=null?Math.max(0,rs):(ammoStock[id]||0);const reserveFloor=Math.max(0,WP[id].ms*3-mag[sl]);res[sl]=Math.max(carried,reserveFloor);if(rs==null)ammoStock[id]=0;return sl}
 function collectAmmo(id,amount){
   // Defensive pickup handler: every ammo pickup must return a valid result, even if its data is malformed.
   id=Number(id);amount=Math.max(0,Math.floor(Number(amount)||0));
@@ -1635,8 +1635,8 @@ function collectAmmo(id,amount){
   if(!w||!w.ms||amount<=0)return {weapon:w?.n||'UNKNOWN AMMO',stored:0,waiting:0,invalid:true};
   let left=amount,slot=0;
   for(let i=1;i<5;i++)if(own[i]&&sid[i]===id){slot=i;break}
-  if(slot){const cap=w.ms*4,add=Math.min(left,Math.max(0,cap-(Number(res[slot])||0)));res[slot]=(Number(res[slot])||0)+add;left-=add}
-  if(left>0){const before=Number(ammoStock[id])||0,cap=w.ms*8,add=Math.min(left,Math.max(0,cap-before));ammoStock[id]=before+add;left-=add}
+  if(slot){const cap=w.ms*6,add=Math.min(left,Math.max(0,cap-(Number(res[slot])||0)));res[slot]=(Number(res[slot])||0)+add;left-=add}
+  if(left>0){const before=Number(ammoStock[id])||0,cap=w.ms*12,add=Math.min(left,Math.max(0,cap-before));ammoStock[id]=before+add;left-=add}
   return {weapon:w.n,stored:amount-left,waiting:left};
 }
 const AMMO_NAMES={1:'RIFLE ROUNDS',2:'SHOTGUN SHELLS',3:'SMG ROUNDS',4:'SNIPER ROUNDS',5:'PISTOL ROUNDS',6:'CROSSBOW BOLTS',7:'MINIGUN ROUNDS'};
@@ -1991,7 +1991,7 @@ function updateDuelBots(dt){
   }
 }
 function dn(v,c){const e=document.createElement('div');e.className='ui game-ui dn';e.textContent=Math.round(v);e.style.cssText='left:'+(50+(R()-.5)*6)+'%;top:'+(44+(R()-.5)*4)+'%;color:'+c;document.body.append(e);setTimeout(()=>e.remove(),700)}
-function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window.icNetHit(r.playerId,dmg);return}if(window.icNetActive&&r.type==='bot'&&r.team===window.icNetTeam)return;if(duelModeActive&&M.teams===2&&r.type==='bot'&&(window.icNetActive?Number(r.team)===Number(window.icNetTeam):Number(r.team)===0||r.team==='ally'))return;burst(p,{bot:0xff4d6d,tree:0x8a5a2b,crate:0xf2b54a,piece:0xe3b04b,door:0x9b6841}[r.type]||0xdddddd,r.type==='bot'?8:6,5,.8,14);
+function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window.icNetHit(r.playerId,dmg);return}if(window.icNetActive&&r.type==='bot'&&r.team===window.icNetTeam)return;if(duelModeActive&&M.teams===2&&r.type==='bot'&&(window.icNetActive?Number(r.team)===Number(window.icNetTeam):Number(r.team)===0||r.team==='ally'))return;burst(p,{bot:0xff4d6d,tree:0x8a5a2b,crate:0xf2b54a,piece:0xe3b04b,door:0x9b6841}[r.type]||0xdddddd,r.type==='bot'?(sid[wi]===3?3:8):6,5,.8,14);
   // House walls absorb several hits before collapsing; until then they still block sight and bullets.
   if(r.type==='wall'){
     r.hp-=dmg;dn(dmg,'#d7b18a');
@@ -2028,7 +2028,7 @@ function fire(){const w=WP[sid[wi]],f=dirF(),F=fpv(),head=new THREE.Vector3(me.x
   const o=F?cam.position.clone():cam.position.clone().addScaledVector(f,4.5),
     gun=F?new THREE.Vector3(me.x+rx*.22+f.x*.8,me.y+1.35+f.y*.8,me.z+rz*.22+f.z*.8):new THREE.Vector3(me.x+rx*.4,me.y+1.3,me.z+rz*.4);
   for(let i=0;i<w.pel;i++){const sp=w.sp*(ads?.4:1),d=f.clone().add(new THREE.Vector3((R()-.5)*sp,(R()-.5)*sp,(R()-.5)*sp)).normalize(),h=cast(o,d,w.rng);tracer(gun,h?h.p:o.clone().addScaledVector(d,w.rng),rar[wi]>1?RC[rar[wi]]:sid[wi]===4?0xff6b6b:0xfff2a0);if(h)hitObj(h.r,h.p,w.dmg*(1+rar[wi]*.12),false)}
-  fireCd=w.cd*(1-rar[wi]*.04);shake+=w.kick*1.2;burst(gun,0xffe27a,3,3,.7,0);mzl.position.copy(gun);mzl.intensity=2.5;mzl.color.setHex(rar[wi]>1?RC[rar[wi]]:0xffb860);burst(gun,0x888888,2,1.2,1.6,-1.5);burst(new THREE.Vector3(me.x+rx*.35,me.y+1.3,me.z+rz*.35),0xd9a520,1,2.2,.8,14);kick=w.kick;if(mag[wi]<=0&&(res[wi]>0||(ammoStock[sid[wi]]||0)>0))reload();flashT=.07;pitch=cl(pitch+w.rk,-1.48,1.38);yaw+=(R()-.5)*w.rk}
+  fireCd=w.cd*(1-rar[wi]*.04);shake+=w.kick*1.2;if(sid[wi]===3){burst(gun,0xffe27a,1,1.4,.28,0)}else{burst(gun,0xffe27a,3,3,.7,0);burst(gun,0x888888,2,1.2,1.6,-1.5);burst(new THREE.Vector3(me.x+rx*.35,me.y+1.3,me.z+rz*.35),0xd9a520,1,2.2,.8,14)}mzl.position.copy(gun);mzl.intensity=sid[wi]===3?1.25:2.5;mzl.color.setHex(rar[wi]>1?RC[rar[wi]]:0xffb860);kick=w.kick;if(mag[wi]<=0&&(res[wi]>0||(ammoStock[sid[wi]]||0)>0))reload();flashT=.07;pitch=cl(pitch+w.rk,-1.48,1.38);yaw+=(R()-.5)*w.rk}
 function hurt(d){if(healT>0){healT=0;toast('MEDKIT CANCELLED')}if(window.icNetActive&&window.icNetBotDamage){window.icNetBotDamage(d);return}hp-=d;if(d>1){shake+=.5;dmgT=.35}if(hp<=0){hp=0;if(duelModeActive){finishDuelRound(false);hp=100;return}end(false)}}
 function end(win){if(mode==='over')return;mode='over';vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;bumpStats(win);document.exitPointerLock&&document.exitPointerLock();$('et').textContent=win?'#1 VICTORY ROYALE':'ELIMINATED';$('em').textContent=win?'You are the last one standing on the island.':'#'+(bots.length+1)+' of '+tot+'. Eliminations: '+elims;$('end').style.display='flex'}
 // bots
@@ -2247,7 +2247,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   const waitScreen=$n('matchWaitScreen'), partyPanel=$n('partyPanel');
   let sock=null, roomCode='', roomMode=0, started=false, team=0, slot=0, teamSlot=0;
   let netPlayers=new Map(), sendAccum=0, latestRound=1, scoreCache=[0,0];
-  let partyCode='', partyHost=false, partyMembers=[], waitTimer=null, waitDeadline=0, waitQueueSize=1, waitCapacity=12, lastNetDamageAt=0, netSeatOffset={x:0,z:0};
+  let partyCode='', partyHost=false, partyMembers=[], waitTimer=null, waitDeadline=0, waitQueueSize=1, waitCapacity=12, lastNetDamageAt=0, lastNetShotAt=0, netSeatOffset={x:0,z:0};
   const aliveHumans=new Map();
   window.icNetTeam=null;window.icNetSeatOffset={x:0,z:0};window.icNetPlayers=netPlayers;window.icNetMatchBots=[];window.icNetAliveHumanCount=1;window.icNetAliveHumanTeams=[];
   const playerName=()=>((acct&&users()[acct]&&users()[acct].name)||'PLAYER').slice(0,16);
@@ -2544,7 +2544,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     }
   };
   window.icNetHit=(targetId,damage)=>{if(started&&sock&&sock.connected)sock.emit('playerHit',{targetId,damage:Math.min(70,Math.max(1,damage||1))})};
-  window.icNetFire=()=>{if(started&&sock&&sock.connected){const weaponId=Number(sid[wi]);if(!Number.isFinite(weaponId)||weaponId<1||weaponId>7)return;const d=dirF(),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw),muzzle={x:me.x+rightX*.4+d.x*.48,y:me.y+1.34+d.y*.48,z:me.z+rightZ*.4+d.z*.48};sock.emit('playerShot',{...muzzle,dx:d.x,dy:d.y,dz:d.z,aimYaw:yaw,aimPitch:pitch,weaponId,weaponTier:Number(rar[wi])||0})}};
+  window.icNetFire=()=>{if(started&&sock&&sock.connected){const weaponId=Number(sid[wi]);if(!Number.isFinite(weaponId)||weaponId<1||weaponId>7)return;const current=Date.now();if(weaponId===3&&current-lastNetShotAt<150)return;lastNetShotAt=current;const d=dirF(),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw),muzzle={x:me.x+rightX*.4+d.x*.48,y:me.y+1.34+d.y*.48,z:me.z+rightZ*.4+d.z*.48};sock.emit('playerShot',{...muzzle,dx:d.x,dy:d.y,dz:d.z,aimYaw:yaw,aimPitch:pitch,weaponId,weaponTier:Number(rar[wi])||0})}};
   window.icNetLeave=()=>{
     if(sock&&sock.connected&&roomCode)sock.emit('leaveRoom');
     started=false;roomCode='';netPlayers.forEach((_p,id)=>removeRemote(id));netSeatOffset={x:0,z:0};window.icNetSeatOffset=netSeatOffset;
