@@ -121,6 +121,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 body.play #skinRotate{display:none}
 
 #auth{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,6,40,.82)}
+#auth,#auth *{pointer-events:auto}#auth .at{position:relative;z-index:20;isolation:isolate}#auth .at button{position:relative;z-index:21;cursor:pointer;touch-action:manipulation}
 #auth .ac{width:min(380px,100%);background:var(--panel);border:2px solid rgba(255,255,255,.14);border-radius:12px;padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 #auth h2{margin:0;font-size:38px;color:var(--gold);font-style:italic;text-shadow:0 3px 0 #b8600c;text-align:center}
 #auth .at{display:flex;gap:6px}
@@ -2335,7 +2336,10 @@ async function pwHash(salt,pw){const s=salt+':'+pw;
 const amsg=(t,ok)=>{const e=$('amsg');e.textContent=t||'';e.className=ok?'ok':''};
 function setAM(m){am=m;$('aT0').classList.toggle('on',m===0);$('aT1').classList.toggle('on',m===1);$('apw2').style.display=m===0?'':'none';
   $('ago').textContent=m===0?'CREATE PLAYER':'LOG IN';$('anote').style.display=m===0?'':'none';$('ap').autocomplete=m===0?'new-password':'current-password';amsg('')}
-$('aT0').onclick=()=>{setAM(0);$('an').focus()};$('aT1').onclick=()=>{setAM(1);$('an').focus()};
+const activateAuthTab=m=>{setAM(m);$('an').focus()};
+$('aT0').addEventListener('pointerdown',e=>{e.stopPropagation();activateAuthTab(0)});
+$('aT1').addEventListener('pointerdown',e=>{e.stopPropagation();activateAuthTab(1)});
+$('aT0').onclick=()=>activateAuthTab(0);$('aT1').onclick=()=>activateAuthTab(1);
 const NA=['Swift','Brave','Lucky','Neon','Shadow','Turbo','Frosty','Blazing','Sneaky','Mighty','Cosmic','Wild'],NB=['Falcon','Panda','Ninja','Comet','Viper','Otter','Rocket','Wolf','Tiger','Pirate','Lynx','Shark'];
 $('adice').onclick=()=>{const U=users();let n;for(let i=0;i<60;i++){n=NA[R()*NA.length|0]+NB[R()*NB.length|0]+(10+(R()*90|0));if(!U[nkey(n)])break}$('an').value=n;setAM(0);amsg('');$('ap').focus()};
 function saveCos(){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.skin=skin;u.color=curCol;u.hat=hatI;u.back=backI;u.dance=activeDance;u.mode=Math.max(0,MD.indexOf(M));saveUsers(U);if(window.icSyncPartyAppearance)window.icSyncPartyAppearance()}
