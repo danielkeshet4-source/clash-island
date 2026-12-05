@@ -120,18 +120,18 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #skinRotate span{color:var(--gold)}
 body.play #skinRotate{display:none}
 
-#auth{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,6,40,.82)}
+#auth{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,6,40,.92);pointer-events:auto;isolation:isolate}
 #auth,#auth *{pointer-events:auto}#auth .at{position:relative;z-index:20;isolation:isolate}#auth .at button{position:relative;z-index:21;cursor:pointer;touch-action:manipulation}
-#auth .ac{width:min(380px,100%);background:var(--panel);border:2px solid rgba(255,255,255,.14);border-radius:12px;padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+#auth .ac{position:relative;z-index:100000;pointer-events:auto;width:min(380px,100%);background:var(--panel);border:2px solid rgba(255,255,255,.14);border-radius:12px;padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 #auth h2{margin:0;font-size:38px;color:var(--gold);font-style:italic;text-shadow:0 3px 0 #b8600c;text-align:center}
 #auth .at{display:flex;gap:6px}
-#auth .at button{flex:1;padding:8px 0;font-family:'Lilita One';font-size:19px;background:rgba(255,255,255,.1);color:var(--mute);border-radius:6px;border-bottom:4px solid transparent}
+#auth .at button{position:relative;z-index:100001;pointer-events:auto;touch-action:manipulation;flex:1;padding:8px 0;font-family:'Lilita One';font-size:19px;background:rgba(255,255,255,.1);color:var(--mute);border-radius:6px;border-bottom:4px solid transparent}
 #auth .at button.on{background:rgba(255,255,255,.2);color:#fff;border-color:var(--gold)}
 #auth label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:800;color:var(--mute)}
 #auth .nm{display:flex;gap:6px}
 #auth input[type=text],#auth input[type=password]{flex:1;min-width:0;width:100%;padding:10px 12px;border-radius:6px;border:2px solid transparent;background:rgba(255,255,255,.92);color:#15103a;font:inherit;font-size:16px;font-weight:800;user-select:text;-webkit-user-select:text}
 #auth input:focus-visible{outline:none;border-color:var(--gold)}
-#auth .dice{flex:none;width:46px;font-size:22px;background:rgba(255,255,255,.15);border-radius:6px}
+#auth .dice{position:relative;z-index:100001;pointer-events:auto;touch-action:manipulation;flex:none;width:46px;font-size:22px;background:rgba(255,255,255,.15);border-radius:6px}
 #auth .dice:hover{background:rgba(255,255,255,.28)}
 #auth .rm{flex-direction:row;align-items:center;gap:8px;font-weight:500;cursor:pointer}
 #auth .rm input{width:18px;height:18px;accent-color:#ffd23f}
@@ -2363,9 +2363,11 @@ async function submitAuth(){if(busy)return;const n=$('an').value.trim().normaliz
       const u=Object.prototype.hasOwnProperty.call(U,k)?U[k]:null;
       if(!u||await pwHash(u.salt,p)!==u.hash)return amsg('Wrong name or password.');
       enter(k,$('arm').checked)}
-  }finally{busy=false;$('ago').disabled=false}}
+  }catch(err){console.error('Clash Island account error:',err);amsg('Something went wrong. Please try again.');}finally{busy=false;$('ago').disabled=false}}
 $('aeye').onclick=()=>{const on=$('ap').type==='password';$('ap').type=$('ap2').type=on?'text':'password';const b=$('aeye');b.textContent=on?'\u{1F648}':'\u{1F441}\uFE0F';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Hide password':'Show password');b.title=on?'Hide password':'Show password';$('ap').focus()};
-$('ago').onclick=submitAuth;['an','ap','ap2'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth()}));
+$('ago').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();submitAuth()});
+$('ago').addEventListener('pointerdown',e=>{e.stopPropagation()});
+['an','ap','ap2'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitAuth()}}));
 $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
 (()=>{try{const ss=JSON.parse(ls.g(SSK)||'null'),U=users();
   if(ss&&Object.prototype.hasOwnProperty.call(U,ss.k)&&U[ss.k].token&&U[ss.k].token===ss.t){acct=ss.k;applyAcct();return}}catch(e){}
