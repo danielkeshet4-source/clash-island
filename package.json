@@ -5,13 +5,18 @@
   "description": "Clash Island multiplayer room server",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test:browser": "node --test tests/auth-smoke.test.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
     "express": "^4.21.2",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "three": "0.128.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.56.1"
   }
 }
