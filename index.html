@@ -1083,6 +1083,20 @@ function anim(g,s,phase='ground'){
   if(g.userData.isBunny&&g.ears){g.ears[0].rotation.z=-.08+Math.sin(c*5+u.animOffset)*.045+run*.08;g.ears[1].rotation.z=.08+Math.sin(c*5.4+u.animOffset+1)*.045-run*.08;g.ears[0].rotation.x=Math.sin(c*4.2)*.035;g.ears[1].rotation.x=Math.sin(c*4.6+1)*.035;}
   const breathe=1+Math.sin(c*2.6+u.animOffset)*.012;g.body.scale.y=breathe;
   g.userData.animBob=(Math.abs(stride)*.055*run+Math.abs(Math.sin(c*1.7+u.animOffset))*.008);
+  // Animate the actual chicken rig instead of the hidden rabbit skeleton.
+  const chicken=g.userData.chickenRig;
+  if(chicken&&chicken.visible&&chicken.userData.wings&&chicken.userData.legs){
+    const rig=chicken.userData,flap=Math.sin(u.animPhase*1.35);
+    rig.torso.position.y=.68+(air?0:Math.abs(stride)*.045*run);
+    rig.head.rotation.x=(air?-.08:0)+Math.sin(u.animPhase+1)*.025*run;
+    rig.wings.forEach((wing,i)=>{
+      const side=i===0?-1:1;
+      wing.rotation.x=(air?-.22:0)+flap*.10*run;
+      wing.rotation.z=side*(.20+Math.max(0,flap)*.12*run);
+    });
+    rig.legs[0].rotation.x=swimming?Math.sin(u.animPhase*2)*.65:(air?-.5:stride*swing*.72);
+    rig.legs[1].rotation.x=swimming?Math.sin(u.animPhase*2+Math.PI)*.65:(air?-.65:-stride*swing*.72);
+  }
 }
 // A readable third-person weapon stance: both paws support the weapon,
 // the muzzle follows the player's vertical aim, and shots add a short recoil.
