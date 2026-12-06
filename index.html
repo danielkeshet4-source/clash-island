@@ -205,6 +205,12 @@ body.play #skinRotate{display:none}
 .qs-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.qs-actions button{padding:13px 10px;border-radius:8px;background:#ffffff18;border:1px solid #ffffff3b;color:#fff;font:20px 'Lilita One';cursor:pointer}.qs-actions button.primary{background:#ffd23f;color:#21183c;border-color:#ffd23f}.qs-actions button.danger{background:#b72c50;border-color:#ff7895}.qs-hint{text-align:center;color:#c4c2ee;font-size:11px;margin-top:15px}
 @media(max-width:520px){#quickCard{padding:17px}.qs-actions{grid-template-columns:1fr}#quickHead h2{font-size:29px}}
 
+
+/* Space lobby neon finish */
+#clash-new-home-screen{color:#f5f7ff;text-shadow:0 0 14px rgba(120,155,255,.32)}
+#clash-new-home-screen button,#clash-new-home-screen .btn,#clash-new-home-screen a{box-shadow:0 0 14px rgba(87,126,255,.32),inset 0 0 12px rgba(120,150,255,.08);border-color:rgba(145,170,255,.55)!important}
+#clash-new-home-screen button:hover,#clash-new-home-screen .btn:hover{box-shadow:0 0 25px rgba(110,145,255,.65),0 0 48px rgba(130,75,255,.25)}
+#clash-new-home-screen h1,#clash-new-home-screen h2{ text-shadow:0 0 12px rgba(110,150,255,.7),0 0 32px rgba(120,80,255,.38)}
 </style>
 
 <style id="online-ui-style">
@@ -561,24 +567,39 @@ function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attri
 // NEW WORLD: four distinct villages woven into one lush forest island.
 const cld=[];
 const worldDome=dome(1500,0x168bff,0xe8f8ff);scene.add(worldDome);
-// A separate tropical sunset backdrop is shown only in the lobby; the match keeps its original sky.
-const lobbyBackdrop=new THREE.Group();
-const lobbySky=dome(1490,0x287ed8,0xffc477);lobbyBackdrop.add(lobbySky);
-const lobbyHorizon=new THREE.Group();lobbyBackdrop.add(lobbyHorizon);
-for(let i=0;i<24;i++){
- const a=i/24*Math.PI*2,dist=610+(i%3)*24,h=58+(i%5)*13,w=42+(i%4)*12;
- const peak=new THREE.Mesh(new THREE.ConeGeometry(w,h,5),new THREE.MeshStandardMaterial({color:[0x365c78,0x456d82,0x597b85][i%3],roughness:1}));
- peak.position.set(Math.cos(a)*dist,h*.43-5,Math.sin(a)*dist);peak.rotation.y=a*.35;lobbyHorizon.add(peak);
- const cap=new THREE.Mesh(new THREE.ConeGeometry(w*.58,h*.32,5),new THREE.MeshBasicMaterial({color:i%2?0xf5c58b:0xffd79a}));
- cap.position.set(peak.position.x,h*.78-5,peak.position.z);cap.rotation.y=peak.rotation.y;lobbyHorizon.add(cap);
+// SPACE LOBBY: deep black starfield, a luminous moon and soft nebula glow.
+const lobbyBackdrop=new THREE.Group();lobbyBackdrop.position.copy(LB);
+const lobbySky=new THREE.Mesh(new THREE.SphereGeometry(1050,32,24),new THREE.MeshBasicMaterial({color:0x02030b,side:THREE.BackSide,fog:false}));
+lobbyBackdrop.add(lobbySky);
+const starPositions=[],starSizes=[];
+let starSeed=91731;
+const starRand=()=>{starSeed=(starSeed*16807)%2147483647;return (starSeed-1)/2147483646};
+for(let i=0;i<2600;i++){
+ const y=starRand()*2-1,a=starRand()*Math.PI*2,r=880+starRand()*90,q=Math.sqrt(1-y*y);
+ starPositions.push(Math.cos(a)*q*r,y*r,Math.sin(a)*q*r);
+ starSizes.push(i%31===0?3.1:1.0+starRand()*1.7);
 }
-const lobbySun=new THREE.Mesh(new THREE.SphereGeometry(34,24,16),new THREE.MeshBasicMaterial({color:0xffe29a}));
-lobbySun.position.set(-330,205,-520);lobbyBackdrop.add(lobbySun);
-for(let i=0;i<11;i++){
- const cloud=new THREE.Group();
- for(let k=0;k<4;k++){const puff=new THREE.Mesh(new THREE.SphereGeometry(10+(k%2)*3,12,8),new THREE.MeshBasicMaterial({color:0xfff0d8}));puff.position.set(k*13-19,(k%2)*3,0);puff.scale.y=.55;cloud.add(puff)}
- const a=i/11*Math.PI*2;cloud.position.set(Math.cos(a)*470,105+(i%3)*22,Math.sin(a)*470);lobbyBackdrop.add(cloud);
+const starGeo=new THREE.BufferGeometry();
+starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
+starGeo.setAttribute('size',new THREE.Float32BufferAttribute(starSizes,1));
+const starField=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xe5efff,size:2.1,sizeAttenuation:false,transparent:true,opacity:.98, fog:false}));
+lobbyBackdrop.add(starField);
+const moonGlow=new THREE.Mesh(new THREE.SphereGeometry(74,32,24),new THREE.MeshBasicMaterial({color:0x536dff,transparent:true,opacity:.075,side:THREE.BackSide,depthWrite:false}));
+moonGlow.position.set(105,145,390);lobbyBackdrop.add(moonGlow);
+const moonHalo=new THREE.Mesh(new THREE.SphereGeometry(56,32,24),new THREE.MeshBasicMaterial({color:0x91baff,transparent:true,opacity:.14,side:THREE.BackSide,depthWrite:false}));
+moonHalo.position.copy(moonGlow.position);lobbyBackdrop.add(moonHalo);
+const moon=new THREE.Mesh(new THREE.SphereGeometry(43,48,32),new THREE.MeshBasicMaterial({color:0xf1f5ff}));
+moon.position.copy(moonGlow.position);lobbyBackdrop.add(moon);
+const moonShadow=new THREE.Mesh(new THREE.SphereGeometry(43.4,48,32),new THREE.MeshBasicMaterial({color:0x8a9ac8}));
+moonShadow.position.set(moon.position.x+13,moon.position.y+2,moon.position.z+2);lobbyBackdrop.add(moonShadow);
+const nebula=new THREE.Group();
+for(let i=0;i<13;i++){
+ const cloud=new THREE.Mesh(new THREE.SphereGeometry(30+starRand()*35,20,14),new THREE.MeshBasicMaterial({color:[0x34206d,0x123d72,0x173f5d][i%3],transparent:true,opacity:.10,depthWrite:false}));
+ const a=i/13*Math.PI*2;cloud.position.set(Math.cos(a)*(330+i%3*30),35+(i%4)*19,Math.sin(a)*(360+i%2*30)+210);cloud.scale.set(1.7,.42,.22);nebula.add(cloud);
 }
+lobbyBackdrop.add(nebula);
+const lobbyGlow=new THREE.PointLight(0x668cff,2.1,180,2);lobbyGlow.position.set(0,5,5);lobbyBackdrop.add(lobbyGlow);
+const lobbyPinkGlow=new THREE.PointLight(0x9b55ff,1.1,130,2);lobbyPinkGlow.position.set(-35,2,15);lobbyBackdrop.add(lobbyPinkGlow);
 scene.add(lobbyBackdrop);lobbyBackdrop.visible=true;worldDome.visible=false;
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshPhongMaterial({color:0x20b8ed,shininess:100,specular:0xa7e5ff}));sea.rotation.x=-Math.PI/2;sea.position.y=-.4;scene.add(sea);
 const isl=new THREE.Mesh(new THREE.CircleGeometry(352,128),new THREE.MeshStandardMaterial({color:0x82c94f,roughness:1}));isl.rotation.x=-Math.PI/2;isl.position.y=-.04;isl.receiveShadow=true;scene.add(isl);
@@ -1311,7 +1332,7 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
     held.rotation.z+=((g.armR ? .18 : 0)-held.rotation.z)*blend;
   }
 }
-function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0xffc477);worldDome.visible=false;lobbyBackdrop.visible=true;cam.fov=45;cam.updateProjectionMatrix()}
+function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x02030b);worldDome.visible=false;lobbyBackdrop.visible=true;cam.fov=45;cam.updateProjectionMatrix()}
 enterLobby();
 const hats=[
  null,
