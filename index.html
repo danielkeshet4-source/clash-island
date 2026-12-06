@@ -883,7 +883,7 @@ function buildChickenModel(){
  feather.side=THREE.DoubleSide;featherLight.side=THREE.DoubleSide;featherShade.side=THREE.DoubleSide;
  const featherDrop=(p,m,pos,sc,rz=0,rx=0)=>{const f=new THREE.Mesh(featherGeo,m);f.position.set(...pos);f.scale.set(sc[0]*2,sc[1]*2,sc[2]*2);f.rotation.set(rx,0,rz);f.castShadow=true;f.receiveShadow=true;p.add(f);return f};
  // Athletic chicken silhouette: broad shoulders and defined chest, with a slimmer body depth.
- const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(1.04,1.08,.88);g.add(torso);
+ const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(1.24,1.20,1.12);g.add(torso);
  ball(torso,feather,[0,.30,0],[.55,.73,.36],40);
  // Defined pectorals restore the muscular fighter look without making the torso bulky.
  ball(torso,featherLight,[0,.37,-.252],[.455,.50,.115],40);
@@ -952,7 +952,7 @@ function buildChickenModel(){
  for(let i=0;i<6;i++){const f=featherDrop(torso,i%2?featherLight:featherShade,[(i-2.5)*.085,.10,.34],[.085,.25,.075],(i-2.5)*.12,-.45)}
  // Thick neck and oversized fluffy head.
  ball(g,feather,[0,1.56,0],[.27,.38,.25],30);
- const head=new THREE.Group();head.position.set(0,1.96,-.045);head.scale.set(.88,.90,.90);g.add(head);
+ const head=new THREE.Group();head.position.set(0,1.96,-.045);head.scale.set(.82,.84,.86);g.add(head);
  ball(head,feather,[0,0,0],[.445,.435,.39],40);
  // Fine layered face feathers frame the eyes and cheeks.
  for(let row=0;row<4;row++)for(let side of [-1,1]){
@@ -960,24 +960,24 @@ function buildChickenModel(){
  }
  // Sculpted angry face: recessed sockets, compact eyes and layered brow feathers.
  for(const side of [-1,1]){
-  const socket=ball(head,featherShade,[side*.158,.075,-.321],[.116,.125,.065],32);
+  const socket=ball(head,featherShade,[side*.158,.075,-.321],[.125,.14,.055],32);
   socket.rotation.z=side*-.12;
-  ball(head,leather,[side*.158,.075,-.367],[.087,.096,.043],32);
-  ball(head,eye,[side*.158,.078,-.397],[.061,.073,.029],32);
-  ball(head,eyeGlint,[side*.139,.111,-.424],[.014,.017,.008],16);
-  const brow=ball(head,browMat,[side*.16,.205,-.365],[.125,.038,.045],24);
+  ball(head,leather,[side*.158,.075,-.367],[.108,.12,.05],32);
+  ball(head,eye,[side*.158,.078,-.397],[.108,.12,.05],32);
+  ball(head,eyeGlint,[side*.139,.111,-.424],[.024,.028,.012],16);
+  const brow=ball(head,browMat,[side*.16,.205,-.365],[.245,.075,.07],24);
   brow.rotation.z=side*-.28;
   // A few short cheek feathers soften the transition from face to neck.
   for(let i=0;i<3;i++)featherDrop(head,i===1?featherLight:featherShade,[side*(.285+i*.018),-.12-i*.075,-.285],[.035,.075,.022],side*.28,-.10);
  }
  // Open beak with a defined upper ridge, lower mandible and dark mouth opening.
- ball(head,mouthMat,[0,-.174,-.365],[.157,.105,.045],32);
+ ball(head,mouthMat,[0,-.174,-.365],[.27,.205,.075],32);
  ball(head,mat(0x713326,.92),[0,-.215,-.403],[.092,.026,.012],24);
- const upperBeak=ball(head,beak,[0,-.105,-.418],[.174,.072,.083],32);
+ const upperBeak=ball(head,beak,[0,-.105,-.418],[.27,.085,.105],32);
  upperBeak.rotation.z=.015;
- const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.078,.115,8),beak);beakTip.rotation.x=-Math.PI/2;beakTip.position.set(0,-.153,-.485);beakTip.castShadow=true;head.add(beakTip);
+ const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.135,.18,5),beak);beakTip.rotation.x=-Math.PI/2;beakTip.position.set(0,-.09,-.49);beakTip.castShadow=true;head.add(beakTip);
  ball(head,beakEdge,[0,-.184,-.431],[.145,.014,.019],24);
- ball(head,beak,[0,-.253,-.402],[.132,.041,.052],28);
+ ball(head,beak,[0,-.253,-.402],[.22,.085,.085],28);
  // Tiny nostrils on the upper beak, positioned symmetrically.
  const nostrilMat=mat(0x8b4b16,.9);
  for(const side of [-1,1]){
@@ -1010,8 +1010,9 @@ function buildChickenModel(){
   }
   rod(leg,beak,[0,-.20,.015],[0,-.25,.20],.045,.032);
  }
- wings.forEach(w=>w.scale.set(1.02,1.02,1.0));
- // Removed the extra outer feather layer that floated beyond the wing/hand silhouette. Integrated shoulder and covert feathers remain.
+ wings.forEach(w=>w.scale.set(1.18,1.20,1.10));
+ // Dense hand plumage is rooted inside the shoulder volume, so feathers move with the wing and never hover outside it.
+ for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.075+i*.027),y=-.12-row*.145;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.155],[.038,.135,.018],side*-.16,-.10)}}
  g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;g.userData.plumageMaterials=[feather,featherLight,featherShade];
  // Connect the chicken's visible anatomy to the game's shared animation and weapon systems.
  // Without these aliases the hidden rabbit rig moves while the chicken remains rigid.
@@ -1176,10 +1177,10 @@ const bus=new THREE.Group(),bb=new THREE.Mesh(new THREE.BoxGeometry(6,3,12),L(0x
 const COL=[0xff5c8a,0xb388ff,0x4cc9f0,0xff9f1c,0x06d6a0];
 // lobby
 const LB=new THREE.Vector3(3000,0,3000),lob=new THREE.Group(),plat=lob,fl=[];lob.position.copy(LB);scene.add(lob);
-{lob.add(dome(90,0x69d9ff,0xfff1bd));
+{lob.add(dome(90,0x8eeaff,0xfff4cb));
  const st=[];for(let i=0;i<350;i++){const a=R()*6.28,b=R()*1.3+.1;st.push(Math.cos(a)*Math.cos(b)*85,Math.sin(b)*85,Math.sin(a)*Math.cos(b)*85)}
  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(st,3));lob.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.5,fog:false})));
- const base=new THREE.Mesh(new THREE.CylinderGeometry(3.4,2.2,.8,40),L(0x3987a8)),top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.2,40),new THREE.MeshLambertMaterial({color:0x8bdfff,emissive:0x286080})),ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.07,8,64),new THREE.MeshBasicMaterial({color:0xffd23f}));
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(3.4,2.2,.8,40),L(0x64b8cf)),top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.2,40),new THREE.MeshLambertMaterial({color:0xb5efff,emissive:0x4a9fbd})),ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.07,8,64),new THREE.MeshBasicMaterial({color:0xffd23f}));
  base.position.y=-.5;top.position.y=-.1;ring.rotation.x=Math.PI/2;base.receiveShadow=top.receiveShadow=true;lob.add(base,top,ring);
  const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.2,3,12,24,1,true),new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));beam.position.y=6;lob.add(beam);
  for(let i=0;i<9;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.5+R()*1.1,0),L([0x6a5acd,0xff8a5c,0x4cc9f0][i%3],1));r.userData={d:6+R()*9,h:-1+R()*7};fl.push(r);lob.add(r)}
@@ -3006,6 +3007,20 @@ $('emo').onclick=playShopDance;
 #lk .locker-section .row button{transition:transform .16s,border-color .16s,background .16s}
 #lk .locker-section .row button:hover{transform:translateY(-3px)}
 #lk .locker-section .row button.selected{box-shadow:0 0 0 2px #ffd23f,0 0 24px #ffd23f55}
+</style>
+
+<style id="clash-home-sunny-refresh">
+/* Bright, welcoming lobby treatment with readable contrast. */
+.lobby nav{background:linear-gradient(180deg,rgba(32,139,190,.82),rgba(57,174,211,.44),transparent)!important;border-bottom:1px solid rgba(255,255,255,.42);text-shadow:0 2px 8px rgba(8,55,91,.24)}
+.lobby .logo{color:#fff06a!important;text-shadow:0 3px 0 #d88724,0 4px 14px #164a69}
+.lobby .tab{color:#eafaff!important;text-shadow:0 2px 5px #174d70}.lobby .tab.on{color:#fff!important;border-color:#ffe45b!important}
+.lobby .chip{background:linear-gradient(135deg,rgba(18,102,151,.82),rgba(47,166,190,.78))!important;border:1px solid #d8f8ff88;box-shadow:0 6px 18px #15577a33}
+.lobby .pn:not(.locker-panel){background:linear-gradient(145deg,rgba(34,135,177,.91),rgba(43,99,151,.88))!important;border:1px solid #d9f7ff88;box-shadow:0 14px 36px #12496b44}
+.lobby .pn h3{color:#fff06a!important}.lobby .pn p{color:#f1fbff!important}
+#play{background:linear-gradient(135deg,#fff078,#ffbd45)!important;box-shadow:0 6px 0 #d88724,0 12px 28px #804b1c44!important}
+#chooseMode{background:linear-gradient(135deg,#36bde0,#3978d8)!important;border-color:#a9f0ff!important;box-shadow:0 6px 0 #20519d,0 10px 22px #174b7a44!important}
+#partyBtn{background:linear-gradient(135deg,#38d9b0,#159d91)!important;box-shadow:0 6px 0 #087166,0 10px 22px #075c5944!important}
+.me{background:linear-gradient(135deg,rgba(28,116,165,.9),rgba(37,80,137,.9))!important;border:1px solid #d9f7ff66;box-shadow:0 10px 30px #16466b44}
 </style>
 </body>
 </html>
