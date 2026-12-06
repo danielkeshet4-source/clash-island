@@ -12,7 +12,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#7cc8ff;font-family:Ru
 body.play.pointer-locked,body.play.pointer-locked #gl{cursor:none!important}
 body.play:not(.pointer-locked),body.play:not(.pointer-locked) #gl{cursor:default!important}
 .t{font-family:'Lilita One',Rubik,sans-serif;font-weight:400;letter-spacing:.5px}
-canvas#gl{display:block;position:fixed;inset:0;z-index:0;background-image:url("https://images.openai.com/static-rsc-4/uqZ_zK116DCG9UjWcHt7zvKSidPja4kWDLNpMQ_zUMldNvrVJhqlb4C7mXv57Bhgqv-9XPpY-ksfdIkuX6z8gRrvP39N7Kwemqe4okS8tMKBCHZBteIpUa_O9jBF2QCJ9WlpYCHRRinjTVyBmfYiVmLGABULsVsELQnTmhjh2g4?purpose=inline");background-size:cover;background-position:center center;background-repeat:no-repeat}
+#lobbyImageBackground{position:fixed;inset:0;z-index:0;pointer-events:none;background-color:#030611;background-image:url("https://images.openai.com/static-rsc-4/uqZ_zK116DCG9UjWcHt7zvKSidPja4kWDLNpMQ_zUMldNvrVJhqlb4C7mXv57Bhgqv-9XPpY-ksfdIkuX6z8gRrvP39N7Kwemqe4okS8tMKBCHZBteIpUa_O9jBF2QCJ9WlpYCHRRinjTVyBmfYiVmLGABULsVsELQnTmhjh2g4?purpose=inline"),radial-gradient(circle at 18% 22%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 72% 18%,#dce8ff 0 1px,transparent 2px),radial-gradient(circle at 44% 76%,#fff 0 1px,transparent 2px),radial-gradient(ellipse at 76% 36%,rgba(230,236,255,.96) 0 3.5%,rgba(110,145,255,.28) 8%,transparent 23%),radial-gradient(ellipse at 26% 68%,rgba(90,48,190,.34),transparent 38%),linear-gradient(145deg,#02040b,#080d22 58%,#02040b);background-size:cover,230px 190px,310px 260px,270px 230px,cover,cover,cover;background-position:center;background-repeat:no-repeat,repeat,repeat,repeat,no-repeat,no-repeat,no-repeat}body.play #lobbyImageBackground{display:none}canvas#gl{display:block;position:fixed;inset:0;z-index:1;background:transparent}
 .ui{position:fixed;pointer-events:none;z-index:2}
 .chip{background:var(--panel);border-radius:8px;padding:5px 12px;font-size:14px;font-weight:800}
 .chip b{font-family:'Lilita One';font-weight:400;font-size:22px;margin-left:8px;color:var(--gold)}
@@ -524,6 +524,7 @@ body{color:#fff}
 </div></div>
 <div id="focus">Click the screen to enable the keyboard</div>
 <div id="end"><h1 id="et"></h1><p id="em"></p><button id="go2">BACK TO LOBBY</button></div>
+<div id="lobbyImageBackground" aria-hidden="true"></div>
 <canvas id="gl"></canvas>
 <script src="/node_modules/three/build/three.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
@@ -2616,8 +2617,16 @@ function camera(dt){
     kick=Math.max(0,kick-dt*.9);swing=Math.max(0,swing-dt*3.5);flashT-=dt;m.fl.visible=flashT>0;if(m.pump){const cdw=WP[sid[wi]].cd||1,pp=fireCd>0?1-fireCd/cdw:1;m.pump.position.z=.13*Math.sin(cl((pp-.15)/.7,0,1)*Math.PI)}if(m.spin){m.spinV=(m.spinV||0)+((flashT>0||(down&&mag[wi]>0)?38:0)-(m.spinV||0))*Math.min(1,6*dt);m.spin.rotation.z+=m.spinV*dt}if(m===models[5])m.fl.position.x=mag[wi]%2?.12:-.12;if(flashT>0){m.fl.scale.setScalar(1+flashT*5);m.fl.rotation.z+=dt*18}
     const A=m.ads,H0=m.hip||[.24,-.2,-.5],tx=a&&A?-A.x:H0[0],ty=a&&A?-A.y:H0[1],tz=a&&A?-A.d-A.z:H0[2];vmG.position.x+=(tx-vmG.position.x)*Math.min(1,16*dt);vmG.position.y+=(ty-vmG.position.y)*Math.min(1,16*dt);vmG.position.z+=(tz-vmG.position.z)*Math.min(1,16*dt);
     vmG.position.y+=Math.abs(bob)*.6;vmG.rotation.set((wi===0?-swing*1.3:kick*1.2)+rlA*.9+eq*1.1+Math.sin(walkPhase)*mv*.012,bob*2+sway,rlA*.5-Math.sin(walkPhase*.5)*mv*.012);vmG.position.z+=kick*.6}}
+const lobbySceneVisibility=new Map();
+function setLobbySceneVisibility(active){
+  for(const child of scene.children){
+    if(child===meG||child.isLight)continue;
+    if(active){if(!lobbySceneVisibility.has(child))lobbySceneVisibility.set(child,child.visible);child.visible=false;}
+    else if(lobbySceneVisibility.has(child)){child.visible=lobbySceneVisibility.get(child);lobbySceneVisibility.delete(child);}
+  }
+}
 let last=performance.now(),lastRender=0;const FRAME_MS=1000/60;
-function loop(n){requestAnimationFrame(loop);if(n-lastRender<FRAME_MS)return;const dt=Math.min((n-last)/1000,.05);last=n;lastRender=n;if(mode==='play'&&!quickSettingsOpen)update(dt);if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
+function loop(n){requestAnimationFrame(loop);if(n-lastRender<FRAME_MS)return;const dt=Math.min((n-last)/1000,.05);last=n;lastRender=n;if(mode==='play'&&!quickSettingsOpen)update(dt);setLobbySceneVisibility(mode==='lobby');if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
   lob.visible=mode!=='play';
   jp={};fx(dt);camera(dt);const fp=mode==='lobby'?meG.position:me;sun.position.set(fp.x+40,fp.y+80,fp.z+20);sun.target.position.copy(fp);
   $('focus').style.display='none';
