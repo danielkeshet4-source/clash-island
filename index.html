@@ -804,33 +804,29 @@ function buildChickenModel(){
  const featherGeo=(()=>{const g=new THREE.BufferGeometry(),v=[],ix=[],rows=9,cols=4;for(let i=0;i<=rows;i++){const t=.035+i/rows*.93,width=Math.pow(Math.sin(Math.PI*t),.72)*.5;for(let j=0;j<=cols;j++){const u=j/cols*2-1,x=u*width,z=.12*Math.sin(Math.PI*t)*(1-u*u);v.push(x,t-.5,z)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;ix.push(a,b,a+1,b,b+1,a+1)}g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();return g})();
  feather.side=THREE.DoubleSide;featherLight.side=THREE.DoubleSide;featherShade.side=THREE.DoubleSide;
  const featherDrop=(p,m,pos,sc,rz=0,rx=0)=>{const f=new THREE.Mesh(featherGeo,m);f.position.set(...pos);f.scale.set(sc[0]*2,sc[1]*2,sc[2]*2);f.rotation.set(rx,0,rz);f.castShadow=true;f.receiveShadow=true;p.add(f);return f};
- // Compact, powerful bird silhouette with a broad chest and rounded belly.
- const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(1.10,1.08,1.08);g.add(torso);
- ball(torso,feather,[0,.30,0],[.53,.70,.39],36);
- ball(torso,featherLight,[0,.38,-.285],[.405,.49,.135],32);
- // Clearly sculpted pectoral muscles beneath the feather coat.
- for(let row=0;row<3;row++)for(const side of [-1,1]){
-  const y=.58-row*.18,x=side*(.17+row*.012);
-  ball(torso,row===1?featherLight:feather,[x,y,-.386],[.185,.125,.052],22);
- }
- // Layered short feathers give the chest a visible natural plumage rather than a smooth toy surface.
- for(let row=0;row<5;row++)for(let col=0;col<7;col++){
-  const x=(col-3)*.105+(row%2)*.035,y=.73-row*.145;
-  const z=-.405+Math.abs(x)*.12;
-  featherDrop(torso,(row+col)%4===0?featherShade:featherLight,[x,y,z],[.043,.105,.025],(col-3)*-.10,-.12);
+ // Slim, cohesive bird silhouette with a smooth chest and consistent proportions.
+ const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(.92,1.04,1.00);g.add(torso);
+ ball(torso,feather,[0,.30,0],[.49,.69,.365],36);
+ // One continuous chest plate replaces the six separate muscle bumps for a clean, even surface.
+ ball(torso,featherLight,[0,.36,-.272],[.385,.48,.112],36);
+ // Fine, shallow feather detailing stays close to the chest so it reads as one surface.
+ for(let row=0;row<4;row++)for(let col=0;col<7;col++){
+  const x=(col-3)*.103+(row%2)*.025,y=.68-row*.16;
+  const z=-.377+Math.abs(x)*.105;
+  featherDrop(torso,featherLight,[x,y,z],[.031,.078,.009],(col-3)*-.055,-.06);
  }
  // Long, broad feathered wings hanging down beside the body like the reference.
  const wings=[];
  for(const side of [-1,1]){
-  const w=new THREE.Group();w.position.set(side*.43,.57,.015);torso.add(w);wings.push(w);
-  const shoulder=ball(w,feather,[side*.08,-.10,0],[.245,.46,.23],28);shoulder.rotation.z=side*-.16;
+  const w=new THREE.Group();w.position.set(side*.405,.57,.015);torso.add(w);wings.push(w);
+  const shoulder=ball(w,feather,[side*.07,-.10,0],[.215,.43,.205],28);shoulder.rotation.z=side*-.16;
   for(let i=0;i<11;i++){
    const t=i/10;
-   const f=featherDrop(w,i%3===0?featherShade:featherLight,[side*(.15+t*.13),-.22-t*.085,-.105],[.09,.27,.045],side*-.22,-.10);
+   const f=featherDrop(w,i%3===0?featherShade:featherLight,[side*(.14+t*.11),-.22-t*.078,-.095],[.075,.245,.034],side*-.22,-.10);
    f.rotation.x=-.10;
   }
   for(let row=0;row<3;row++)for(let i=0;i<5;i++){
-   featherDrop(w,(i+row)%4===0?featherShade:featherLight,[side*(.06+i*.045),-.02-row*.17,-.205],[.055,.14,.027],side*-.22,-.08);
+   featherDrop(w,(i+row)%4===0?featherShade:featherLight,[side*(.055+i*.04),-.02-row*.16,-.185],[.045,.12,.018],side*-.22,-.08);
   }
  }
  // Dark leather harness: two wide shoulder straps, chest cross straps, stitched edges and metal hardware.
@@ -856,7 +852,7 @@ function buildChickenModel(){
  for(let i=0;i<6;i++){const f=featherDrop(torso,i%2?featherLight:featherShade,[(i-2.5)*.085,.10,.34],[.085,.25,.075],(i-2.5)*.12,-.45)}
  // Thick neck and oversized fluffy head.
  ball(g,feather,[0,1.56,0],[.27,.38,.25],30);
- const head=new THREE.Group();head.position.set(0,1.96,-.045);head.scale.set(.91,.91,.92);g.add(head);
+ const head=new THREE.Group();head.position.set(0,1.96,-.045);head.scale.set(.88,.90,.90);g.add(head);
  ball(head,feather,[0,0,0],[.445,.435,.39],40);
  // Fine layered face feathers frame the eyes and cheeks.
  for(let row=0;row<4;row++)for(let side of [-1,1]){
@@ -903,7 +899,7 @@ function buildChickenModel(){
  // Powerful orange legs, scaly joints, splayed toes and dark claws.
  const legs=[];
  for(const side of [-1,1]){
-  const leg=new THREE.Group();leg.position.set(side*.225,-.02,0);leg.scale.set(1.09,1.10,1.08);g.add(leg);legs.push(leg);
+  const leg=new THREE.Group();leg.position.set(side*.205,-.02,0);leg.scale.set(1.02,1.06,1.02);g.add(leg);legs.push(leg);
   rod(leg,beak,[0,.28,0],[0,-.20,-.015],.075,.06);
   for(let band=0;band<4;band++)rod(leg,beakEdge,[0,.18-band*.085,-.055],[0,.18-band*.085,-.062],.061,.061);
   ball(leg,beak,[0,-.20,-.105],[.12,.075,.20],20);
@@ -914,9 +910,9 @@ function buildChickenModel(){
   }
   rod(leg,beak,[0,-.20,.015],[0,-.25,.20],.045,.032);
  }
- wings.forEach(w=>w.scale.set(1.06,1.08,1.04));
+ wings.forEach(w=>w.scale.set(.94,.98,.94));
  // Extra overlapping flight-feather layers create the long, broad wing-arm silhouette from the reference.
- for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.10+i*.035),y=-.16-row*.19;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.245],[.043,.145,.022],side*-.18,-.12)}}
+ for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.10+i*.035),y=-.16-row*.19;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.225],[.034,.12,.014],side*-.18,-.12)}}
  g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;
  // Connect the chicken's visible anatomy to the game's shared animation and weapon systems.
  // Without these aliases the hidden rabbit rig moves while the chicken remains rigid.
