@@ -365,6 +365,27 @@ body:not(.play) #chooseMode{background:linear-gradient(145deg,#268acb,#3159ad);b
 body:not(.play) #partyBtn{background:linear-gradient(145deg,#1ab69b,#167c83);border:2px solid #a1ffdf;box-shadow:0 6px 0 #10545e,0 10px 24px rgba(8,45,83,.24)}
 body:not(.play) .locker-panel{background:linear-gradient(145deg,rgba(16,91,143,.98),rgba(39,49,119,.98));border:1px solid rgba(255,255,255,.32)}
 </style>
+
+<style id="clash-balanced-crimson-theme">
+/* Richer, darker contrast: navy + crimson + warm gold, with no green lobby wash. */
+:root{--panel:rgba(13,22,46,.91);--ink:#fff;--mute:#d7dbea;--gold:#ffd36b;--accent:#e64a60;--hp:#e64a60}
+body:not(.play) canvas#gl{filter:brightness(.94) saturate(1.08) contrast(1.08)!important}
+body:not(.play) .lobby{background:linear-gradient(155deg,rgba(16,31,64,.22),rgba(95,20,43,.17) 58%,rgba(8,24,48,.20))}
+body:not(.play) .lobby nav{background:linear-gradient(180deg,rgba(8,17,38,.92),rgba(21,35,66,.78));border-bottom:1px solid rgba(255,255,255,.16);box-shadow:0 8px 28px rgba(0,0,0,.22)}
+body:not(.play) .logo{color:#ffe18a;text-shadow:0 2px 0 #8e293b,0 0 15px rgba(255,190,110,.22)}
+body:not(.play) .tab{color:#e2e8f4}
+body:not(.play) .tab.on{color:#fff;border-color:#ed5368;text-shadow:0 0 10px rgba(237,83,104,.35)}
+body:not(.play) .lobby .chip{background:linear-gradient(135deg,rgba(20,36,69,.94),rgba(64,28,53,.92));border:1px solid rgba(255,255,255,.22);box-shadow:0 5px 16px rgba(0,0,0,.22)}
+body:not(.play) .pn,body:not(.play) .mode{background:linear-gradient(145deg,rgba(17,34,66,.96),rgba(57,28,51,.94));border:1px solid rgba(255,255,255,.20);box-shadow:0 12px 30px rgba(0,0,0,.30),inset 0 1px rgba(255,255,255,.10);backdrop-filter:blur(8px)}
+body:not(.play) .pn h3,body:not(.play) .mode b{color:#ffd77c;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+body:not(.play) .pn p,body:not(.play) .mode small{color:#e1e6f1}
+body:not(.play) #skinRotate{background:rgba(12,24,49,.91);border:1px solid rgba(255,255,255,.26);box-shadow:0 8px 22px rgba(0,0,0,.28)}
+body:not(.play) #play{background:linear-gradient(110deg,#ef5966,#b92e4c 62%,#81243f);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:0 6px 0 #641c35,0 11px 24px rgba(0,0,0,.30);text-shadow:0 2px 4px rgba(0,0,0,.28)}
+body:not(.play) #play:hover{filter:brightness(1.08) saturate(1.08);box-shadow:0 6px 0 #641c35,0 14px 28px rgba(0,0,0,.36)}
+body:not(.play) #chooseMode{background:linear-gradient(145deg,#294d83,#1a315c);border:2px solid #7897c7;box-shadow:0 5px 0 #102342,0 9px 20px rgba(0,0,0,.27)}
+body:not(.play) #partyBtn{background:linear-gradient(145deg,#c5485b,#772943);border:2px solid #ef9aa5;box-shadow:0 5px 0 #4e1b31,0 9px 20px rgba(0,0,0,.27)}
+body:not(.play) .locker-panel{background:linear-gradient(145deg,rgba(15,30,59,.98),rgba(64,27,49,.98));border:1px solid rgba(255,255,255,.24)}
+</style>
 </head>
 <body>
 <div id="inventoryScreen"><div id="inventoryPanel"><h2>BACKPACK</h2><div>YOUR LOADOUT & BACKPACK · PRESS TAB TO CLOSE</div><div class="invgroup">WEAPON SLOTS</div><div id="inventorySlots"></div><div class="invgroup">EXTRA STORAGE · MEDKITS & AMMO ONLY</div><div id="inventoryStorage"></div><div id="inventoryInfo"></div><button id="inventoryClose">CLOSE</button></div></div>
