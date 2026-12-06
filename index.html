@@ -864,13 +864,25 @@ function buildChickenModel(){
  feather.side=THREE.DoubleSide;featherLight.side=THREE.DoubleSide;featherShade.side=THREE.DoubleSide;
  const featherDrop=(p,m,pos,sc,rz=0,rx=0)=>{const f=new THREE.Mesh(featherGeo,m);f.position.set(...pos);f.scale.set(sc[0]*2,sc[1]*2,sc[2]*2);f.rotation.set(rx,0,rz);f.castShadow=true;f.receiveShadow=true;p.add(f);return f};
  // Athletic chicken silhouette: broad shoulders and defined chest, with a slimmer body depth.
- const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(.84,1.04,.78);g.add(torso);
- ball(torso,feather,[0,.30,0],[.465,.69,.315],36);
+ const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(.91,1.06,.84);g.add(torso);
+ ball(torso,feather,[0,.30,0],[.49,.70,.34],40);
  // Defined pectorals restore the muscular fighter look without making the torso bulky.
- ball(torso,featherLight,[0,.36,-.232],[.365,.47,.092],36);
+ ball(torso,featherLight,[0,.37,-.252],[.405,.48,.105],40);
  for(const side of [-1,1]){
-  const pec=ball(torso,featherLight,[side*.17,.43,-.305],[.205,.285,.067],32);
+  const pec=ball(torso,featherLight,[side*.205,.45,-.337],[.235,.30,.078],36);
   pec.rotation.z=side*-.10;
+ }
+ // Defined abdominal muscles: a compact six-pack under the pectorals.
+ for(let row=0;row<3;row++)for(const side of [-1,1]){
+  const ab=ball(torso,featherLight,[side*.105,.12-row*.145,-.294+row*.008],[.105,.105,.052],28);
+  ab.rotation.z=side*-.035;
+ }
+ // Rounded deltoids and biceps give the wing-arms a powerful fighter silhouette.
+ for(const side of [-1,1]){
+  const delt=ball(torso,feather,[side*.405,.56,-.005],[.19,.245,.18],28);
+  delt.rotation.z=side*-.22;
+  const bicep=ball(torso,feather,[side*.435,.29,-.015],[.145,.235,.145],28);
+  bicep.rotation.z=side*-.16;
  }
  // Fine feather detailing follows the chest contour and keeps the surface visually unified.
  for(let row=0;row<4;row++)for(let col=0;col<7;col++){
@@ -882,7 +894,7 @@ function buildChickenModel(){
  const wings=[];
  for(const side of [-1,1]){
   const w=new THREE.Group();w.position.set(side*.385,.57,.005);torso.add(w);wings.push(w);
-  const shoulder=ball(w,feather,[side*.045,-.08,0],[.16,.36,.15],28);shoulder.rotation.z=side*-.13;
+  const shoulder=ball(w,feather,[side*.055,-.08,0],[.205,.39,.17],32);shoulder.rotation.z=side*-.13;
   for(let i=0;i<10;i++){
    const t=i/9;
    const f=featherDrop(w,i%3===0?featherShade:featherLight,[side*(.09+t*.075),-.19-t*.065,-.075],[.052,.205,.025],side*-.18,-.08);
@@ -973,10 +985,10 @@ function buildChickenModel(){
   }
   rod(leg,beak,[0,-.20,.015],[0,-.25,.20],.045,.032);
  }
- wings.forEach(w=>w.scale.set(.94,.98,.94));
+ wings.forEach(w=>w.scale.set(1.02,1.02,1.0));
  // Extra overlapping flight-feather layers create the long, broad wing-arm silhouette from the reference.
  for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.10+i*.035),y=-.16-row*.19;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.225],[.034,.12,.014],side*-.18,-.12)}}
- g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;
+ g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;g.userData.plumageMaterials=[feather,featherLight,featherShade];
  // Connect the chicken's visible anatomy to the game's shared animation and weapon systems.
  // Without these aliases the hidden rabbit rig moves while the chicken remains rigid.
  g.body=torso;g.head=head;g.arm=wings[0];g.armR=wings[1];g.legL=legs[0];g.legR=legs[1];
@@ -1228,7 +1240,15 @@ const hats=[
  ()=>{const g=new THREE.Group(),m=new THREE.Mesh(new THREE.SphereGeometry(.29,16,10),L(0x20243d));m.scale.set(1,.48,.75);m.position.y=2.12;g.add(m);return g},
  ()=>{const g=new THREE.Group(),m=new THREE.Mesh(new THREE.ConeGeometry(.28,.48,5),L(0x9d67ff));m.position.y=2.15;g.add(m);return g}
 ];
-function setCol(c){(meG.clothingMaterials||[]).forEach(m=>m.color.set(c))}
+function setChickenColor(rig,c){
+ if(!rig||!rig.userData||!Array.isArray(rig.userData.plumageMaterials))return;
+ const base=new THREE.Color(c);
+ rig.userData.plumageMaterials.forEach((m,i)=>m.color.copy(base).multiplyScalar([.78,1.12,.62][i]||1));
+}
+function setCol(c){
+ (meG.clothingMaterials||[]).forEach(m=>m.color.set(c));
+ if(meG.userData&&meG.userData.chickenRig)setChickenColor(meG.userData.chickenRig,c);
+}
 function setHat(i){hatI=i;if(hat)meG.remove(hat);hat=hats[i]?sh(hats[i]()):null;if(hat)meG.add(hat);const b=$('lk-ht');if(b)b.querySelectorAll('button').forEach((x,j)=>x.classList.toggle('selected',j===i));const tag=$('loadoutHat');if(tag)tag.textContent=['NO HEADWEAR','PINK PARTY HAT','BLUE CAP','GOLD CROWN','HOLO HALO','SHADOW HOOD','PURPLE SPIKE'][i]||'HEADWEAR'}
 let backItem=null,backI=0;
 const backNames=['NONE','MINI PACK','TURBO TANK','FROST WINGS','KATANA SET','STAR SHELL'];
@@ -1285,6 +1305,7 @@ function applyRabbitAppearance(g,appearance,name){
   if(g.userData.appearanceSignature!==signature){
     const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];
     (g.clothingMaterials||[]).forEach((m,i)=>color?m.color.set(color):m.color.setHex(base[i]??0x102b50));
+    if(g.userData.chickenRig)setChickenColor(g.userData.chickenRig,color||0xece8df);
     if(g.userData.avatarHat){g.remove(g.userData.avatarHat);g.userData.avatarHat=null}
     if(g.userData.avatarBack){g.remove(g.userData.avatarBack);g.userData.avatarBack=null}
     if(hatIndex&&hats[hatIndex]){g.userData.avatarHat=sh(hats[hatIndex]());g.add(g.userData.avatarHat)}
@@ -1353,7 +1374,7 @@ function setAvatarHeldWeapon(g,weaponId,tier){
   g.userData.heldWeaponSignature=sig;
 }
 var skin=0,hatI=0,curCol=null;const SK=[{n:'NINJA RABBIT',e:'🐰',id:'default'},{n:'CHICKEN WARRIOR',e:'',id:'chicken'}];
-function setSkin(i){skin=i==='chicken'?'chicken':'default';setAvatarSkin(meG,skin);if(skin==='chicken'){setBack(0);curCol=null}else if(backI===6)setBack(0);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;$('loadoutBack').textContent=backNames[backI]||'NO BACK BLING';const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
+function setSkin(i){skin=i==='chicken'?'chicken':'default';setAvatarSkin(meG,skin);if(skin==='chicken'){setBack(0);if(curCol)setChickenColor(meG.userData.chickenRig,curCol)}else if(backI===6)setBack(0);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;$('loadoutBack').textContent=backNames[backI]||'NO BACK BLING';const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
 let activeDance='groove',danceUntil=0;
 function renderOwnedLockerSkins(){const root=$('lk-sk'),u=acct?users()[acct]:null,owned=new Set(['default',...(u&&Array.isArray(u.ownedSkins)?u.ownedSkins:[])]),items=SK.filter(k=>owned.has(k.id));root.innerHTML='';const count=$('lockerSkinCount');if(count)count.textContent=items.length+' '+(items.length===1?'SKIN':'SKINS');items.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='skin-choice';b.dataset.skinId=k.id;b.innerHTML='<span class="skin-choice-model">'+(k.id==='default'?'🐰':'🐔')+'</span><small>'+k.n+'</small><i class="skin-owned-mark">✓ OWNED</i>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title='Equip '+k.n;b.onclick=()=>{setSkin(k.id);saveCos();root.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));const canvas=$('lockerCharacterPreview');if(canvas)canvas.dataset.previewSkin=k.id};root.append(b);if(k.id==='chicken'){const c=document.createElement('canvas');c.className='skin-tile-preview';b.prepend(c);mountChickenPreview(c)}});if(!owned.has(skin))setSkin('default');else setSkin(skin);const canvas=$('lockerCharacterPreview');if(canvas)mountLockerPreview(canvas);renderOwnedLockerDances()};
 const DANCE_ITEMS=[{id:'groove',name:'GROOVE',icon:'🕺'},{id:'chicken',name:'CHICKEN DANCE',icon:'🐔'}];
