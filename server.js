@@ -62,7 +62,7 @@ function safeName(value) {
 function cleanAppearance(value) {
   const a = value && typeof value === 'object' ? value : {};
   const color = typeof a.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(a.color) ? a.color.toLowerCase() : null;
-  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)) };
+  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)), skin: a.skin === 'chicken' ? 'chicken' : 'default' };
 }
 function cleanInventorySnapshot(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};
@@ -676,7 +676,7 @@ io.on('connection', socket => {
     // spawn animation can already have advanced, so don't reject that first sync.
     if (player.hasSyncedState) {
       const elapsed = Math.max(0.05, Math.min(0.5, (t - (player.stateAt || t)) / 1000));
-      const maxMove = (room.duel ? 24 : 70) * elapsed + (room.duel ? 3.5 : 10);
+      const maxMove = (room.duel ? 42 : 105) * elapsed + (room.duel ? 5 : 12);
       if (Math.hypot(nx - player.x, ny - player.y, nz - player.z) > maxMove) return;
     }
     player.hasSyncedState = true;
@@ -747,15 +747,20 @@ io.on('connection', socket => {
     const target = room && room.players.get(String(data && data.targetId || ''));
     if (!room || !room.started || !attacker || !target || attacker.id === target.id || attacker.team === target.team) return;
     const t = now();
-    if (attacker.hp <= 0 || target.hp <= 0 || t - attacker.lastHit < 120) return;
+    if (attacker.hp <= 0 || target.hp <= 0) return;
     const shot = attacker.recentShot;
-    if (!shot || t - shot.at > 900) return;
-    const vx = target.x - shot.x, vy = target.y + 1 - shot.y, vz = target.z - shot.z;
+    if (!shot || t - shot.at > 1100) return;
+    // A single global hit cooldown caused valid shots to be discarded when
+    // automatic weapons fired faster than 120 ms. Track hits per shot/target.
+    if (!shot.hitTargets) shot.hitTargets = new Set();
+    if (shot.hitTargets.has(target.id)) return;
+    const vx = target.x - shot.x, vy = target.y + 1.05 - shot.y, vz = target.z - shot.z;
     const distance = Math.hypot(vx, vy, vz);
-    if (distance > (shot.range || 80) || distance < 0.1) return;
+    if (distance > (shot.range || 80) + 1.5 || distance < 0.1) return;
     const dot = (vx * shot.dx + vy * shot.dy + vz * shot.dz) / distance;
-    if (dot < 0.72) return;
-    attacker.lastHit = t; attacker.recentShot = null;
+    if (dot < 0.58) return;
+    shot.hitTargets.add(target.id);
+    attacker.lastHit = t;
     const raw = Number(data.damage);
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(70, raw)) : 1;
     target.hp = Math.max(0, target.hp - damage);
