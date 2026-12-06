@@ -568,7 +568,7 @@ function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attri
 const cld=[];
 const worldDome=dome(1500,0x168bff,0xe8f8ff);scene.add(worldDome);
 // SPACE LOBBY: deep black starfield, a luminous moon and soft nebula glow.
-const lobbyBackdrop=new THREE.Group();lobbyBackdrop.position.copy(LB);
+const lobbyBackdrop=new THREE.Group();lobbyBackdrop.position.set(3000,0,3000);
 const lobbySky=new THREE.Mesh(new THREE.SphereGeometry(1050,32,24),new THREE.MeshBasicMaterial({color:0x02030b,side:THREE.BackSide,fog:false}));
 lobbyBackdrop.add(lobbySky);
 const starPositions=[],starSizes=[];
