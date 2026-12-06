@@ -297,7 +297,7 @@ body.play #skinRotate{display:none}
  <div class="locker-body">
   <section class="locker-inventory">
    <div class="locker-intro"><span class="eyebrow">MY COLLECTION</span><h2>MAKE IT YOURS</h2><p>Choose your outfit and accessories. Your loadout updates as you equip items.</p></div>
-   <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">◈</span><div><b>OUTFIT</b><small>Choose your character look</small></div><em>01</em></div><div class="row" id="lk-sk"></div></div>
+   <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">◈</span><div><b>OUTFIT COLLECTION</b><small>Every unlocked skin stays in your collection</small></div><em id="lockerSkinCount">1 SKIN</em></div><div class="row locker-skin-grid" id="lk-sk"></div></div>
    <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">▣</span><div><b>BACK BLING</b><small>Give your character some style</small></div><em>02</em></div><div class="row" id="lk-bb"></div></div>
    <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">♢</span><div><b>HEADWEAR</b><small>Top off your look</small></div><em>03</em></div><div class="row" id="lk-ht"></div></div>
    <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">◉</span><div><b>OUTFIT COLOR</b><small>Pick an accent color</small></div><em>04</em></div><div class="row" id="lk-sw"></div></div>
@@ -1278,9 +1278,9 @@ function setAvatarHeldWeapon(g,weaponId,tier){
   if(held){const attachTo=(id>=1&&id<=7&&g.armR)?g.armR:g;attachTo.add(held);g.userData.heldWeapon=held;g.userData.heldWeaponBase=held.position.clone()}
   g.userData.heldWeaponSignature=sig;
 }
-var skin=0,hatI=0,curCol=null;const SK=[{n:'NINJA RABBIT',e:'🐰',id:'default'},{n:'THE CHICKEN',e:'',id:'chicken'}];
-function setSkin(i){skin=i==='chicken'?'chicken':0;setAvatarSkin(meG,skin);if(skin==='chicken'){setBack(6);curCol=null}else if(backI===6)setBack(0);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;$('loadoutBack').textContent=skin==='chicken'?'EGG BACKPACK':(backNames[backI]||'NO BACK BLING');}
-function renderOwnedLockerSkins(){const ownedSkinIds=new Set(['default']);const root=$('lk-sk');root.innerHTML='';SK.filter(k=>k.id==='default'&&ownedSkinIds.has(k.id)).forEach(k=>{const b=document.createElement('button');b.className='skin-choice';b.dataset.skinId=k.id;b.innerHTML='<span class="skin-choice-model">'+(k.id==='default'?'🐰':'🐔')+'</span><small>'+k.n+'</small>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title=k.n;b.onclick=()=>{setSkin(k.id);saveCos()};root.append(b);if(k.id==='chicken'){const c=document.createElement('canvas');c.className='skin-tile-preview';b.prepend(c);mountChickenPreview(c)}});if(skin!=='chicken')setSkin('default')};renderOwnedLockerSkins();
+var skin=0,hatI=0,curCol=null;const SK=[{n:'NINJA RABBIT',e:'🐰',id:'default'},{n:'CHICKEN WARRIOR',e:'',id:'chicken'}];
+function setSkin(i){skin=i==='chicken'?'chicken':'default';setAvatarSkin(meG,skin);if(skin==='chicken'){setBack(6);curCol=null}else if(backI===6)setBack(0);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;$('loadoutBack').textContent=skin==='chicken'?'EGG BACKPACK':(backNames[backI]||'NO BACK BLING');const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
+function renderOwnedLockerSkins(){const root=$('lk-sk'),u=acct?users()[acct]:null,owned=new Set(['default',...(u&&Array.isArray(u.ownedSkins)?u.ownedSkins:[])]),items=SK.filter(k=>owned.has(k.id));root.innerHTML='';const count=$('lockerSkinCount');if(count)count.textContent=items.length+' '+(items.length===1?'SKIN':'SKINS');items.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='skin-choice';b.dataset.skinId=k.id;b.innerHTML='<span class="skin-choice-model">'+(k.id==='default'?'🐰':'🐔')+'</span><small>'+k.n+'</small><i class="skin-owned-mark">✓ OWNED</i>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title='Equip '+k.n;b.onclick=()=>{setSkin(k.id);saveCos();root.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));const canvas=$('lockerCharacterPreview');if(canvas)canvas.dataset.previewSkin=k.id};root.append(b);if(k.id==='chicken'){const c=document.createElement('canvas');c.className='skin-tile-preview';b.prepend(c);mountChickenPreview(c)}});if(!owned.has(skin))setSkin('default');else setSkin(skin);const canvas=$('lockerCharacterPreview');if(canvas)mountLockerPreview(canvas)};renderOwnedLockerSkins();
 const backs=['🚫','🎒','🚀','🪽','⚔️','⭐',''];
 backs.forEach((e,i)=>{const b=document.createElement('button');b.textContent=e;b.title=backNames[i];b.setAttribute('aria-label',backNames[i]);if(i===6){b.innerHTML='<span class="egg-pack-icon"></span>';b.classList.add('egg-pack-choice');const owned=!!(acct&&users()[acct]&&Array.isArray(users()[acct].ownedSkins)&&users()[acct].ownedSkins.includes('chicken'));b.disabled=!owned}b.onclick=()=>{setBack(i);saveCos()};$('lk-bb').append(b)});setBack(0);
 function capeAnim(g,sp){
@@ -2788,6 +2788,17 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
 })();
 
 
+function mountLockerPreview(canvas){
+ if(!canvas||canvas.dataset.lockerPreviewReady==='1')return;canvas.dataset.lockerPreviewReady='1';
+ try{const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setClearColor(0x000000,0);
+  const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x4c4566,2.1));const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(3,5,4);scenePreview.add(key);const rim=new THREE.DirectionalLight(0x7ecbff,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
+  const model=bunnyPlayer();scenePreview.add(model);let shown='';const camera=new THREE.PerspectiveCamera(31,1,.1,30);camera.position.set(0,2.55,-6.4);camera.lookAt(0,1.35,0);
+  const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}const wanted=canvas.dataset.previewSkin||skin;if(wanted!==shown){setAvatarSkin(model,wanted);shown=wanted}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const q=performance.now()*.001,rig=model.userData;model.rotation.y=Math.sin(q*.22)*.28;
+   if(wanted==='chicken'&&rig.chickenRig){const c=rig.chickenRig;c.userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*(.16+Math.abs(Math.sin(q*3))*.23)});c.userData.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(q*3+i*Math.PI)*.12});c.userData.torso.position.y=.68+Math.abs(Math.sin(q*3))*.025}else if(model.ears){model.ears[0].rotation.z=-.08+Math.sin(q*2)*.035;model.ears[1].rotation.z=.08-Math.sin(q*2)*.035}
+   renderer.render(scenePreview,camera);requestAnimationFrame(draw)};draw();
+ }catch(e){canvas.dataset.lockerPreviewReady='0';console.warn('Locker preview unavailable',e)}
+}
+
 function mountChickenPreview(canvas){
  if(!canvas||canvas.dataset.previewReady==='1')return;
  canvas.dataset.previewReady='1';
@@ -2830,7 +2841,7 @@ $('emo').onclick=playShopDance;
 
 <style>
 /* Real 3D Chicken bundle previews in the shop and locker. */
-#lockerCharacterPreview{display:none!important}.stage-avatar{display:block!important;position:relative;z-index:2;width:min(100%,440px)!important;height:100%!important;min-height:220px!important;max-height:430px!important;object-fit:contain;animation:none!important}
+#lockerCharacterPreview{display:block!important}.stage-avatar{display:block!important;position:relative;z-index:2;width:min(100%,440px)!important;height:100%!important;min-height:260px!important;max-height:430px!important;object-fit:contain;animation:none!important}
 #shopPanel .chicken-bundle-card{width:190px!important;height:190px!important;justify-content:flex-end!important;position:relative;overflow:hidden;background:linear-gradient(155deg,#40335d,#161b3e)!important;border:1px solid #ffcf58!important}
 #shopPanel .shop-mini-preview{position:absolute;inset:0 0 48px;width:100%;height:142px;pointer-events:none}
 #shopPanel .chicken-bundle-card span,#shopPanel .chicken-bundle-card small,#shopPanel .chicken-bundle-card strong{position:relative;z-index:2;text-align:center}
@@ -2842,6 +2853,26 @@ $('emo').onclick=playShopDance;
 .egg-pack-choice{display:grid!important;place-items:center}
 .egg-pack-icon{display:block;width:22px;height:30px;border-radius:48% 48% 45% 45%;background:linear-gradient(90deg,#c7b99b,#fff3d6 45%,#d7c9a8);border:2px solid #8b6747;transform:rotate(8deg);box-shadow:inset -4px 0 0 #b7a585}
 #lk-bb button:disabled,#lk-sk button:disabled{opacity:.48;filter:grayscale(.7);cursor:not-allowed}
+
+/* Expanded persistent skin collection and upgraded locker presentation. */
+#lk .locker-body{gap:clamp(16px,2.5vw,30px)}
+#lk .locker-inventory{min-width:0}
+#lk .locker-section{border:1px solid #8da8ff30;border-radius:16px;padding:14px;background:linear-gradient(145deg,#ffffff0c,#111a3b55);box-shadow:inset 0 1px #ffffff12,0 10px 28px #02061744}
+#lk .locker-section-title{align-items:center}
+#lk .locker-section-title em{font-style:normal;color:#9fb8ff;background:#718cff20;border:1px solid #9ab5ff44;padding:5px 9px;border-radius:999px;font-size:10px;letter-spacing:.08em}
+#lk .locker-skin-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:12px!important;align-items:stretch}
+#lk-sk .skin-choice{width:100%!important;min-width:0;height:138px!important;border:1px solid #9db5ff45!important;border-radius:13px!important;background:radial-gradient(circle at 50% 18%,#6276bd44,transparent 65%),linear-gradient(155deg,#202b59,#101832)!important;display:flex!important;flex-direction:column!important;align-items:center;justify-content:flex-end;gap:6px;padding:8px!important;transition:transform .18s,border-color .18s,box-shadow .18s!important}
+#lk-sk .skin-choice:hover{transform:translateY(-3px);border-color:#ffd36b!important;box-shadow:0 12px 28px #0007,0 0 16px #ffd36b22}
+#lk-sk .skin-choice.selected{border:2px solid #ffd36b!important;box-shadow:0 0 0 2px #ffd36b22,0 12px 28px #0008!important}
+#lk-sk .skin-choice-model{font-size:34px!important;line-height:1.2;margin:auto 0 0!important}
+#lk-sk .skin-choice small{font-size:10px;letter-spacing:.06em;color:#fff;background:#0b1230dd!important}
+#lk-sk .skin-owned-mark{font-style:normal;font-size:8px;letter-spacing:.1em;color:#8ff0c1}
+#lk-sk .skin-tile-preview{inset:0 0 26px!important;width:100%;height:108px!important}
+#lk .stage-art{border:1px solid #9ab5ff44;border-radius:22px;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#5365b855,transparent 58%),linear-gradient(155deg,#151d47,#080d23)!important;box-shadow:inset 0 0 55px #526bff22,0 18px 42px #02061766}
+#lk .stage-floor{background:radial-gradient(ellipse,#90aaff55,transparent 68%);filter:blur(2px)}
+#lk .loadout-card{border:1px solid #9ab5ff44;background:linear-gradient(135deg,#1c2850dd,#0d1531dd);border-radius:15px}
+#lk .loadout-status{color:#8ff0c1!important}
+@media(max-width:760px){#lk .locker-skin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#lk-sk .skin-choice{height:126px!important}}
 </style>
 
 <style>
