@@ -480,22 +480,22 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||mode!=='play')retur
 
 const scene=new THREE.Scene(),vm=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,.1,1100),vmCam=new THREE.PerspectiveCamera(60,1,.05,10);
-const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.22;ren.autoClear=false;ren.setClearColor(0x78c8ff,1);
+const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.42;ren.autoClear=false;ren.setClearColor(0x78c8ff,1);
 function fit(){ren.setPixelRatio(Math.min(devicePixelRatio,1.1));ren.setSize(innerWidth,innerHeight);cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix()}addEventListener('resize',fit);fit();{const q=localStorage.getItem('icQuality')||'high';ren.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.65:q==='balanced'?.85:1.1));ren.setSize(innerWidth,innerHeight);}
-scene.add(new THREE.HemisphereLight(0xffffff,0x78945f,1.8));
-const fillLight=new THREE.DirectionalLight(0xfff1d2,.72);fillLight.position.set(-90,65,70);scene.add(fillLight);
+scene.add(new THREE.HemisphereLight(0xffffff,0xb6d99b,2.35));
+const fillLight=new THREE.DirectionalLight(0xffffff,1.15);fillLight.position.set(-90,65,70);scene.add(fillLight);
 vm.add(new THREE.HemisphereLight(0xffffff,0x888899,.9));const vl=new THREE.DirectionalLight(0xffffff,.8);vl.position.set(1,2,1);vm.add(vl);
-const sun=new THREE.DirectionalLight(0xfff8e8,2.05);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00018;sun.shadow.radius=4;
+const sun=new THREE.DirectionalLight(0xffffff,2.8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00018;sun.shadow.radius=4;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:200});sun.shadow.camera.updateProjectionMatrix();scene.add(sun,sun.target);
 const sh=m=>m;
 function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attributes.position,col=[],a=new THREE.Color(top),b=new THREE.Color(bot);
   for(let i=0;i<p.count;i++){const c=b.clone().lerp(a,cl(p.getY(i)/r*1.4+.1,0,1));col.push(c.r,c.g,c.b)}
   g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false}))}
 // NEW WORLD: four distinct villages woven into one lush forest island.
-const cld=[];scene.add(dome(1500,0x3a9bff,0xcfeeff));
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshPhongMaterial({color:0x167fb5,shininess:100,specular:0xa7e5ff}));sea.rotation.x=-Math.PI/2;sea.position.y=-.4;scene.add(sea);
-const isl=new THREE.Mesh(new THREE.CircleGeometry(352,128),new THREE.MeshStandardMaterial({color:0x477c3d,roughness:1}));isl.rotation.x=-Math.PI/2;isl.position.y=-.04;isl.receiveShadow=true;scene.add(isl);
-const sand=new THREE.Mesh(new THREE.RingGeometry(351,372,128),L(0xd8c58e));sand.rotation.x=-Math.PI/2;sand.position.y=.01;scene.add(sand);
+const cld=[];scene.add(dome(1500,0x168bff,0xe8f8ff));
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshPhongMaterial({color:0x20b8ed,shininess:100,specular:0xa7e5ff}));sea.rotation.x=-Math.PI/2;sea.position.y=-.4;scene.add(sea);
+const isl=new THREE.Mesh(new THREE.CircleGeometry(352,128),new THREE.MeshStandardMaterial({color:0x82c94f,roughness:1}));isl.rotation.x=-Math.PI/2;isl.position.y=-.04;isl.receiveShadow=true;scene.add(isl);
+const sand=new THREE.Mesh(new THREE.RingGeometry(351,372,128),L(0xf3d99a));sand.rotation.x=-Math.PI/2;sand.position.y=.01;scene.add(sand);
 const foam=new THREE.Mesh(new THREE.RingGeometry(372,380,128),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55}));foam.rotation.x=-Math.PI/2;foam.position.y=-.3;scene.add(foam);
 for(let i=0;i<9;i++){const a=i/9*6.28+.3,h=40+R()*50,m=new THREE.Mesh(new THREE.ConeGeometry(30+R()*20,h,18),new THREE.MeshStandardMaterial({color:0x71879a,roughness:1}));m.position.set(Math.cos(a)*430,h/2-2,Math.sin(a)*430);scene.add(m);const c=new THREE.Mesh(new THREE.ConeGeometry(10,h*.28,18),L(0xf4f7fa));c.position.set(m.position.x,h-h*.14-2,m.position.z);scene.add(c)}
 for(let i=0;i<16;i++){const g=new THREE.Group();for(let k=0;k<4;k++){const cloud=new THREE.Mesh(new THREE.SphereGeometry(8+R()*6,18,12),new THREE.MeshBasicMaterial({color:0xffffff,fog:false}));cloud.position.set(k*9-13,R()*3,R()*6);cloud.scale.y=.6;g.add(cloud)}const a=R()*6.28,d=40+R()*360;g.position.set(Math.cos(a)*d,75+R()*45,Math.sin(a)*d);g.userData.dyn=1;scene.add(g);cld.push(g)}
@@ -511,7 +511,7 @@ const nearHouse=(x,z,m)=>HS.some(h=>Math.abs(h.x-x)<m&&Math.abs(h.z-z)<m);
 function add(m,o,solid=true){m.userData.ref=o;o.m=m;scene.add(m);T.push(m);if(solid)O.push(o)}
 function kill(o){scene.remove(o.m);const i=O.indexOf(o);if(i>=0)O.splice(i,1);{const ti=T.indexOf(o.m);if(ti>=0)T.splice(ti,1)}if(o.key)keys.delete(o.key)}
 const mat=(c,r=.9,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:metal});
-const woodMat=mat(0x765033),woodLight=mat(0xa97845),bark=mat(0x5a3925),leaf=mat(0x286b3c),leaf2=mat(0x438c4b),thatch=mat(0xb68b4e),stone=mat(0x777c79),water=new THREE.MeshPhongMaterial({color:0x168bdc,transparent:false,opacity:1,shininess:115,specular:0xc2edff,side:THREE.DoubleSide}),pathMat=mat(0x9a8b70);
+const woodMat=mat(0x9a6338),woodLight=mat(0xd59a58),bark=mat(0x80502f),leaf=mat(0x4d9d38),leaf2=mat(0x79bd48),thatch=mat(0xd9ad62),stone=mat(0x9ba5a2),water=new THREE.MeshPhongMaterial({color:0x168bdc,transparent:false,opacity:1,shininess:115,specular:0xc2edff,side:THREE.DoubleSide}),pathMat=mat(0x9a8b70);
 const put=(geo,material,x,y,z,scale=null,parent=scene)=>{const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);if(scale)m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
 const tube=(pts,r,material,parent=scene,segments=48)=>{const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const m=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,r,10,false),material);parent.add(m);return m};
 // Natural recessed river channels with calm blue water and spaced crossings.
@@ -524,7 +524,7 @@ function addCreek(points,width=8.6,makeBridges=true){
  // Shared high-resolution centerline samples keep collision height in sync with the carved terrain.
  const samples=[];for(let i=0;i<=steps;i++)samples.push(curve.getPoint(i/steps));
  const makeRibbon=(w,y,material,renderOrder=1)=>{const v=[],u=[],ix=[];for(let i=0;i<=steps;i++){const t=i/steps,pt=curve.getPoint(t),tan=curve.getTangent(t),nx=-tan.z,nz=tan.x,L=Math.hypot(nx,nz)||1;for(const side of [-1,1]){v.push(pt.x+nx/L*w*.5*side,y,pt.z+nz/L*w*.5*side);u.push(t*22,side>0?1:0)}}for(let i=0;i<steps;i++){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);g.computeVertexNormals();const m=new THREE.Mesh(g,material);m.renderOrder=renderOrder;scene.add(m);return m};
- const bedMat=new THREE.MeshStandardMaterial({color:0x263e43,roughness:.92,side:THREE.DoubleSide});
+ const bedMat=new THREE.MeshStandardMaterial({color:0x55766b,roughness:.92,side:THREE.DoubleSide});
  const bed=makeRibbon(width*.72,-1.92,bedMat,1);
  // The terrain itself is lowered below each waterway later, so there are no raised pipe-like banks.
  const matWater=water.clone();matWater.side=THREE.DoubleSide;matWater.depthWrite=true;
@@ -1254,7 +1254,7 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
     held.rotation.z+=((g.armR ? .18 : 0)-held.rotation.z)*blend;
   }
 }
-function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x83dcff);cam.fov=45;cam.updateProjectionMatrix()}
+function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x9be7ff);cam.fov=45;cam.updateProjectionMatrix()}
 enterLobby();
 const hats=[
  null,
@@ -2373,7 +2373,7 @@ for(const z of [-10,10]){arenaBox(-8,1.05,z,5,2.1,2.2,arenaMat);arenaBox(8,1.05,
 for(const x of [-30,30])for(const z of [-30,30]){const q=new THREE.Mesh(new THREE.CylinderGeometry(.65,.85,8,8),arenaTrim);q.position.set(x,4,z);duelArena.add(q)}
 duelArena.visible=false;
 // flow
-function start(){toggleInventory(false);hadGamePointerLock=false;showMouseLockPrompt(false);mode='play';duelModeActive=!!M.duel;duelArena.visible=duelModeActive;storm.visible=!duelModeActive;for(const q of loot)if(!q.duelLoot)q.g.visible=!duelModeActive;scene.fog=new THREE.Fog(0xc9e9ff,250,980);scene.background=new THREE.Color(0x75c8ff);cam.fov=75;cam.updateProjectionMatrix();meG.rotation.set(0,0,0);meG.position.set(0,0,0);window.focus();ph='bus';t=0;hp=100;hpUiValue=100;medkits=0;healT=0;mats=[0,0,0];own=[1,0,0,0,0];backpack=Array(15).fill(null);sid=[0,-1,-1,-1,-1];rar=[0,0,0,0,0];mag=[0,0,0,0,0];res=[0,0,0,0,0];ammoStock=[0,0,0,0,0,0,0,0];wi=0;rlT=0;mi=0;elims=0;bm=false;document.body.classList.add('play');plat.visible=false;bus.visible=!M.training&&!M.duel;busT=0;pitch=.15;yaw=-Math.PI/2;if(M.duel){duelRound=1;duelWins=[0,0];if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}startDuelRound();return}if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;storm.visible=true;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;spawnBots(window.icNetActive?(window.icNetMatchBots||[]).length:(M.training?M.b:11),window.icNetActive?(window.icNetMatchBots||[]):null);if(M.g){wi=giveW(M.g[0],M.g[1])}if(M.training){ph='ground';meG.position.set(0,0,0);toast('TRAINING MODE - 8 BOTS · NO STORM')}
+function start(){toggleInventory(false);hadGamePointerLock=false;showMouseLockPrompt(false);mode='play';duelModeActive=!!M.duel;duelArena.visible=duelModeActive;storm.visible=!duelModeActive;for(const q of loot)if(!q.duelLoot)q.g.visible=!duelModeActive;scene.fog=new THREE.Fog(0xdaf4ff,420,1450);scene.background=new THREE.Color(0x9be7ff);cam.fov=75;cam.updateProjectionMatrix();meG.rotation.set(0,0,0);meG.position.set(0,0,0);window.focus();ph='bus';t=0;hp=100;hpUiValue=100;medkits=0;healT=0;mats=[0,0,0];own=[1,0,0,0,0];backpack=Array(15).fill(null);sid=[0,-1,-1,-1,-1];rar=[0,0,0,0,0];mag=[0,0,0,0,0];res=[0,0,0,0,0];ammoStock=[0,0,0,0,0,0,0,0];wi=0;rlT=0;mi=0;elims=0;bm=false;document.body.classList.add('play');plat.visible=false;bus.visible=!M.training&&!M.duel;busT=0;pitch=.15;yaw=-Math.PI/2;if(M.duel){duelRound=1;duelWins=[0,0];if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}startDuelRound();return}if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;storm.visible=true;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;spawnBots(window.icNetActive?(window.icNetMatchBots||[]).length:(M.training?M.b:11),window.icNetActive?(window.icNetMatchBots||[]):null);if(M.g){wi=giveW(M.g[0],M.g[1])}if(M.training){ph='ground';meG.position.set(0,0,0);toast('TRAINING MODE - 8 BOTS · NO STORM')}
   $('al').textContent=(window.icNetActive?(window.icNetHumanCount||1):1)+bots.length;toast('PRESS SPACE OR W TO JUMP FROM THE BUS');requestGamePointerLock();if(typeof fit==='function')fit();}
 $('play').onclick=()=>{if(acct&&window.icQueueSelectedMode)window.icQueueSelectedMode()};$('go2').onclick=()=>location.reload();$('focus').onclick=()=>{window.focus();try{$('gl').requestPointerLock()}catch(e){}};
 addEventListener('pointerlockchange',()=>{
