@@ -12,7 +12,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#7cc8ff;font-family:Ru
 body.play.pointer-locked,body.play.pointer-locked #gl{cursor:none!important}
 body.play:not(.pointer-locked),body.play:not(.pointer-locked) #gl{cursor:default!important}
 .t{font-family:'Lilita One',Rubik,sans-serif;font-weight:400;letter-spacing:.5px}
-canvas#gl{display:block;position:fixed;inset:0;z-index:0}
+canvas#gl{display:block;position:fixed;inset:0;z-index:0;background-image:url("https://images.openai.com/static-rsc-4/uqZ_zK116DCG9UjWcHt7zvKSidPja4kWDLNpMQ_zUMldNvrVJhqlb4C7mXv57Bhgqv-9XPpY-ksfdIkuX6z8gRrvP39N7Kwemqe4okS8tMKBCHZBteIpUa_O9jBF2QCJ9WlpYCHRRinjTVyBmfYiVmLGABULsVsELQnTmhjh2g4?purpose=inline");background-size:cover;background-position:center center;background-repeat:no-repeat}
 .ui{position:fixed;pointer-events:none;z-index:2}
 .chip{background:var(--panel);border-radius:8px;padding:5px 12px;font-size:14px;font-weight:800}
 .chip b{font-family:'Lilita One';font-weight:400;font-size:22px;margin-left:8px;color:var(--gold)}
@@ -553,7 +553,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||mode!=='play')retur
 
 const scene=new THREE.Scene(),vm=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,.1,1100),vmCam=new THREE.PerspectiveCamera(60,1,.05,10);
-const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.42;ren.autoClear=false;ren.setClearColor(0x78c8ff,1);
+const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,alpha:true,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.42;ren.autoClear=false;ren.setClearColor(0x78c8ff,0);
 function fit(){ren.setPixelRatio(Math.min(devicePixelRatio,1.1));ren.setSize(innerWidth,innerHeight);cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix()}addEventListener('resize',fit);fit();{const q=localStorage.getItem('icQuality')||'high';ren.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.65:q==='balanced'?.85:1.1));ren.setSize(innerWidth,innerHeight);}
 scene.add(new THREE.HemisphereLight(0xffffff,0xb6d99b,2.35));
 const fillLight=new THREE.DirectionalLight(0xffffff,1.15);fillLight.position.set(-90,65,70);scene.add(fillLight);
@@ -1351,14 +1351,8 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
     held.rotation.z+=((g.armR ? .18 : 0)-held.rotation.z)*blend;
   }
 }
-// Use the exact reference image as the lobby's full-screen sky background.
-let lobbyBackgroundTexture=null;
-new THREE.TextureLoader().load("https://images.openai.com/static-rsc-4/uqZ_zK116DCG9UjWcHt7zvKSidPja4kWDLNpMQ_zUMldNvrVJhqlb4C7mXv57Bhgqv-9XPpY-ksfdIkuX6z8gRrvP39N7Kwemqe4okS8tMKBCHZBteIpUa_O9jBF2QCJ9WlpYCHRRinjTVyBmfYiVmLGABULsVsELQnTmhjh2g4?purpose=inline",texture=>{
- texture.encoding=THREE.sRGBEncoding;
- lobbyBackgroundTexture=texture;
- if(!document.body.classList.contains('play'))scene.background=texture;
-},undefined,error=>console.warn('Lobby background image could not be loaded:',error));
-function enterLobby(){scene.fog=null;scene.background=lobbyBackgroundTexture||new THREE.Color(0x02030b);worldDome.visible=false;lobbyBackdrop.visible=false;cam.fov=45;cam.updateProjectionMatrix()}
+// The lobby image is a CSS background behind a transparent WebGL canvas.
+function enterLobby(){scene.fog=null;scene.background=null;worldDome.visible=false;lobbyBackdrop.visible=false;cam.fov=45;cam.updateProjectionMatrix()}
 enterLobby();
 const hats=[
  null,
