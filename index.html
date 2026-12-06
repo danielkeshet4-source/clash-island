@@ -347,6 +347,65 @@ body{color:#fff}
 </style>
 
 
+
+<style id="clash-new-home-screen">
+/* Fresh lobby layout — preserve the original 3D scene and its lighting. */
+.lobby{isolation:isolate}
+.lobby:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(5,18,36,.70) 0%,rgba(5,18,36,.34) 29%,transparent 56%),linear-gradient(0deg,rgba(5,16,32,.56),transparent 34%); }
+.lobby nav{height:76px;padding:10px clamp(18px,3vw,48px);background:linear-gradient(180deg,rgba(6,17,32,.90),rgba(6,17,32,.40));border-bottom:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px)}
+.lobby nav .logo{font-size:clamp(23px,2.5vw,34px);letter-spacing:1.2px;color:#fff;text-shadow:0 3px 18px #06172d;margin-right:20px}
+.lobby nav .tab{border-radius:7px;padding:10px 14px;font-size:11px;letter-spacing:1.1px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#eaf4ff}
+.lobby nav .tab.on{background:rgba(255,197,83,.18);border-color:#ffd36b;color:#ffe6a4}
+.lobby nav .chip{background:rgba(6,18,34,.72);border:1px solid #ffffff2a}
+.home-hero{position:absolute;left:clamp(22px,5vw,76px);top:clamp(116px,21vh,205px);width:min(390px,34vw);pointer-events:none;text-shadow:0 3px 18px #07172d}
+.home-kicker{display:flex;align-items:center;gap:9px;color:#ffe09a;font:800 10px Rubik,sans-serif;letter-spacing:2.3px}
+.home-kicker i{width:8px;height:8px;border-radius:50%;background:#73e0b0;box-shadow:0 0 13px #73e0b0}
+.home-hero h1{margin:18px 0 10px;font:400 clamp(42px,5.2vw,72px)/.91 'Lilita One',Rubik,sans-serif;letter-spacing:1px;color:#fff}
+.home-hero h1 em{font-style:normal;color:#ffd36b;text-shadow:0 4px 0 #9a542b,0 8px 24px #07172d}
+.home-hero p{max-width:310px;margin:16px 0 23px;color:#f0f5ff;font-size:14px;line-height:1.65;font-weight:500}
+.home-season{display:flex;align-items:center;gap:12px;width:max-content;padding:10px 15px;border:1px solid #ffffff38;border-left:3px solid #ffd36b;border-radius:8px;background:linear-gradient(110deg,#0a2945d9,#102e4bbd);box-shadow:0 10px 28px #06172d55;backdrop-filter:blur(8px)}
+.home-season>span{font-size:25px;color:#ffd36b}
+.home-season b,.home-season small{display:block}
+.home-season b{font-size:11px;letter-spacing:1.4px;color:#fff}
+.home-season small{margin-top:4px;font-size:8px;letter-spacing:1.1px;color:#c7d8e9}
+#skinRotate{top:auto;bottom:clamp(150px,21vh,205px);margin:0;left:50%;transform:translateX(-50%);background:rgba(7,21,38,.72);border-color:#ffffff38;backdrop-filter:blur(8px)}
+.me{left:clamp(18px,3vw,44px);bottom:calc(22px + env(safe-area-inset-bottom,0px));background:rgba(6,19,35,.86);border:1px solid #ffffff30;backdrop-filter:blur(12px)}
+.mode{right:clamp(18px,3vw,44px);bottom:calc(104px + env(safe-area-inset-bottom,0px));background:rgba(6,19,35,.86);border:1px solid #ffffff30;backdrop-filter:blur(12px)}
+#play{right:clamp(18px,3vw,44px);bottom:calc(22px + env(safe-area-inset-bottom,0px));min-width:250px;padding:17px 36px;border:1px solid #fff0bd;background:linear-gradient(180deg,#ffe18a,#f2ae3e);color:#30213a;border-radius:9px;font:900 21px Rubik,sans-serif;letter-spacing:3px;box-shadow:0 5px 0 #9d6025,0 12px 28px #06172d88;animation:none}
+#play:hover{transform:translateY(-3px);filter:brightness(1.07);box-shadow:0 8px 0 #9d6025,0 17px 34px #06172d99}
+#chooseMode{right:calc(clamp(18px,3vw,44px) + 270px);bottom:calc(22px + env(safe-area-inset-bottom,0px));min-width:190px;background:linear-gradient(180deg,#315d82,#1d3d60);border:1px solid #9dc9e8}
+#partyBtn{right:calc(clamp(18px,3vw,44px) + 480px);bottom:calc(22px + env(safe-area-inset-bottom,0px));min-width:170px;background:linear-gradient(180deg,#a64d49,#71313b);border:1px solid #f1a19a}
+#onlineOpen{left:clamp(285px,22vw,340px);bottom:calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#267eaa,#174f78);border:1px solid #9be0ff}
+#modeMenu{right:clamp(18px,3vw,44px);bottom:calc(88px + env(safe-area-inset-bottom,0px));background:rgba(6,19,35,.97);border:1px solid #ffffff38}
+@media(max-width:900px){
+ .home-hero{top:clamp(105px,17vh,160px);width:min(320px,42vw)}
+ .home-hero h1{font-size:clamp(38px,6vw,58px)}
+ #partyBtn{right:calc(4vw + 390px);min-width:145px}
+ #chooseMode{right:calc(4vw + 210px);min-width:170px}
+ #play{min-width:195px}
+}
+@media(max-width:700px){
+ .lobby nav{height:auto;min-height:64px;padding:8px 9px;gap:4px}
+ .lobby nav .logo{width:100%;text-align:center;font-size:21px;margin:0 0 2px}
+ .lobby nav .tab{font-size:9px;padding:7px 8px}
+ .home-hero{left:18px;top:116px;width:66vw}
+ .home-hero h1{font-size:clamp(36px,10vw,52px);margin:12px 0 7px}
+ .home-hero p{font-size:11px;margin:10px 0 13px;max-width:230px}
+ .home-season{padding:7px 10px}
+ .home-season small{font-size:7px}
+ #skinRotate{bottom:calc(205px + env(safe-area-inset-bottom,0px));font-size:10px}
+ .me{left:4vw;bottom:calc(145px + env(safe-area-inset-bottom,0px));width:92vw;justify-content:space-between}
+ .mode{right:4vw;bottom:calc(250px + env(safe-area-inset-bottom,0px));width:44vw;min-width:0;padding:8px}
+ .mode b{font-size:19px}
+ #onlineOpen{left:4vw;bottom:calc(82px + env(safe-area-inset-bottom,0px));width:44vw;min-width:0;padding:10px 6px;font-size:10px}
+ #partyBtn{right:4vw;bottom:calc(82px + env(safe-area-inset-bottom,0px));width:44vw;min-width:0;padding:10px 6px;font-size:10px}
+ #chooseMode{right:4vw;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:42vw;min-width:0;padding:12px 5px;font-size:10px}
+ #play{right:calc(4vw + 46vw + 8px);bottom:calc(18px + env(safe-area-inset-bottom,0px));width:46vw;min-width:0;padding:12px 5px;font-size:16px}
+ #modeMenu{right:4vw;bottom:calc(135px + env(safe-area-inset-bottom,0px));width:92vw}
+}
+@media(prefers-reduced-motion:reduce){.home-hero *{animation:none!important}}
+</style>
+
 </head>
 <body>
 <div id="inventoryScreen"><div id="inventoryPanel"><h2>BACKPACK</h2><div>YOUR LOADOUT & BACKPACK · PRESS TAB TO CLOSE</div><div class="invgroup">WEAPON SLOTS</div><div id="inventorySlots"></div><div class="invgroup">EXTRA STORAGE · MEDKITS & AMMO ONLY</div><div id="inventoryStorage"></div><div id="inventoryInfo"></div><button id="inventoryClose">CLOSE</button></div></div>
@@ -369,6 +428,12 @@ body{color:#fff}
 <div class="ui game-ui" id="cross"></div><div class="ui game-ui" id="scope"></div><div class="ui game-ui" id="scope2"></div><div class="ui game-ui" id="toast"></div><div class="ui game-ui" id="vig"></div><div class="ui game-ui" id="dmg"></div><div class="ui game-ui" id="hint"></div><div class="ui game-ui" id="cbar"><i></i></div><div class="ui game-ui" id="healv"></div>
 <div class="lobby">
 <div id="skinRotate">↔ <span>DRAG</span> TO ROTATE YOUR SKIN</div>
+<section class="home-hero" aria-label="Clash Island welcome">
+ <div class="home-kicker"><i></i> THE ISLAND IS LIVE</div>
+ <h1>DROP INTO<br><em>THE WILD.</em></h1>
+ <p>Gear up. Team up. Make your own legend.</p>
+ <div class="home-season"><span>✦</span><div><b>CLASH ISLAND</b><small>YOUR NEXT ADVENTURE STARTS HERE</small></div></div>
+</section>
 <nav><span class="logo t">CLASH ISLAND</span><button class="tab on" data-t="play">LOBBY</button><button class="tab" data-t="locker">LOCKER</button><button class="tab" data-t="shop">SHOP</button><button class="tab" data-t="ctrl">CONTROLS</button><span class="grow"></span><span class="chip">LEVEL<b>7</b></span><span class="chip">KBucks<b id="kbucksBalance">0</b></span></nav>
 <aside class="pn locker-panel" id="lk" hidden>
  <header class="locker-topbar">
