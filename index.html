@@ -1179,7 +1179,7 @@ function bunnyPlayer(){
   g.clothingMaterials=[suit,suitLight,pants,pantsSeam,maskMat,seamMat,red];
   g.userData.isBunny=true;
   g.userData.rabbitParts=g.children.slice();
-  g.userData.chickenRig=buildChickenModel();g.userData.chickenRig.scale.setScalar(.88);g.userData.chickenRig.position.y=.04;g.add(g.userData.chickenRig);g.userData.chickenRig.visible=false;
+  g.userData.chickenRig=buildChickenModel();g.userData.chickenRig.scale.setScalar(.80);g.userData.chickenRig.position.y=.04;g.add(g.userData.chickenRig);g.userData.chickenRig.visible=false;
   return sh(g);
 }
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
@@ -2941,7 +2941,7 @@ function mountChickenPreview(canvas){
   const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x55445b,2.0));
   const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(3,5,4);scenePreview.add(key);
   const rim=new THREE.DirectionalLight(0xffc56b,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
-  const model=buildChickenModel();scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.70:.80);model.rotation.y=0;
+  const model=buildChickenModel();scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.64:.73);model.rotation.y=0;
   const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(0,2.38,-6.8);camera.lookAt(0,1.20,0);
   const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const q=performance.now()*.001,rig=model.userData;model.rotation.y+=.004;if(rig.wings){rig.wings.forEach((wing,i)=>{const side=i===0?-1:1;wing.rotation.z=side*.035;wing.rotation.x=0})}if(rig.legs){rig.legs[0].rotation.x=0;rig.legs[1].rotation.x=0}if(rig.torso)rig.torso.position.y=.68;if(rig.head)rig.head.rotation.z=Math.sin(q*1.2)*.012;renderer.render(scenePreview,camera);requestAnimationFrame(draw)};
   draw();
