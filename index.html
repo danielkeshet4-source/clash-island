@@ -338,6 +338,13 @@ button:active,.btn:active{transform:translateY(1px) scale(.985)}
 #home,#homeScreen,.home-screen,.main-menu{background:radial-gradient(ellipse at 18% 12%,rgba(76,218,255,.22),transparent 42%),radial-gradient(ellipse at 85% 82%,rgba(255,203,77,.20),transparent 38%)}
 .chip,.panel,.menu-panel{box-shadow:0 10px 30px rgba(9,30,74,.24)}
 </style>
+
+<style id="sunny-clash-art-direction">
+:root{--panel:rgba(24,68,118,.78);--mute:#f0fbff;--gold:#ffe45b;--accent:#ff5796;--hp:#55ef9b}
+html,body{background:#77d8ff}
+body{color:#fff}
+.ui .chip{background:rgba(19,61,105,.78);border:1px solid rgba(255,255,255,.24);box-shadow:0 5px 18px rgba(17,70,115,.2)}
+</style>
 </head>
 <body>
 <div id="inventoryScreen"><div id="inventoryPanel"><h2>BACKPACK</h2><div>YOUR LOADOUT & BACKPACK · PRESS TAB TO CLOSE</div><div class="invgroup">WEAPON SLOTS</div><div id="inventorySlots"></div><div class="invgroup">EXTRA STORAGE · MEDKITS & AMMO ONLY</div><div id="inventoryStorage"></div><div id="inventoryInfo"></div><button id="inventoryClose">CLOSE</button></div></div>
@@ -473,11 +480,12 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||mode!=='play')retur
 
 const scene=new THREE.Scene(),vm=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,.1,1100),vmCam=new THREE.PerspectiveCamera(60,1,.05,10);
-const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.08;ren.autoClear=false;ren.setClearColor(0x78c8ff,1);
+const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.22;ren.autoClear=false;ren.setClearColor(0x78c8ff,1);
 function fit(){ren.setPixelRatio(Math.min(devicePixelRatio,1.1));ren.setSize(innerWidth,innerHeight);cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix()}addEventListener('resize',fit);fit();{const q=localStorage.getItem('icQuality')||'high';ren.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.65:q==='balanced'?.85:1.1));ren.setSize(innerWidth,innerHeight);}
-scene.add(new THREE.HemisphereLight(0xe6efff,0x59634d,1.35));
+scene.add(new THREE.HemisphereLight(0xffffff,0x78945f,1.8));
+const fillLight=new THREE.DirectionalLight(0xfff1d2,.72);fillLight.position.set(-90,65,70);scene.add(fillLight);
 vm.add(new THREE.HemisphereLight(0xffffff,0x888899,.9));const vl=new THREE.DirectionalLight(0xffffff,.8);vl.position.set(1,2,1);vm.add(vl);
-const sun=new THREE.DirectionalLight(0xfff4df,1.65);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00018;sun.shadow.radius=4;
+const sun=new THREE.DirectionalLight(0xfff8e8,2.05);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00018;sun.shadow.radius=4;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:200});sun.shadow.camera.updateProjectionMatrix();scene.add(sun,sun.target);
 const sh=m=>m;
 function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attributes.position,col=[],a=new THREE.Color(top),b=new THREE.Color(bot);
@@ -895,24 +903,30 @@ function buildChickenModel(){
   const bicep=ball(torso,feather,[side*.485,.30,-.015],[.17,.25,.16],28);
   bicep.rotation.z=side*-.16;
  }
- // Fine feather detailing follows the chest contour and keeps the surface visually unified.
- for(let row=0;row<4;row++)for(let col=0;col<7;col++){
-  const x=(col-3)*.096+(row%2)*.022,y=.68-row*.16;
-  const z=-.326+Math.abs(x)*.09;
-  featherDrop(torso,featherLight,[x,y,z],[.029,.075,.008],(col-3)*-.05,-.06);
+ // Overlapping breast plumage: feather roots sink into the chest so every layer
+ // visibly grows from the body instead of hovering as separate decorations.
+ for(let row=0;row<5;row++)for(let col=0;col<9;col++){
+  const x=(col-4)*.082+(row%2)*.018,y=.69-row*.125;
+  const nx=x/.57,ny=(y-.30)/.75;
+  const front=-.36*Math.sqrt(Math.max(.12,1-nx*nx-ny*ny));
+  const z=front-.012;
+  featherDrop(torso,(row+col)%7===0?featherShade:featherLight,[x,y,z],[.038,.092,.018],(col-4)*-.035,-.035);
  }
  // Compact feathered wings sit close to the torso; no long rigid side bars.
  const wings=[];
  for(const side of [-1,1]){
   const w=new THREE.Group();w.position.set(side*.425,.58,.005);torso.add(w);wings.push(w);
   const shoulder=ball(w,feather,[side*.055,-.08,0],[.23,.41,.18],32);shoulder.rotation.z=side*-.13;
-  for(let i=0;i<10;i++){
-   const t=i/9;
-   const f=featherDrop(w,i%3===0?featherShade:featherLight,[side*(.09+t*.075),-.19-t*.065,-.075],[.052,.205,.025],side*-.18,-.08);
-   f.rotation.x=-.08;
+  // Short overlapping coverts are partially embedded into the shoulder mass.
+  for(let row=0;row<4;row++)for(let i=0;i<6;i++){
+   const x=side*(.015+i*.026),y=-.015-row*.105;
+   featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.135],[.041,.105,.026],side*-.12,-.04);
   }
-  for(let row=0;row<3;row++)for(let i=0;i<5;i++){
-   featherDrop(w,(i+row)%4===0?featherShade:featherLight,[side*(.035+i*.031),-.01-row*.14,-.145],[.034,.10,.014],side*-.18,-.06);
+  // Outer flight feathers begin inside the wing base and fan out naturally.
+  for(let i=0;i<9;i++){
+   const t=i/8;
+   const f=featherDrop(w,i%3===0?featherShade:featherLight,[side*(.075+t*.09),-.16-t*.052,-.065],[.047,.17,.024],side*-.15,-.06);
+   f.rotation.x=-.06;
   }
  }
  // Dark leather harness: two wide shoulder straps, chest cross straps, stitched edges and metal hardware.
