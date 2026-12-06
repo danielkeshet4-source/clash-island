@@ -867,28 +867,44 @@ function buildChickenModel(){
  for(let row=0;row<4;row++)for(let side of [-1,1]){
   featherDrop(head,row%2?featherLight:featherShade,[side*(.30-row*.022),-.07-row*.09,-.255+row*.02],[.045,.105,.03],side*.22,-.12);
  }
- // Oversized glossy dark eyes and strong, sharply angled eyebrows.
+ // Sculpted angry face: recessed sockets, compact eyes and layered brow feathers.
  for(const side of [-1,1]){
-  ball(head,leatherEdge,[side*.155,.065,-.325],[.095,.105,.045],28);
-  ball(head,eye,[side*.155,.075,-.365],[.078,.088,.042],32);
-  ball(head,eyeGlint,[side*.145,.112,-.401],[.018,.021,.009],16);
-  const brow=new THREE.Mesh(new THREE.BoxGeometry(.19,.045,.045),browMat);
-  brow.position.set(side*.155,.205,-.33);brow.rotation.z=side*-.42;brow.castShadow=true;head.add(brow);
+  const socket=ball(head,featherShade,[side*.158,.075,-.321],[.116,.125,.065],32);
+  socket.rotation.z=side*-.12;
+  ball(head,leather,[side*.158,.075,-.367],[.087,.096,.043],32);
+  ball(head,eye,[side*.158,.078,-.397],[.061,.073,.029],32);
+  ball(head,eyeGlint,[side*.139,.111,-.424],[.014,.017,.008],16);
+  const brow=ball(head,browMat,[side*.16,.205,-.365],[.125,.038,.045],24);
+  brow.rotation.z=side*-.28;
+  // A few short cheek feathers soften the transition from face to neck.
+  for(let i=0;i<3;i++)featherDrop(head,i===1?featherLight:featherShade,[side*(.285+i*.018),-.12-i*.075,-.285],[.035,.075,.022],side*.28,-.10);
  }
- // Huge open shouting mouth: dark cavity, orange upper beak and a separate lower jaw.
- const mouth=ball(head,mouthMat,[0,-.185,-.365],[.19,.125,.052],32);
- const mouthInner=ball(head,mat(0x6b3022,.92),[0,-.235,-.405],[.12,.035,.012],24);
- const upperBeak=ball(head,beak,[0,-.105,-.425],[.19,.065,.085],28);
- upperBeak.rotation.z=.02;
- const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.095,.13,6),beak);beakTip.rotation.x=-Math.PI/2;beakTip.position.set(0,-.16,-.49);head.add(beakTip);
- ball(head,beakEdge,[0,-.18,-.435],[.17,.018,.025],24);
- ball(head,beak,[0,-.275,-.405],[.145,.045,.055],28);
- // Two upright fleshy red comb lobes, with a taller central crest like the reference.
- for(let i=0;i<2;i++){
-  const c=ball(head,i===0?combLight:comb,[i===0?-.045:.075,.40+(i===0?.055:0),.015],[.068,.16,.058],24);
-  c.rotation.z=i===0?-.10:.12;
+ // Open beak with a defined upper ridge, lower mandible and dark mouth opening.
+ ball(head,mouthMat,[0,-.174,-.365],[.157,.105,.045],32);
+ ball(head,mat(0x713326,.92),[0,-.215,-.403],[.092,.026,.012],24);
+ const upperBeak=ball(head,beak,[0,-.105,-.418],[.174,.072,.083],32);
+ upperBeak.rotation.z=.015;
+ const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.078,.115,8),beak);beakTip.rotation.x=-Math.PI/2;beakTip.position.set(0,-.153,-.485);beakTip.castShadow=true;head.add(beakTip);
+ ball(head,beakEdge,[0,-.184,-.431],[.145,.014,.019],24);
+ ball(head,beak,[0,-.253,-.402],[.132,.041,.052],28);
+ // Tiny nostrils on the upper beak, positioned symmetrically.
+ const nostrilMat=mat(0x8b4b16,.9);
+ for(const side of [-1,1]){
+  const n=ball(head,nostrilMat,[side*.078,-.085,-.493],[.012,.009,.006],12);
+  n.rotation.z=side*-.2;
  }
- ball(head,comb,[0,-.365,-.12],[.045,.085,.04],20);
+ // Full red comb: five rounded lobes over a curved base, not two floating spikes.
+ rod(head,comb,[-.19,.355,.015],[.19,.355,.015],.055,.055);
+ for(let i=0;i<5;i++){
+  const x=(i-2)*.075,peak=[.12,.19,.22,.18,.11][i];
+  const lobe=ball(head,i%2?comb:combLight,[x,.385+peak*.42,.012],[.064,peak,.066],24);
+  lobe.rotation.z=-x*.42;
+ }
+ // Paired red wattles under the beak.
+ for(const side of [-1,1]){
+  const w=ball(head,comb,[side*.065,-.335,-.285],[.045,.082,.035],20);
+  w.rotation.z=side*-.18;
+ }
  // Powerful orange legs, scaly joints, splayed toes and dark claws.
  const legs=[];
  for(const side of [-1,1]){
