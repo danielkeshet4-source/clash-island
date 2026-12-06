@@ -513,13 +513,13 @@ body{color:#fff}
 </div>
 <div id="auth"><div class="ac">
 <h2 class="t">CLASH ISLAND</h2>
-<div class="at"><button type="button" id="aT0" class="on">NEW PLAYER</button><button type="button" id="aT1">LOG IN</button></div>
+<div class="at"><button type="button" id="aT0" class="on">NEW PLAYER</button><button type="button" id="aT1" onclick="window.clashIslandSetAuthMode && window.clashIslandSetAuthMode(1)">LOG IN</button></div>
 <label>Player name<span class="nm"><input type="text" id="an" maxlength="16" autocomplete="username" spellcheck="false" autocapitalize="off"><button type="button" class="dice" id="adice" aria-label="Suggest a free name" title="Suggest a free name">&#x1F3B2;</button></span></label>
 <label>Password<span class="nm"><input type="password" id="ap" maxlength="64" autocomplete="current-password"><button type="button" class="dice" id="aeye" aria-label="Show password" aria-pressed="false" title="Show password">&#x1F441;&#xFE0F;</button></span></label>
 <label id="apw2">Repeat password<input type="password" id="ap2" maxlength="64" autocomplete="new-password"></label>
 <label class="rm"><input type="checkbox" id="arm" checked>Remember me on this device</label>
 <div id="amsg" role="status"></div>
-<button type="button" id="ago">CREATE PLAYER</button>
+<button type="button" id="ago" onclick="window.clashIslandSubmitAuth && window.clashIslandSubmitAuth()">CREATE PLAYER</button>
 <small id="anote">Pick a name nobody else uses. It is yours alone, and your outfit, mode and stats are saved with it.</small>
 </div></div>
 <div id="focus">Click the screen to enable the keyboard</div>
@@ -2619,6 +2619,7 @@ const amsg=(t,ok)=>{const e=$('amsg');e.textContent=t||'';e.className=ok?'ok':''
 function setAM(m){am=m;$('aT0').classList.toggle('on',m===0);$('aT1').classList.toggle('on',m===1);$('apw2').style.display=m===0?'':'none';
   $('ago').textContent=m===0?'CREATE PLAYER':'LOG IN';$('anote').style.display=m===0?'':'none';$('ap').autocomplete=m===0?'new-password':'current-password';amsg('')}
 const activateAuthTab=m=>{setAM(m);$('an').focus()};
+ window.clashIslandSetAuthMode=m=>activateAuthTab(m);
 $('aT0').addEventListener('pointerdown',e=>{e.stopPropagation();activateAuthTab(0)});
 $('aT1').addEventListener('pointerdown',e=>{e.stopPropagation();activateAuthTab(1)});
 $('aT0').onclick=()=>activateAuthTab(0);$('aT1').onclick=()=>activateAuthTab(1);
