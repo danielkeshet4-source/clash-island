@@ -2821,7 +2821,8 @@ function mountChickenPreview(canvas){
  }catch(e){canvas.dataset.previewReady='0'}
 }
 
-// Chicken Warrior bundle has a fixed price; no free timer or temporary discount.\nconst SHOP_SKINS=[{id:'chicken',name:'THE CHICKEN WARRIOR BUNDLE',color:'#f1eee5',price:30000}];
+// Chicken Warrior bundle has a fixed price; no free timer or temporary discount.
+const SHOP_SKINS=[{id:'chicken',name:'THE CHICKEN WARRIOR BUNDLE',color:'#f1eee5',price:30000}];
 const SHOP_DANCES=[];
 const shopAccount=()=>{const U=users();return acct&&U[acct]?U[acct]:null};
 function renderShop(){const u=shopAccount();if(!u)return;if(!Array.isArray(u.ownedSkins))u.ownedSkins=['default'];if(!Array.isArray(u.ownedDances))u.ownedDances=['groove'];const skins=$('shopSkins'),dances=$('shopDances');skins.innerHTML='';dances.innerHTML='';
