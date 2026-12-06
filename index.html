@@ -805,7 +805,7 @@ function buildChickenModel(){
  feather.side=THREE.DoubleSide;featherLight.side=THREE.DoubleSide;featherShade.side=THREE.DoubleSide;
  const featherDrop=(p,m,pos,sc,rz=0,rx=0)=>{const f=new THREE.Mesh(featherGeo,m);f.position.set(...pos);f.scale.set(sc[0]*2,sc[1]*2,sc[2]*2);f.rotation.set(rx,0,rz);f.castShadow=true;f.receiveShadow=true;p.add(f);return f};
  // Compact, powerful bird silhouette with a broad chest and rounded belly.
- const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(1.30,1.27,1.22);g.add(torso);
+ const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(1.10,1.08,1.08);g.add(torso);
  ball(torso,feather,[0,.30,0],[.53,.70,.39],36);
  ball(torso,featherLight,[0,.38,-.285],[.405,.49,.135],32);
  // Clearly sculpted pectoral muscles beneath the feather coat.
@@ -861,7 +861,7 @@ function buildChickenModel(){
  for(let i=0;i<6;i++){const f=featherDrop(torso,i%2?featherLight:featherShade,[(i-2.5)*.085,.10,.34],[.085,.25,.075],(i-2.5)*.12,-.45)}
  // Thick neck and oversized fluffy head.
  ball(g,feather,[0,1.56,0],[.27,.38,.25],30);
- const head=new THREE.Group();head.position.set(0,1.96,-.045);head.scale.set(.76,.78,.80);g.add(head);
+ const head=new THREE.Group();head.position.set(0,1.96,-.045);head.scale.set(.91,.91,.92);g.add(head);
  ball(head,feather,[0,0,0],[.445,.435,.39],40);
  // Fine layered face feathers frame the eyes and cheeks.
  for(let row=0;row<4;row++)for(let side of [-1,1]){
@@ -869,26 +869,26 @@ function buildChickenModel(){
  }
  // Oversized glossy dark eyes and strong, sharply angled eyebrows.
  for(const side of [-1,1]){
-  ball(head,leatherEdge,[side*.165,.065,-.325],[.125,.14,.055],28);
-  ball(head,eye,[side*.165,.075,-.365],[.108,.12,.05],32);
-  ball(head,eyeGlint,[side*.145,.125,-.405],[.024,.028,.012],16);
-  const brow=new THREE.Mesh(new THREE.BoxGeometry(.245,.075,.07),browMat);
-  brow.position.set(side*.165,.245,-.32);brow.rotation.z=side*-.42;brow.castShadow=true;head.add(brow);
+  ball(head,leatherEdge,[side*.155,.065,-.325],[.095,.105,.045],28);
+  ball(head,eye,[side*.155,.075,-.365],[.078,.088,.042],32);
+  ball(head,eyeGlint,[side*.145,.112,-.401],[.018,.021,.009],16);
+  const brow=new THREE.Mesh(new THREE.BoxGeometry(.19,.045,.045),browMat);
+  brow.position.set(side*.155,.205,-.33);brow.rotation.z=side*-.42;brow.castShadow=true;head.add(brow);
  }
  // Huge open shouting mouth: dark cavity, orange upper beak and a separate lower jaw.
- const mouth=ball(head,mouthMat,[0,-.205,-.355],[.27,.205,.075],32);
- const mouthInner=ball(head,mat(0x6b3022,.92),[0,-.29,-.415],[.17,.06,.016],24);
- const upperBeak=ball(head,beak,[0,-.045,-.425],[.27,.085,.105],28);
+ const mouth=ball(head,mouthMat,[0,-.185,-.365],[.19,.125,.052],32);
+ const mouthInner=ball(head,mat(0x6b3022,.92),[0,-.235,-.405],[.12,.035,.012],24);
+ const upperBeak=ball(head,beak,[0,-.105,-.425],[.19,.065,.085],28);
  upperBeak.rotation.z=.02;
- const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.135,.18,5),beak);beakTip.rotation.x=-Math.PI/2;beakTip.position.set(0,-.09,-.49);head.add(beakTip);
- ball(head,beakEdge,[0,-.14,-.425],[.25,.03,.04],24);
- ball(head,beak,[0,-.39,-.40],[.22,.085,.085],28);
+ const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.095,.13,6),beak);beakTip.rotation.x=-Math.PI/2;beakTip.position.set(0,-.16,-.49);head.add(beakTip);
+ ball(head,beakEdge,[0,-.18,-.435],[.17,.018,.025],24);
+ ball(head,beak,[0,-.275,-.405],[.145,.045,.055],28);
  // Two upright fleshy red comb lobes, with a taller central crest like the reference.
  for(let i=0;i<2;i++){
-  const c=ball(head,i===0?combLight:comb,[i===0?-.045:.075,.43+(i===0?.10:0),.015],[.085,.22,.075],24);
+  const c=ball(head,i===0?combLight:comb,[i===0?-.045:.075,.40+(i===0?.055:0),.015],[.068,.16,.058],24);
   c.rotation.z=i===0?-.10:.12;
  }
- for(const side of [-1,1])ball(head,comb,[side*.115,-.42,-.14],[.065,.12,.06],20);
+ ball(head,comb,[0,-.365,-.12],[.045,.085,.04],20);
  // Powerful orange legs, scaly joints, splayed toes and dark claws.
  const legs=[];
  for(const side of [-1,1]){
@@ -903,9 +903,9 @@ function buildChickenModel(){
   }
   rod(leg,beak,[0,-.20,.015],[0,-.25,.20],.045,.032);
  }
- wings.forEach(w=>w.scale.set(1.25,1.26,1.14));
+ wings.forEach(w=>w.scale.set(1.06,1.08,1.04));
  // Extra overlapping flight-feather layers create the long, broad wing-arm silhouette from the reference.
- for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.10+i*.035),y=-.16-row*.19;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.245],[.052,.19,.026],side*-.18,-.12)}}
+ for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.10+i*.035),y=-.16-row*.19;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.245],[.043,.145,.022],side*-.18,-.12)}}
  g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;
  // Connect the chicken's visible anatomy to the game's shared animation and weapon systems.
  // Without these aliases the hidden rabbit rig moves while the chicken remains rigid.
@@ -1061,7 +1061,7 @@ function bunnyPlayer(){
   g.clothingMaterials=[suit,suitLight,pants,pantsSeam,maskMat,seamMat,red];
   g.userData.isBunny=true;
   g.userData.rabbitParts=g.children.slice();
-  g.userData.chickenRig=buildChickenModel();g.add(g.userData.chickenRig);g.userData.chickenRig.visible=false;
+  g.userData.chickenRig=buildChickenModel();g.userData.chickenRig.scale.setScalar(.88);g.userData.chickenRig.position.y=.04;g.add(g.userData.chickenRig);g.userData.chickenRig.visible=false;
   return sh(g);
 }
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
@@ -2799,7 +2799,7 @@ function mountLockerPreview(canvas){
  if(!canvas||canvas.dataset.lockerPreviewReady==='1')return;canvas.dataset.lockerPreviewReady='1';
  try{const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setClearColor(0x000000,0);
   const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x4c4566,2.1));const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(3,5,4);scenePreview.add(key);const rim=new THREE.DirectionalLight(0x7ecbff,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
-  const model=bunnyPlayer();scenePreview.add(model);let shown='';const camera=new THREE.PerspectiveCamera(31,1,.1,30);camera.position.set(0,2.55,-6.4);camera.lookAt(0,1.35,0);
+  const model=bunnyPlayer();scenePreview.add(model);let shown='';const camera=new THREE.PerspectiveCamera(31,1,.1,30);camera.position.set(0,2.48,-6.8);camera.lookAt(0,1.28,0);
   const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}const wanted=canvas.dataset.previewSkin||skin;if(wanted!==shown){setAvatarSkin(model,wanted);shown=wanted}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const q=performance.now()*.001,rig=model.userData;model.rotation.y=Math.sin(q*.22)*.28;
    if(wanted==='chicken'&&rig.chickenRig){const c=rig.chickenRig;c.userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*.035});c.userData.legs.forEach(leg=>{leg.rotation.x=0});c.userData.torso.position.y=.68;if(c.userData.head)c.userData.head.rotation.z=Math.sin(q*1.2)*.012}else if(model.ears){model.ears[0].rotation.z=-.08+Math.sin(q*2)*.035;model.ears[1].rotation.z=.08-Math.sin(q*2)*.035}
    renderer.render(scenePreview,camera);requestAnimationFrame(draw)};draw();
@@ -2814,8 +2814,8 @@ function mountChickenPreview(canvas){
   const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x55445b,2.0));
   const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(3,5,4);scenePreview.add(key);
   const rim=new THREE.DirectionalLight(0xffc56b,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
-  const model=buildChickenModel();scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.78:.88);model.rotation.y=0;
-  const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(0,2.45,-6.2);camera.lookAt(0,1.18,0);
+  const model=buildChickenModel();scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.70:.80);model.rotation.y=0;
+  const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(0,2.38,-6.8);camera.lookAt(0,1.20,0);
   const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const q=performance.now()*.001,rig=model.userData;model.rotation.y+=.004;if(rig.wings){rig.wings.forEach((wing,i)=>{const side=i===0?-1:1;wing.rotation.z=side*.035;wing.rotation.x=0})}if(rig.legs){rig.legs[0].rotation.x=0;rig.legs[1].rotation.x=0}if(rig.torso)rig.torso.position.y=.68;if(rig.head)rig.head.rotation.z=Math.sin(q*1.2)*.012;renderer.render(scenePreview,camera);requestAnimationFrame(draw)};
   draw();
  }catch(e){canvas.dataset.previewReady='0'}
