@@ -1351,7 +1351,14 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
     held.rotation.z+=((g.armR ? .18 : 0)-held.rotation.z)*blend;
   }
 }
-function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x02030b);worldDome.visible=false;lobbyBackdrop.visible=true;cam.fov=45;cam.updateProjectionMatrix()}
+// Use the exact reference image as the lobby's full-screen sky background.
+let lobbyBackgroundTexture=null;
+new THREE.TextureLoader().load("https://images.openai.com/static-rsc-4/uqZ_zK116DCG9UjWcHt7zvKSidPja4kWDLNpMQ_zUMldNvrVJhqlb4C7mXv57Bhgqv-9XPpY-ksfdIkuX6z8gRrvP39N7Kwemqe4okS8tMKBCHZBteIpUa_O9jBF2QCJ9WlpYCHRRinjTVyBmfYiVmLGABULsVsELQnTmhjh2g4?purpose=inline",texture=>{
+ texture.encoding=THREE.sRGBEncoding;
+ lobbyBackgroundTexture=texture;
+ if(!document.body.classList.contains('play'))scene.background=texture;
+},undefined,error=>console.warn('Lobby background image could not be loaded:',error));
+function enterLobby(){scene.fog=null;scene.background=lobbyBackgroundTexture||new THREE.Color(0x02030b);worldDome.visible=false;lobbyBackdrop.visible=false;cam.fov=45;cam.updateProjectionMatrix()}
 enterLobby();
 const hats=[
  null,
