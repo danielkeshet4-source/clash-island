@@ -345,6 +345,26 @@ html,body{background:#77d8ff}
 body{color:#fff}
 .ui .chip{background:rgba(19,61,105,.78);border:1px solid rgba(255,255,255,.24);box-shadow:0 5px 18px rgba(17,70,115,.2)}
 </style>
+
+<style id="sunny-home-polish">
+/* A cheerful, deliberate lobby treatment without changing gameplay HUD or controls. */
+body:not(.play) canvas#gl{filter:brightness(1.13) saturate(1.24) contrast(1.035)}
+body:not(.play) .lobby{background:linear-gradient(180deg,rgba(31,151,226,.12) 0%,rgba(44,194,185,.035) 48%,rgba(255,190,72,.13) 100%)}
+body:not(.play) .lobby nav{background:linear-gradient(180deg,rgba(10,49,91,.72),rgba(16,83,125,.30) 72%,transparent);border-bottom:1px solid rgba(255,255,255,.20);box-shadow:0 8px 30px rgba(8,52,93,.10)}
+body:not(.play) .logo{color:#fff06b;text-shadow:0 3px 0 #c46c18,0 0 22px rgba(255,231,99,.45)}
+body:not(.play) .tab{color:#e8f8ff;text-shadow:0 2px 5px rgba(0,45,85,.35)}
+body:not(.play) .tab.on{color:#fff;border-color:#ffe45b;text-shadow:0 0 12px rgba(255,228,91,.45)}
+body:not(.play) .lobby .chip{background:linear-gradient(135deg,rgba(18,102,151,.86),rgba(30,74,132,.86));border:1px solid rgba(255,255,255,.30);box-shadow:0 5px 18px rgba(7,50,88,.18)}
+body:not(.play) .pn,body:not(.play) .mode{background:linear-gradient(145deg,rgba(16,91,143,.91),rgba(31,67,133,.91));border:1px solid rgba(255,255,255,.28);box-shadow:0 12px 34px rgba(7,47,91,.25),inset 0 1px rgba(255,255,255,.15);backdrop-filter:blur(8px)}
+body:not(.play) .pn h3,body:not(.play) .mode b{color:#fff078;text-shadow:0 2px 8px rgba(0,0,0,.22)}
+body:not(.play) .pn p,body:not(.play) .mode small{color:#e8f8ff}
+body:not(.play) #skinRotate{background:linear-gradient(110deg,rgba(13,88,139,.88),rgba(37,78,146,.88));border:1px solid rgba(255,255,255,.42);box-shadow:0 8px 24px rgba(6,54,100,.25);backdrop-filter:blur(7px)}
+body:not(.play) #play{background:linear-gradient(110deg,#fff078,#ffc83f 55%,#ff9e42);color:#24345d;border:1px solid rgba(255,255,255,.62);box-shadow:0 7px 0 #bd741c,0 12px 28px rgba(8,45,83,.28);text-shadow:0 1px rgba(255,255,255,.45)}
+body:not(.play) #play:hover{filter:brightness(1.08) saturate(1.1);box-shadow:0 7px 0 #bd741c,0 15px 34px rgba(8,45,83,.34)}
+body:not(.play) #chooseMode{background:linear-gradient(145deg,#268acb,#3159ad);border:2px solid #a8e8ff;box-shadow:0 6px 0 #193d7e,0 10px 24px rgba(8,45,83,.25)}
+body:not(.play) #partyBtn{background:linear-gradient(145deg,#1ab69b,#167c83);border:2px solid #a1ffdf;box-shadow:0 6px 0 #10545e,0 10px 24px rgba(8,45,83,.24)}
+body:not(.play) .locker-panel{background:linear-gradient(145deg,rgba(16,91,143,.98),rgba(39,49,119,.98));border:1px solid rgba(255,255,255,.32)}
+</style>
 </head>
 <body>
 <div id="inventoryScreen"><div id="inventoryPanel"><h2>BACKPACK</h2><div>YOUR LOADOUT & BACKPACK · PRESS TAB TO CLOSE</div><div class="invgroup">WEAPON SLOTS</div><div id="inventorySlots"></div><div class="invgroup">EXTRA STORAGE · MEDKITS & AMMO ONLY</div><div id="inventoryStorage"></div><div id="inventoryInfo"></div><button id="inventoryClose">CLOSE</button></div></div>
@@ -981,9 +1001,8 @@ function buildChickenModel(){
   }
   rod(leg,beak,[0,-.20,.015],[0,-.25,.20],.045,.032);
  }
- wings.forEach(w=>w.scale.set(1.25,1.26,1.14));
- // Extra overlapping flight-feather layers create the long, broad wing-arm silhouette from the reference.
- for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.10+i*.035),y=-.16-row*.19;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.245],[.052,.19,.026],side*-.18,-.12)}}
+ // Keep the wings broad but close to the torso; remove the detached-looking duplicate feather shell.
+ wings.forEach(w=>w.scale.set(1.16,1.20,1.08));
  g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;
  // Connect the chicken's visible anatomy to the game's shared animation and weapon systems.
  // Without these aliases the hidden rabbit rig moves while the chicken remains rigid.
