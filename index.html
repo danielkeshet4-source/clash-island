@@ -523,7 +523,7 @@ const scene=new THREE.Scene(),vm=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,.1,1100),vmCam=new THREE.PerspectiveCamera(60,1,.05,10);
 const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.42;ren.autoClear=false;ren.setClearColor(0x78c8ff,1);
 function fit(){ren.setPixelRatio(Math.min(devicePixelRatio,1.1));ren.setSize(innerWidth,innerHeight);cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix()}addEventListener('resize',fit);fit();{const q=localStorage.getItem('icQuality')||'high';ren.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.65:q==='balanced'?.85:1.1));ren.setSize(innerWidth,innerHeight);}
-scene.add(new THREE.HemisphereLight(0xffffff,0xb6d99b,2.35));
+const hemiLight=new THREE.HemisphereLight(0xffffff,0x8aa9c8,2.35);scene.add(hemiLight);
 const fillLight=new THREE.DirectionalLight(0xffffff,1.15);fillLight.position.set(-90,65,70);scene.add(fillLight);
 vm.add(new THREE.HemisphereLight(0xffffff,0x888899,.9));const vl=new THREE.DirectionalLight(0xffffff,.8);vl.position.set(1,2,1);vm.add(vl);
 const sun=new THREE.DirectionalLight(0xffffff,2.8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00018;sun.shadow.radius=4;
@@ -533,7 +533,7 @@ function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attri
   for(let i=0;i<p.count;i++){const c=b.clone().lerp(a,cl(p.getY(i)/r*1.4+.1,0,1));col.push(c.r,c.g,c.b)}
   g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false}))}
 // NEW WORLD: four distinct villages woven into one lush forest island.
-const cld=[];scene.add(dome(1500,0x168bff,0xe8f8ff));
+const cld=[];scene.add(dome(1500,0x168bff,0x78c9f5));
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshPhongMaterial({color:0x20b8ed,shininess:100,specular:0xa7e5ff}));sea.rotation.x=-Math.PI/2;sea.position.y=-.4;scene.add(sea);
 const isl=new THREE.Mesh(new THREE.CircleGeometry(352,128),new THREE.MeshStandardMaterial({color:0x82c94f,roughness:1}));isl.rotation.x=-Math.PI/2;isl.position.y=-.04;isl.receiveShadow=true;scene.add(isl);
 const sand=new THREE.Mesh(new THREE.RingGeometry(351,372,128),L(0xf3d99a));sand.rotation.x=-Math.PI/2;sand.position.y=.01;scene.add(sand);
@@ -1265,7 +1265,7 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
     held.rotation.z+=((g.armR ? .18 : 0)-held.rotation.z)*blend;
   }
 }
-function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x9be7ff);cam.fov=45;cam.updateProjectionMatrix()}
+function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x65bfff);cam.fov=45;cam.updateProjectionMatrix()}
 enterLobby();
 const hats=[
  null,
@@ -2530,7 +2530,7 @@ function camera(dt){
     const A=m.ads,H0=m.hip||[.24,-.2,-.5],tx=a&&A?-A.x:H0[0],ty=a&&A?-A.y:H0[1],tz=a&&A?-A.d-A.z:H0[2];vmG.position.x+=(tx-vmG.position.x)*Math.min(1,16*dt);vmG.position.y+=(ty-vmG.position.y)*Math.min(1,16*dt);vmG.position.z+=(tz-vmG.position.z)*Math.min(1,16*dt);
     vmG.position.y+=Math.abs(bob)*.6;vmG.rotation.set((wi===0?-swing*1.3:kick*1.2)+rlA*.9+eq*1.1+Math.sin(walkPhase)*mv*.012,bob*2+sway,rlA*.5-Math.sin(walkPhase*.5)*mv*.012);vmG.position.z+=kick*.6}}
 let last=performance.now(),lastRender=0;const FRAME_MS=1000/60;
-function loop(n){requestAnimationFrame(loop);if(n-lastRender<FRAME_MS)return;const dt=Math.min((n-last)/1000,.05);last=n;lastRender=n;if(mode==='play'&&!quickSettingsOpen)update(dt);ren.toneMappingExposure=mode==='lobby'?1.16:1.42;if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
+function loop(n){requestAnimationFrame(loop);if(n-lastRender<FRAME_MS)return;const dt=Math.min((n-last)/1000,.05);last=n;lastRender=n;if(mode==='play'&&!quickSettingsOpen)update(dt);ren.toneMappingExposure=mode==='lobby'?1.0:1.42;hemiLight.intensity=mode==='lobby'?1.12:2.35;fillLight.intensity=mode==='lobby'?.55:1.15;sun.intensity=mode==='lobby'?1.35:2.8;if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
   lob.visible=mode!=='play';
   jp={};fx(dt);camera(dt);const fp=mode==='lobby'?meG.position:me;sun.position.set(fp.x+40,fp.y+80,fp.z+20);sun.target.position.copy(fp);
   $('focus').style.display='none';
