@@ -839,11 +839,7 @@ function buildChickenModel(){
  strap([.37,.91,-.25],[.25,-.02,-.35],.075);
  rod(torso,leather,[-.47,.73,-.02],[-.47,.04,-.03],.085);
  rod(torso,leather,[.47,.73,-.02],[.47,.04,-.03],.085);
- // Collar hardware and twin bronze rings.
- for(const side of [-1,1]){
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(.095,.025,10,24),metal);ring.position.set(side*.13,.91,-.335);ring.rotation.x=Math.PI/2;torso.add(ring);
-  ball(torso,leatherEdge,[side*.13,.91,-.345],[.045,.045,.025],16);
- }
+ // Removed protruding side-mounted chest rings and studs for a cleaner silhouette.
  // Wide utility belt with hanging leather tail and a solid buckle.
  const belt=new THREE.Mesh(new THREE.BoxGeometry(.91,.17,.12),leather);belt.position.set(0,.02,-.02);torso.add(belt);
  const buckle=new THREE.Mesh(new THREE.BoxGeometry(.22,.15,.055),metal);buckle.position.set(0,.02,-.405);torso.add(buckle);
