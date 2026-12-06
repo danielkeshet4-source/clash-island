@@ -2647,6 +2647,7 @@ async function submitAuth(){if(busy)return;const n=$('an').value.trim().normaliz
       if(!u||await pwHash(u.salt,p)!==u.hash)return amsg('Wrong name or password.');
       enter(k,$('arm').checked)}
   }catch(err){console.error('Clash Island account error:',err);amsg('Something went wrong. Please try again.');}finally{busy=false;$('ago').disabled=false}}
+window.clashIslandSubmitAuth=submitAuth;
 $('aeye').onclick=()=>{const on=$('ap').type==='password';$('ap').type=$('ap2').type=on?'text':'password';const b=$('aeye');b.textContent=on?'\u{1F648}':'\u{1F441}\uFE0F';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Hide password':'Show password');b.title=on?'Hide password':'Show password';$('ap').focus()};
 $('ago').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();submitAuth()});
 $('ago').addEventListener('pointerdown',e=>{e.stopPropagation()});
