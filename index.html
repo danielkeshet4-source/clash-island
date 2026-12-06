@@ -584,20 +584,39 @@ starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3
 starGeo.setAttribute('size',new THREE.Float32BufferAttribute(starSizes,1));
 const starField=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xe5efff,size:2.1,sizeAttenuation:false,transparent:true,opacity:.98, fog:false}));
 lobbyBackdrop.add(starField);
-const moonGlow=new THREE.Mesh(new THREE.SphereGeometry(74,32,24),new THREE.MeshBasicMaterial({color:0x536dff,transparent:true,opacity:.075,side:THREE.BackSide,depthWrite:false}));
-moonGlow.position.set(105,145,390);lobbyBackdrop.add(moonGlow);
-const moonHalo=new THREE.Mesh(new THREE.SphereGeometry(56,32,24),new THREE.MeshBasicMaterial({color:0x91baff,transparent:true,opacity:.14,side:THREE.BackSide,depthWrite:false}));
-moonHalo.position.copy(moonGlow.position);lobbyBackdrop.add(moonHalo);
-const moon=new THREE.Mesh(new THREE.SphereGeometry(43,48,32),new THREE.MeshBasicMaterial({color:0xf1f5ff}));
-moon.position.copy(moonGlow.position);lobbyBackdrop.add(moon);
-const moonShadow=new THREE.Mesh(new THREE.SphereGeometry(43.4,48,32),new THREE.MeshBasicMaterial({color:0x8a9ac8}));
-moonShadow.position.set(moon.position.x+13,moon.position.y+2,moon.position.z+2);lobbyBackdrop.add(moonShadow);
+// A huge ringed planet is placed directly in the lobby camera's forward view.
+const planetCenter=new THREE.Vector3(-145,34,420);
+const planetGlow=new THREE.Mesh(new THREE.SphereGeometry(104,40,28),new THREE.MeshBasicMaterial({color:0x396dff,transparent:true,opacity:.16,side:THREE.BackSide,depthWrite:false}));
+planetGlow.position.copy(planetCenter);lobbyBackdrop.add(planetGlow);
+const planetHalo=new THREE.Mesh(new THREE.SphereGeometry(78,40,28),new THREE.MeshBasicMaterial({color:0x8a55ff,transparent:true,opacity:.20,side:THREE.BackSide,depthWrite:false}));
+planetHalo.position.copy(planetCenter);lobbyBackdrop.add(planetHalo);
+const planetRing=new THREE.Mesh(new THREE.TorusGeometry(101,7,12,120),new THREE.MeshBasicMaterial({color:0x39d9ff,transparent:true,opacity:.88,side:THREE.DoubleSide}));
+planetRing.position.set(planetCenter.x,planetCenter.y,planetCenter.z+10);planetRing.rotation.set(.20,.08,-.22);lobbyBackdrop.add(planetRing);
+const planetRingGold=new THREE.Mesh(new THREE.TorusGeometry(116,2.8,8,120),new THREE.MeshBasicMaterial({color:0xffb85c,transparent:true,opacity:.9,side:THREE.DoubleSide}));
+planetRingGold.position.set(planetCenter.x,planetCenter.y,planetCenter.z+13);planetRingGold.rotation.copy(planetRing.rotation);lobbyBackdrop.add(planetRingGold);
+const planet=new THREE.Mesh(new THREE.SphereGeometry(67,56,40),new THREE.MeshBasicMaterial({color:0x5868d9}));
+planet.position.copy(planetCenter);lobbyBackdrop.add(planet);
+const planetBands=new THREE.Group();planetBands.position.copy(planetCenter);planetBands.rotation.set(.15,.2,.12);
+for(let i=0;i<7;i++){
+ const band=new THREE.Mesh(new THREE.TorusGeometry(67.2-i*1.15,.9,6,96),new THREE.MeshBasicMaterial({color:[0x9b8cff,0x55c9e8,0xf5a9ce][i%3],transparent:true,opacity:.42}));
+ band.scale.y=.72;planetBands.add(band);
+}
+lobbyBackdrop.add(planetBands);
+// Bright nebula clouds sit low enough to remain visible behind the lobby island.
 const nebula=new THREE.Group();
-for(let i=0;i<13;i++){
- const cloud=new THREE.Mesh(new THREE.SphereGeometry(30+starRand()*35,20,14),new THREE.MeshBasicMaterial({color:[0x34206d,0x123d72,0x173f5d][i%3],transparent:true,opacity:.10,depthWrite:false}));
- const a=i/13*Math.PI*2;cloud.position.set(Math.cos(a)*(330+i%3*30),35+(i%4)*19,Math.sin(a)*(360+i%2*30)+210);cloud.scale.set(1.7,.42,.22);nebula.add(cloud);
+const nebulaColors=[0x9b35ff,0x176dff,0x00d6d6,0xff4fa3,0x573bce,0x20a6ff,0xff8c42,0x7d4dff];
+for(let i=0;i<28;i++){
+ const cloud=new THREE.Mesh(new THREE.SphereGeometry(34+starRand()*38,20,14),new THREE.MeshBasicMaterial({color:nebulaColors[i%nebulaColors.length],transparent:true,opacity:.13,depthWrite:false,side:THREE.DoubleSide}));
+ const a=i/28*Math.PI*2;cloud.position.set(-145+Math.cos(a)*(170+i%4*34),-12+(i%7)*15,300+(i%5)*34+Math.sin(a)*42);cloud.scale.set(2.2,.58,.30);nebula.add(cloud);
 }
 lobbyBackdrop.add(nebula);
+// A few luminous shooting-star streaks add motion and contrast to the dark sky.
+for(let i=0;i<9;i++){
+ const x=-360+i*57,y=85+(i%4)*31,z=520+(i%3)*22;
+ const geo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,y,z),new THREE.Vector3(x+28,y+9,z+1)]);
+ const streak=new THREE.Line(geo,new THREE.LineBasicMaterial({color:i%2?0x70eaff:0xffb7ef,transparent:true,opacity:.8}));
+ lobbyBackdrop.add(streak);
+}
 const lobbyGlow=new THREE.PointLight(0x668cff,2.1,180,2);lobbyGlow.position.set(0,5,5);lobbyBackdrop.add(lobbyGlow);
 const lobbyPinkGlow=new THREE.PointLight(0x9b55ff,1.1,130,2);lobbyPinkGlow.position.set(-35,2,15);lobbyBackdrop.add(lobbyPinkGlow);
 scene.add(lobbyBackdrop);lobbyBackdrop.visible=true;worldDome.visible=false;
