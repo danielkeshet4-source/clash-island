@@ -1011,8 +1011,7 @@ function buildChickenModel(){
   rod(leg,beak,[0,-.20,.015],[0,-.25,.20],.045,.032);
  }
  wings.forEach(w=>w.scale.set(1.02,1.02,1.0));
- // Extra overlapping flight-feather layers create the long, broad wing-arm silhouette from the reference.
- for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.10+i*.035),y=-.16-row*.19;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.225],[.034,.12,.014],side*-.18,-.12)}}
+ // Removed the extra outer feather layer that floated beyond the wing/hand silhouette. Integrated shoulder and covert feathers remain.
  g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;g.userData.plumageMaterials=[feather,featherLight,featherShade];
  // Connect the chicken's visible anatomy to the game's shared animation and weapon systems.
  // Without these aliases the hidden rabbit rig moves while the chicken remains rigid.
@@ -1177,14 +1176,14 @@ const bus=new THREE.Group(),bb=new THREE.Mesh(new THREE.BoxGeometry(6,3,12),L(0x
 const COL=[0xff5c8a,0xb388ff,0x4cc9f0,0xff9f1c,0x06d6a0];
 // lobby
 const LB=new THREE.Vector3(3000,0,3000),lob=new THREE.Group(),plat=lob,fl=[];lob.position.copy(LB);scene.add(lob);
-{lob.add(dome(90,0x1d1560,0xff8a5c));
+{lob.add(dome(90,0x69d9ff,0xfff1bd));
  const st=[];for(let i=0;i<350;i++){const a=R()*6.28,b=R()*1.3+.1;st.push(Math.cos(a)*Math.cos(b)*85,Math.sin(b)*85,Math.sin(a)*Math.cos(b)*85)}
  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(st,3));lob.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.5,fog:false})));
- const base=new THREE.Mesh(new THREE.CylinderGeometry(3.4,2.2,.8,40),L(0x2a2470)),top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.2,40),new THREE.MeshLambertMaterial({color:0x4b3fb0,emissive:0x1a1450})),ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.07,8,64),new THREE.MeshBasicMaterial({color:0xffd23f}));
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(3.4,2.2,.8,40),L(0x3987a8)),top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.2,40),new THREE.MeshLambertMaterial({color:0x8bdfff,emissive:0x286080})),ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.07,8,64),new THREE.MeshBasicMaterial({color:0xffd23f}));
  base.position.y=-.5;top.position.y=-.1;ring.rotation.x=Math.PI/2;base.receiveShadow=top.receiveShadow=true;lob.add(base,top,ring);
  const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.2,3,12,24,1,true),new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));beam.position.y=6;lob.add(beam);
  for(let i=0;i<9;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.5+R()*1.1,0),L([0x6a5acd,0xff8a5c,0x4cc9f0][i%3],1));r.userData={d:6+R()*9,h:-1+R()*7};fl.push(r);lob.add(r)}
- const l1=new THREE.PointLight(0xffb36b,1.3,40),l2=new THREE.PointLight(0x6a7bff,1.2,40);l1.position.set(-4,4,5);l2.position.set(5,3,-4);lob.add(l1,l2)}
+ const l1=new THREE.PointLight(0xffe6a6,1.8,55),l2=new THREE.PointLight(0x9beaff,1.7,55);l1.position.set(-4,4,5);l2.position.set(5,3,-4);lob.add(l1,l2)}
 let mv=0,emo=-9,hat=null,gt=0;const ck=()=>performance.now()/1000;
 function anim(g,s,phase='ground'){
   const c=ck(),u=g.userData;
