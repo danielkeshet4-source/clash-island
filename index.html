@@ -837,9 +837,8 @@ function buildChickenModel(){
  const strap=(a,b,width=.075)=>{rod(torso,leather,a,b,width);rod(torso,leatherEdge,[a[0]*.92,a[1],a[2]-.012],[b[0]*.92,b[1],b[2]-.012],.012)};
  strap([-.37,.91,-.25],[-.25,-.02,-.35],.075);
  strap([.37,.91,-.25],[.25,-.02,-.35],.075);
- rod(torso,leather,[-.47,.73,-.02],[-.47,.04,-.03],.085);
- rod(torso,leather,[.47,.73,-.02],[.47,.04,-.03],.085);
- // Removed protruding side-mounted chest rings and studs for a cleaner silhouette.
+ // Removed the two long vertical outer chest rods visible behind the pectoral armor.
+ // Keep the diagonal leather harness straps intact.
  // Wide utility belt with hanging leather tail and a solid buckle.
  const belt=new THREE.Mesh(new THREE.BoxGeometry(.91,.17,.12),leather);belt.position.set(0,.02,-.02);torso.add(belt);
  const buckle=new THREE.Mesh(new THREE.BoxGeometry(.22,.15,.055),metal);buckle.position.set(0,.02,-.405);torso.add(buckle);
