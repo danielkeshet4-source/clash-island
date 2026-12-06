@@ -559,7 +559,27 @@ function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attri
   for(let i=0;i<p.count;i++){const c=b.clone().lerp(a,cl(p.getY(i)/r*1.4+.1,0,1));col.push(c.r,c.g,c.b)}
   g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false}))}
 // NEW WORLD: four distinct villages woven into one lush forest island.
-const cld=[];scene.add(dome(1500,0x168bff,0xe8f8ff));
+const cld=[];
+const worldDome=dome(1500,0x168bff,0xe8f8ff);scene.add(worldDome);
+// A separate tropical sunset backdrop is shown only in the lobby; the match keeps its original sky.
+const lobbyBackdrop=new THREE.Group();
+const lobbySky=dome(1490,0x287ed8,0xffc477);lobbyBackdrop.add(lobbySky);
+const lobbyHorizon=new THREE.Group();lobbyBackdrop.add(lobbyHorizon);
+for(let i=0;i<24;i++){
+ const a=i/24*Math.PI*2,dist=610+(i%3)*24,h=58+(i%5)*13,w=42+(i%4)*12;
+ const peak=new THREE.Mesh(new THREE.ConeGeometry(w,h,5),new THREE.MeshStandardMaterial({color:[0x365c78,0x456d82,0x597b85][i%3],roughness:1}));
+ peak.position.set(Math.cos(a)*dist,h*.43-5,Math.sin(a)*dist);peak.rotation.y=a*.35;lobbyHorizon.add(peak);
+ const cap=new THREE.Mesh(new THREE.ConeGeometry(w*.58,h*.32,5),new THREE.MeshBasicMaterial({color:i%2?0xf5c58b:0xffd79a}));
+ cap.position.set(peak.position.x,h*.78-5,peak.position.z);cap.rotation.y=peak.rotation.y;lobbyHorizon.add(cap);
+}
+const lobbySun=new THREE.Mesh(new THREE.SphereGeometry(34,24,16),new THREE.MeshBasicMaterial({color:0xffe29a}));
+lobbySun.position.set(-330,205,-520);lobbyBackdrop.add(lobbySun);
+for(let i=0;i<11;i++){
+ const cloud=new THREE.Group();
+ for(let k=0;k<4;k++){const puff=new THREE.Mesh(new THREE.SphereGeometry(10+(k%2)*3,12,8),new THREE.MeshBasicMaterial({color:0xfff0d8}));puff.position.set(k*13-19,(k%2)*3,0);puff.scale.y=.55;cloud.add(puff)}
+ const a=i/11*Math.PI*2;cloud.position.set(Math.cos(a)*470,105+(i%3)*22,Math.sin(a)*470);lobbyBackdrop.add(cloud);
+}
+scene.add(lobbyBackdrop);lobbyBackdrop.visible=true;worldDome.visible=false;
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshPhongMaterial({color:0x20b8ed,shininess:100,specular:0xa7e5ff}));sea.rotation.x=-Math.PI/2;sea.position.y=-.4;scene.add(sea);
 const isl=new THREE.Mesh(new THREE.CircleGeometry(352,128),new THREE.MeshStandardMaterial({color:0x82c94f,roughness:1}));isl.rotation.x=-Math.PI/2;isl.position.y=-.04;isl.receiveShadow=true;scene.add(isl);
 const sand=new THREE.Mesh(new THREE.RingGeometry(351,372,128),L(0xf3d99a));sand.rotation.x=-Math.PI/2;sand.position.y=.01;scene.add(sand);
@@ -1291,7 +1311,7 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
     held.rotation.z+=((g.armR ? .18 : 0)-held.rotation.z)*blend;
   }
 }
-function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x9be7ff);cam.fov=45;cam.updateProjectionMatrix()}
+function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0xffc477);worldDome.visible=false;lobbyBackdrop.visible=true;cam.fov=45;cam.updateProjectionMatrix()}
 enterLobby();
 const hats=[
  null,
@@ -2410,7 +2430,7 @@ for(const z of [-10,10]){arenaBox(-8,1.05,z,5,2.1,2.2,arenaMat);arenaBox(8,1.05,
 for(const x of [-30,30])for(const z of [-30,30]){const q=new THREE.Mesh(new THREE.CylinderGeometry(.65,.85,8,8),arenaTrim);q.position.set(x,4,z);duelArena.add(q)}
 duelArena.visible=false;
 // flow
-function start(){toggleInventory(false);hadGamePointerLock=false;showMouseLockPrompt(false);mode='play';duelModeActive=!!M.duel;duelArena.visible=duelModeActive;storm.visible=!duelModeActive;for(const q of loot)if(!q.duelLoot)q.g.visible=!duelModeActive;scene.fog=new THREE.Fog(0xdaf4ff,420,1450);scene.background=new THREE.Color(0x9be7ff);cam.fov=75;cam.updateProjectionMatrix();meG.rotation.set(0,0,0);meG.position.set(0,0,0);window.focus();ph='bus';t=0;hp=100;hpUiValue=100;medkits=0;healT=0;mats=[0,0,0];own=[1,0,0,0,0];backpack=Array(15).fill(null);sid=[0,-1,-1,-1,-1];rar=[0,0,0,0,0];mag=[0,0,0,0,0];res=[0,0,0,0,0];ammoStock=[0,0,0,0,0,0,0,0];wi=0;rlT=0;mi=0;elims=0;bm=false;document.body.classList.add('play');plat.visible=false;bus.visible=!M.training&&!M.duel;busT=0;pitch=.15;yaw=-Math.PI/2;if(M.duel){duelRound=1;duelWins=[0,0];if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}startDuelRound();return}if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;storm.visible=true;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;spawnBots(window.icNetActive?(window.icNetMatchBots||[]).length:(M.training?M.b:11),window.icNetActive?(window.icNetMatchBots||[]):null);if(M.g){wi=giveW(M.g[0],M.g[1])}if(M.training){ph='ground';meG.position.set(0,0,0);toast('TRAINING MODE - 8 BOTS · NO STORM')}
+function start(){toggleInventory(false);hadGamePointerLock=false;showMouseLockPrompt(false);mode='play';lobbyBackdrop.visible=false;worldDome.visible=true;duelModeActive=!!M.duel;duelArena.visible=duelModeActive;storm.visible=!duelModeActive;for(const q of loot)if(!q.duelLoot)q.g.visible=!duelModeActive;scene.fog=new THREE.Fog(0xdaf4ff,420,1450);scene.background=new THREE.Color(0x9be7ff);cam.fov=75;cam.updateProjectionMatrix();meG.rotation.set(0,0,0);meG.position.set(0,0,0);window.focus();ph='bus';t=0;hp=100;hpUiValue=100;medkits=0;healT=0;mats=[0,0,0];own=[1,0,0,0,0];backpack=Array(15).fill(null);sid=[0,-1,-1,-1,-1];rar=[0,0,0,0,0];mag=[0,0,0,0,0];res=[0,0,0,0,0];ammoStock=[0,0,0,0,0,0,0,0];wi=0;rlT=0;mi=0;elims=0;bm=false;document.body.classList.add('play');plat.visible=false;bus.visible=!M.training&&!M.duel;busT=0;pitch=.15;yaw=-Math.PI/2;if(M.duel){duelRound=1;duelWins=[0,0];if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}startDuelRound();return}if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;storm.visible=true;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;spawnBots(window.icNetActive?(window.icNetMatchBots||[]).length:(M.training?M.b:11),window.icNetActive?(window.icNetMatchBots||[]):null);if(M.g){wi=giveW(M.g[0],M.g[1])}if(M.training){ph='ground';meG.position.set(0,0,0);toast('TRAINING MODE - 8 BOTS · NO STORM')}
   $('al').textContent=(window.icNetActive?(window.icNetHumanCount||1):1)+bots.length;toast('PRESS SPACE OR W TO JUMP FROM THE BUS');requestGamePointerLock();if(typeof fit==='function')fit();}
 $('play').onclick=()=>{if(acct&&window.icQueueSelectedMode)window.icQueueSelectedMode()};$('go2').onclick=()=>location.reload();$('focus').onclick=()=>{window.focus();try{$('gl').requestPointerLock()}catch(e){}};
 addEventListener('pointerlockchange',()=>{
