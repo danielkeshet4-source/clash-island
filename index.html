@@ -882,59 +882,46 @@ function buildChickenModel(){
  const featherGeo=(()=>{const g=new THREE.BufferGeometry(),v=[],ix=[],rows=9,cols=4;for(let i=0;i<=rows;i++){const t=.035+i/rows*.93,width=Math.pow(Math.sin(Math.PI*t),.72)*.5;for(let j=0;j<=cols;j++){const u=j/cols*2-1,x=u*width,z=.12*Math.sin(Math.PI*t)*(1-u*u);v.push(x,t-.5,z)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;ix.push(a,b,a+1,b,b+1,a+1)}g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();return g})();
  feather.side=THREE.DoubleSide;featherLight.side=THREE.DoubleSide;featherShade.side=THREE.DoubleSide;
  const featherDrop=(p,m,pos,sc,rz=0,rx=0)=>{const f=new THREE.Mesh(featherGeo,m);f.position.set(...pos);f.scale.set(sc[0]*2,sc[1]*2,sc[2]*2);f.rotation.set(rx,0,rz);f.castShadow=true;f.receiveShadow=true;p.add(f);return f};
- // Athletic chicken silhouette: broad shoulders and defined chest, with a slimmer body depth.
- const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(1.24,1.20,1.12);g.add(torso);
- ball(torso,feather,[0,.30,0],[.55,.73,.36],40);
- // Defined pectorals restore the muscular fighter look without making the torso bulky.
- ball(torso,featherLight,[0,.37,-.252],[.455,.50,.115],40);
- for(const side of [-1,1]){
-  const pec=ball(torso,featherLight,[side*.225,.47,-.365],[.265,.32,.088],36);
-  pec.rotation.z=side*-.10;
- }
- // Defined abdominal muscles: a compact six-pack under the pectorals.
+ // Compact, powerful bird silhouette with a broad chest and rounded belly.
+ const torso=new THREE.Group();torso.position.y=.68;torso.scale.set(1.30,1.27,1.22);g.add(torso);
+ ball(torso,feather,[0,.30,0],[.53,.70,.39],36);
+ ball(torso,featherLight,[0,.38,-.285],[.405,.49,.135],32);
+ // Clearly sculpted pectoral muscles beneath the feather coat.
  for(let row=0;row<3;row++)for(const side of [-1,1]){
-  const ab=ball(torso,featherLight,[side*.115,.12-row*.15,-.322+row*.008],[.115,.112,.058],28);
-  ab.rotation.z=side*-.035;
+  const y=.58-row*.18,x=side*(.17+row*.012);
+  ball(torso,row===1?featherLight:feather,[x,y,-.386],[.185,.125,.052],22);
  }
- // Rounded deltoids and biceps give the wing-arms a powerful fighter silhouette.
- for(const side of [-1,1]){
-  const delt=ball(torso,feather,[side*.455,.58,-.005],[.225,.265,.19],28);
-  delt.rotation.z=side*-.22;
-  const bicep=ball(torso,feather,[side*.485,.30,-.015],[.17,.25,.16],28);
-  bicep.rotation.z=side*-.16;
+ // Layered short feathers give the chest a visible natural plumage rather than a smooth toy surface.
+ for(let row=0;row<5;row++)for(let col=0;col<7;col++){
+  const x=(col-3)*.105+(row%2)*.035,y=.73-row*.145;
+  const z=-.405+Math.abs(x)*.12;
+  featherDrop(torso,(row+col)%4===0?featherShade:featherLight,[x,y,z],[.043,.105,.025],(col-3)*-.10,-.12);
  }
- // Overlapping breast plumage: feather roots sink into the chest so every layer
- // visibly grows from the body instead of hovering as separate decorations.
- for(let row=0;row<5;row++)for(let col=0;col<9;col++){
-  const x=(col-4)*.082+(row%2)*.018,y=.69-row*.125;
-  const nx=x/.57,ny=(y-.30)/.75;
-  const front=-.36*Math.sqrt(Math.max(.12,1-nx*nx-ny*ny));
-  const z=front-.012;
-  featherDrop(torso,(row+col)%7===0?featherShade:featherLight,[x,y,z],[.038,.092,.018],(col-4)*-.035,-.035);
- }
- // Compact feathered wings sit close to the torso; no long rigid side bars.
+ // Long, broad feathered wings hanging down beside the body like the reference.
  const wings=[];
  for(const side of [-1,1]){
-  const w=new THREE.Group();w.position.set(side*.425,.58,.005);torso.add(w);wings.push(w);
-  const shoulder=ball(w,feather,[side*.055,-.08,0],[.23,.41,.18],32);shoulder.rotation.z=side*-.13;
-  // Short overlapping coverts are partially embedded into the shoulder mass.
-  for(let row=0;row<4;row++)for(let i=0;i<6;i++){
-   const x=side*(.015+i*.026),y=-.015-row*.105;
-   featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.135],[.041,.105,.026],side*-.12,-.04);
+  const w=new THREE.Group();w.position.set(side*.43,.57,.015);torso.add(w);wings.push(w);
+  const shoulder=ball(w,feather,[side*.08,-.10,0],[.245,.46,.23],28);shoulder.rotation.z=side*-.16;
+  for(let i=0;i<11;i++){
+   const t=i/10;
+   const f=featherDrop(w,i%3===0?featherShade:featherLight,[side*(.15+t*.13),-.22-t*.085,-.105],[.09,.27,.045],side*-.22,-.10);
+   f.rotation.x=-.10;
   }
-  // Outer flight feathers begin inside the wing base and fan out naturally.
-  for(let i=0;i<9;i++){
-   const t=i/8;
-   const f=featherDrop(w,i%3===0?featherShade:featherLight,[side*(.075+t*.09),-.16-t*.052,-.065],[.047,.17,.024],side*-.15,-.06);
-   f.rotation.x=-.06;
+  for(let row=0;row<3;row++)for(let i=0;i<5;i++){
+   featherDrop(w,(i+row)%4===0?featherShade:featherLight,[side*(.06+i*.045),-.02-row*.17,-.205],[.055,.14,.027],side*-.22,-.08);
   }
  }
  // Dark leather harness: two wide shoulder straps, chest cross straps, stitched edges and metal hardware.
  const strap=(a,b,width=.075)=>{rod(torso,leather,a,b,width);rod(torso,leatherEdge,[a[0]*.92,a[1],a[2]-.012],[b[0]*.92,b[1],b[2]-.012],.012)};
  strap([-.37,.91,-.25],[-.25,-.02,-.35],.075);
  strap([.37,.91,-.25],[.25,-.02,-.35],.075);
- // Removed the two long vertical outer chest rods visible behind the pectoral armor.
- // Keep the diagonal leather harness straps intact.
+ rod(torso,leather,[-.47,.73,-.02],[-.47,.04,-.03],.085);
+ rod(torso,leather,[.47,.73,-.02],[.47,.04,-.03],.085);
+ // Collar hardware and twin bronze rings.
+ for(const side of [-1,1]){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.095,.025,10,24),metal);ring.position.set(side*.13,.91,-.335);ring.rotation.x=Math.PI/2;torso.add(ring);
+  ball(torso,leatherEdge,[side*.13,.91,-.345],[.045,.045,.025],16);
+ }
  // Wide utility belt with hanging leather tail and a solid buckle.
  const belt=new THREE.Mesh(new THREE.BoxGeometry(.91,.17,.12),leather);belt.position.set(0,.02,-.02);torso.add(belt);
  const buckle=new THREE.Mesh(new THREE.BoxGeometry(.22,.15,.055),metal);buckle.position.set(0,.02,-.405);torso.add(buckle);
@@ -952,54 +939,38 @@ function buildChickenModel(){
  for(let i=0;i<6;i++){const f=featherDrop(torso,i%2?featherLight:featherShade,[(i-2.5)*.085,.10,.34],[.085,.25,.075],(i-2.5)*.12,-.45)}
  // Thick neck and oversized fluffy head.
  ball(g,feather,[0,1.56,0],[.27,.38,.25],30);
- const head=new THREE.Group();head.position.set(0,1.96,-.045);head.scale.set(.82,.84,.86);g.add(head);
+ const head=new THREE.Group();head.position.set(0,1.96,-.045);head.scale.set(.76,.78,.80);g.add(head);
  ball(head,feather,[0,0,0],[.445,.435,.39],40);
  // Fine layered face feathers frame the eyes and cheeks.
  for(let row=0;row<4;row++)for(let side of [-1,1]){
   featherDrop(head,row%2?featherLight:featherShade,[side*(.30-row*.022),-.07-row*.09,-.255+row*.02],[.045,.105,.03],side*.22,-.12);
  }
- // Sculpted angry face: recessed sockets, compact eyes and layered brow feathers.
+ // Oversized glossy dark eyes and strong, sharply angled eyebrows.
  for(const side of [-1,1]){
-  const socket=ball(head,featherShade,[side*.158,.075,-.321],[.125,.14,.055],32);
-  socket.rotation.z=side*-.12;
-  ball(head,leather,[side*.158,.075,-.367],[.108,.12,.05],32);
-  ball(head,eye,[side*.158,.078,-.397],[.108,.12,.05],32);
-  ball(head,eyeGlint,[side*.139,.111,-.424],[.024,.028,.012],16);
-  const brow=ball(head,browMat,[side*.16,.205,-.365],[.245,.075,.07],24);
-  brow.rotation.z=side*-.28;
-  // A few short cheek feathers soften the transition from face to neck.
-  for(let i=0;i<3;i++)featherDrop(head,i===1?featherLight:featherShade,[side*(.285+i*.018),-.12-i*.075,-.285],[.035,.075,.022],side*.28,-.10);
+  ball(head,leatherEdge,[side*.165,.065,-.325],[.125,.14,.055],28);
+  ball(head,eye,[side*.165,.075,-.365],[.108,.12,.05],32);
+  ball(head,eyeGlint,[side*.145,.125,-.405],[.024,.028,.012],16);
+  const brow=new THREE.Mesh(new THREE.BoxGeometry(.245,.075,.07),browMat);
+  brow.position.set(side*.165,.245,-.32);brow.rotation.z=side*-.42;brow.castShadow=true;head.add(brow);
  }
- // Open beak with a defined upper ridge, lower mandible and dark mouth opening.
- ball(head,mouthMat,[0,-.174,-.365],[.27,.205,.075],32);
- ball(head,mat(0x713326,.92),[0,-.215,-.403],[.092,.026,.012],24);
- const upperBeak=ball(head,beak,[0,-.105,-.418],[.27,.085,.105],32);
- upperBeak.rotation.z=.015;
- const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.135,.18,5),beak);beakTip.rotation.x=-Math.PI/2;beakTip.position.set(0,-.09,-.49);beakTip.castShadow=true;head.add(beakTip);
- ball(head,beakEdge,[0,-.184,-.431],[.145,.014,.019],24);
- ball(head,beak,[0,-.253,-.402],[.22,.085,.085],28);
- // Tiny nostrils on the upper beak, positioned symmetrically.
- const nostrilMat=mat(0x8b4b16,.9);
- for(const side of [-1,1]){
-  const n=ball(head,nostrilMat,[side*.078,-.085,-.493],[.012,.009,.006],12);
-  n.rotation.z=side*-.2;
+ // Huge open shouting mouth: dark cavity, orange upper beak and a separate lower jaw.
+ const mouth=ball(head,mouthMat,[0,-.205,-.355],[.27,.205,.075],32);
+ const mouthInner=ball(head,mat(0x6b3022,.92),[0,-.29,-.415],[.17,.06,.016],24);
+ const upperBeak=ball(head,beak,[0,-.045,-.425],[.27,.085,.105],28);
+ upperBeak.rotation.z=.02;
+ const beakTip=new THREE.Mesh(new THREE.ConeGeometry(.135,.18,5),beak);beakTip.rotation.x=-Math.PI/2;beakTip.position.set(0,-.09,-.49);head.add(beakTip);
+ ball(head,beakEdge,[0,-.14,-.425],[.25,.03,.04],24);
+ ball(head,beak,[0,-.39,-.40],[.22,.085,.085],28);
+ // Two upright fleshy red comb lobes, with a taller central crest like the reference.
+ for(let i=0;i<2;i++){
+  const c=ball(head,i===0?combLight:comb,[i===0?-.045:.075,.43+(i===0?.10:0),.015],[.085,.22,.075],24);
+  c.rotation.z=i===0?-.10:.12;
  }
- // Full red comb: five rounded lobes over a curved base, not two floating spikes.
- rod(head,comb,[-.19,.355,.015],[.19,.355,.015],.055,.055);
- for(let i=0;i<5;i++){
-  const x=(i-2)*.075,peak=[.12,.19,.22,.18,.11][i];
-  const lobe=ball(head,i%2?comb:combLight,[x,.385+peak*.42,.012],[.064,peak,.066],24);
-  lobe.rotation.z=-x*.42;
- }
- // Paired red wattles under the beak.
- for(const side of [-1,1]){
-  const w=ball(head,comb,[side*.065,-.335,-.285],[.045,.082,.035],20);
-  w.rotation.z=side*-.18;
- }
+ for(const side of [-1,1])ball(head,comb,[side*.115,-.42,-.14],[.065,.12,.06],20);
  // Powerful orange legs, scaly joints, splayed toes and dark claws.
  const legs=[];
  for(const side of [-1,1]){
-  const leg=new THREE.Group();leg.position.set(side*.205,-.02,0);leg.scale.set(1.02,1.06,1.02);g.add(leg);legs.push(leg);
+  const leg=new THREE.Group();leg.position.set(side*.225,-.02,0);leg.scale.set(1.09,1.10,1.08);g.add(leg);legs.push(leg);
   rod(leg,beak,[0,.28,0],[0,-.20,-.015],.075,.06);
   for(let band=0;band<4;band++)rod(leg,beakEdge,[0,.18-band*.085,-.055],[0,.18-band*.085,-.062],.061,.061);
   ball(leg,beak,[0,-.20,-.105],[.12,.075,.20],20);
@@ -1010,10 +981,10 @@ function buildChickenModel(){
   }
   rod(leg,beak,[0,-.20,.015],[0,-.25,.20],.045,.032);
  }
- wings.forEach(w=>w.scale.set(1.18,1.20,1.10));
- // Dense hand plumage is rooted inside the shoulder volume, so feathers move with the wing and never hover outside it.
- for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.075+i*.027),y=-.12-row*.145;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.155],[.038,.135,.018],side*-.16,-.10)}}
- g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;g.userData.plumageMaterials=[feather,featherLight,featherShade];
+ wings.forEach(w=>w.scale.set(1.25,1.26,1.14));
+ // Extra overlapping flight-feather layers create the long, broad wing-arm silhouette from the reference.
+ for(const side of [-1,1]){const w=wings[side===-1?0:1];for(let row=0;row<3;row++)for(let i=0;i<7;i++){const x=side*(.10+i*.035),y=-.16-row*.19;featherDrop(w,(i+row)%5===0?featherShade:featherLight,[x,y,-.245],[.052,.19,.026],side*-.18,-.12)}}
+ g.userData.wings=wings;g.userData.legs=legs;g.userData.head=head;g.userData.torso=torso;
  // Connect the chicken's visible anatomy to the game's shared animation and weapon systems.
  // Without these aliases the hidden rabbit rig moves while the chicken remains rigid.
  g.body=torso;g.head=head;g.arm=wings[0];g.armR=wings[1];g.legL=legs[0];g.legR=legs[1];
@@ -1177,10 +1148,10 @@ const bus=new THREE.Group(),bb=new THREE.Mesh(new THREE.BoxGeometry(6,3,12),L(0x
 const COL=[0xff5c8a,0xb388ff,0x4cc9f0,0xff9f1c,0x06d6a0];
 // lobby
 const LB=new THREE.Vector3(3000,0,3000),lob=new THREE.Group(),plat=lob,fl=[];lob.position.copy(LB);scene.add(lob);
-{lob.add(dome(90,0x8eeaff,0xfff4cb));
+{lob.add(dome(90,0x69d9ff,0xfff1bd));
  const st=[];for(let i=0;i<350;i++){const a=R()*6.28,b=R()*1.3+.1;st.push(Math.cos(a)*Math.cos(b)*85,Math.sin(b)*85,Math.sin(a)*Math.cos(b)*85)}
  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(st,3));lob.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.5,fog:false})));
- const base=new THREE.Mesh(new THREE.CylinderGeometry(3.4,2.2,.8,40),L(0x64b8cf)),top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.2,40),new THREE.MeshLambertMaterial({color:0xb5efff,emissive:0x4a9fbd})),ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.07,8,64),new THREE.MeshBasicMaterial({color:0xffd23f}));
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(3.4,2.2,.8,40),L(0x3987a8)),top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.2,40),new THREE.MeshLambertMaterial({color:0x8bdfff,emissive:0x286080})),ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.07,8,64),new THREE.MeshBasicMaterial({color:0xffd23f}));
  base.position.y=-.5;top.position.y=-.1;ring.rotation.x=Math.PI/2;base.receiveShadow=top.receiveShadow=true;lob.add(base,top,ring);
  const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.2,3,12,24,1,true),new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));beam.position.y=6;lob.add(beam);
  for(let i=0;i<9;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.5+R()*1.1,0),L([0x6a5acd,0xff8a5c,0x4cc9f0][i%3],1));r.userData={d:6+R()*9,h:-1+R()*7};fl.push(r);lob.add(r)}
@@ -3009,19 +2980,7 @@ $('emo').onclick=playShopDance;
 #lk .locker-section .row button.selected{box-shadow:0 0 0 2px #ffd23f,0 0 24px #ffd23f55}
 </style>
 
-<style id="clash-home-sunny-refresh">
-/* Bright, welcoming lobby treatment with readable contrast. */
-.lobby nav{background:linear-gradient(180deg,rgba(32,139,190,.82),rgba(57,174,211,.44),transparent)!important;border-bottom:1px solid rgba(255,255,255,.42);text-shadow:0 2px 8px rgba(8,55,91,.24)}
-.lobby .logo{color:#fff06a!important;text-shadow:0 3px 0 #d88724,0 4px 14px #164a69}
-.lobby .tab{color:#eafaff!important;text-shadow:0 2px 5px #174d70}.lobby .tab.on{color:#fff!important;border-color:#ffe45b!important}
-.lobby .chip{background:linear-gradient(135deg,rgba(18,102,151,.82),rgba(47,166,190,.78))!important;border:1px solid #d8f8ff88;box-shadow:0 6px 18px #15577a33}
-.lobby .pn:not(.locker-panel){background:linear-gradient(145deg,rgba(34,135,177,.91),rgba(43,99,151,.88))!important;border:1px solid #d9f7ff88;box-shadow:0 14px 36px #12496b44}
-.lobby .pn h3{color:#fff06a!important}.lobby .pn p{color:#f1fbff!important}
-#play{background:linear-gradient(135deg,#fff078,#ffbd45)!important;box-shadow:0 6px 0 #d88724,0 12px 28px #804b1c44!important}
-#chooseMode{background:linear-gradient(135deg,#36bde0,#3978d8)!important;border-color:#a9f0ff!important;box-shadow:0 6px 0 #20519d,0 10px 22px #174b7a44!important}
-#partyBtn{background:linear-gradient(135deg,#38d9b0,#159d91)!important;box-shadow:0 6px 0 #087166,0 10px 22px #075c5944!important}
-.me{background:linear-gradient(135deg,rgba(28,116,165,.9),rgba(37,80,137,.9))!important;border:1px solid #d9f7ff66;box-shadow:0 10px 30px #16466b44}
-</style>
+
 </body>
 </html>
 
