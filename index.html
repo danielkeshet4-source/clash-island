@@ -311,6 +311,22 @@ html,body{font-family:Rubik,system-ui,sans-serif}button{transition:background .1
 #ct{top:76px}#tr{right:8px;top:8px}#mm{width:112px;height:112px}#tr .row2{gap:4px}.chip{font-size:10px;padding:5px 7px}#hb{bottom:calc(10px + env(safe-area-inset-bottom,0px))}#slots{gap:4px}.sl{width:clamp(42px,13vw,64px);height:54px;font-size:9px}#bl{left:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}#bl .chip{font-size:8px;padding:5px 6px}#bp{gap:4px}.bs{width:43px;height:40px}#kb{display:none}#tc{top:8px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){#play{animation:none!important}*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
 </style>
+<style id="lobby-click-reliability">
+/* Keep the lobby's visual overlay from intercepting input. */
+.lobby{pointer-events:none!important;isolation:isolate}
+.lobby:before{pointer-events:none!important}
+.lobby>*,
+.lobby button,
+.lobby input,
+.lobby select,
+.lobby [role="button"],
+.lobby [role="menuitem"]{pointer-events:auto!important}
+.lobby nav{z-index:30}
+.lobby button{cursor:pointer;touch-action:manipulation}
+#modeMenu,#partyPanel,#onlineCard,#matchWaitScreen{pointer-events:auto}
+#partyPanel button,#modeMenu button,#matchWaitScreen button{pointer-events:auto!important;position:relative;z-index:2}
+#auth[style*="display: none"]{pointer-events:none!important}
+</style>
 </head>
 <body>
 <div id="inventoryScreen"><div id="inventoryPanel"><h2>BACKPACK</h2><div>YOUR LOADOUT & BACKPACK · PRESS TAB TO CLOSE</div><div class="invgroup">WEAPON SLOTS</div><div id="inventorySlots"></div><div class="invgroup">EXTRA STORAGE · MEDKITS & AMMO ONLY</div><div id="inventoryStorage"></div><div id="inventoryInfo"></div><button id="inventoryClose">CLOSE</button></div></div>
