@@ -1433,8 +1433,7 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
     // Imported chicken is a single mesh: hold the rifle in front of its chest
     // and animate a compact shoulder/recoil pose on the visible model.
     if(rig.externalMesh){
-      const targetY=1.12+bob*.6-kick*.055;
-      rig.externalMesh.position.y+=(targetY-rig.externalMesh.position.y)*blend;
+      // Preserve the locomotion bob from anim(); apply only a brief recoil tilt.
       rig.externalMesh.rotation.x+=(-.025-kick*.10-rig.externalMesh.rotation.x)*blend;
       rig.externalMesh.rotation.z+=(-kick*.045-rig.externalMesh.rotation.z)*blend;
     }else if(rig.wings){
