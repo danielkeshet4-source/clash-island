@@ -1189,7 +1189,10 @@ function buildChickenModel(){
  }
  // Keep the procedural fallback separate; no goggles or glasses on the chicken.
  g.userData.fallbackParts=g.children.slice();
- attachUploadedChickenOBJ(g);
+  // The uploaded chicken-warrior.obj is actually the rabbit OBJ. Never attach it to the chicken rig:
+  // its different face orientation made the fixed chicken eye overlay appear on the side.
+  // Keep the correctly-faced procedural Chicken Warrior until a real chicken model is supplied.
+
  return g;
 }
 function bunnyPlayer(){
@@ -1232,15 +1235,16 @@ function bunnyPlayer(){
   // Rabbit ninja face: huge glossy, extra-cute eyes and a close-fitting cloth bandana.
   const head=new THREE.Group();head.position.set(0,1.83,-.035);g.add(head);g.head=head;
   sphere(head,fur,[0,0,0],[.47,.42,.385],40);
-  // Cleaner, symmetrical rabbit eyes: defined white sclera, blue iris, dark pupil and soft catchlights.
-  const eyeGroup=new THREE.Group();eyeGroup.position.z=.012;head.add(eyeGroup);
+  // Clearly forward-facing rabbit eyes: larger visible whites, vivid blue irises and glossy pupils.
+  // The eye group sits on the front (-Z) surface of the rabbit head, above the bandana.
+  const eyeGroup=new THREE.Group();eyeGroup.position.set(0,.012,-.018);head.add(eyeGroup);
   for(const side of [-1,1]){
-    sphere(eyeGroup,dark,[side*.155,.105,-.355],[.139,.151,.045],36);
-    sphere(eyeGroup,white,[side*.155,.108,-.386],[.119,.132,.037],36);
-    sphere(eyeGroup,iris,[side*.155,.091,-.416],[.079,.096,.026],32);
-    sphere(eyeGroup,dark,[side*.155,.080,-.438],[.047,.062,.018],28);
-    sphere(eyeGroup,white,[side*.132,.137,-.454],[.026,.029,.012],20);
-    sphere(eyeGroup,white,[side*.181,.061,-.452],[.012,.014,.007],16);
+    sphere(eyeGroup,dark,[side*.158,.112,-.350],[.145,.154,.052],40);
+    sphere(eyeGroup,white,[side*.158,.116,-.389],[.126,.137,.044],40);
+    sphere(eyeGroup,iris,[side*.158,.101,-.424],[.086,.103,.032],36);
+    sphere(eyeGroup,dark,[side*.158,.091,-.450],[.052,.069,.022],32);
+    sphere(eyeGroup,white,[side*.130,.151,-.472],[.030,.034,.014],20);
+    sphere(eyeGroup,white,[side*.190,.066,-.468],[.014,.017,.009],16);
   }
   // The navy bandana is projected onto the rabbit's rounded muzzle so it hugs the face.
   const maskShape=new THREE.Shape();
