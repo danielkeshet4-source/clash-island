@@ -1004,7 +1004,7 @@ function char(c,bot){const g=new THREE.Group(),cm=bot?new THREE.MeshStandardMate
 let chickenOBJAssetPromise=null;
 function loadUploadedChickenOBJ(){
  if(!chickenOBJAssetPromise){
-  chickenOBJAssetPromise=fetch('/public/models/chicken-warrior.obj').then(response=>{
+  chickenOBJAssetPromise=fetch('/models/chicken-warrior.obj').then(response=>{
    if(!response.ok)throw new Error('Chicken OBJ request failed: '+response.status);
    return response.text();
   }).then(source=>{
@@ -1026,7 +1026,13 @@ function loadUploadedChickenOBJ(){
    const geometry=new THREE.BufferGeometry();
    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
    geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-   geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
+   geometry.setIndex(indices);
+   geometry.computeBoundingBox();
+   const bounds=geometry.boundingBox;
+   const height=Math.max(.001,bounds.max.y-bounds.min.y);
+   geometry.translate(-(bounds.min.x+bounds.max.x)/2,-bounds.min.y,-(bounds.min.z+bounds.max.z)/2);
+   geometry.scale(2.2/height,2.2/height,2.2/height);
+   geometry.computeVertexNormals();geometry.computeBoundingSphere();
    const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.015,side:THREE.DoubleSide});
    return {geometry,material};
   });
@@ -1034,13 +1040,18 @@ function loadUploadedChickenOBJ(){
  return chickenOBJAssetPromise;
 }
 function attachUploadedChickenOBJ(rig){
+ if(!rig||rig.userData.uploadedModelLoading||rig.userData.uploadedModelReady)return;
+ rig.userData.uploadedModelLoading=true;
  loadUploadedChickenOBJ().then(asset=>{
-  if(rig.userData.uploadedModelReady)return;
-  rig.clear();
+  if(!rig.parent&&rig!==meG?.userData?.chickenRig)return;
   const mesh=new THREE.Mesh(asset.geometry,asset.material);
-  mesh.castShadow=true;mesh.receiveShadow=true;
-  rig.add(mesh);rig.userData.externalMesh=mesh;rig.userData.uploadedModelReady=true;window.__clashChickenOBJInstances=(window.__clashChickenOBJInstances||0)+1;window.__clashChickenOBJVertexCount=asset.geometry.attributes.position.count;window.__clashChickenOBJTriangleCount=asset.geometry.index.count/3;
- }).catch(error=>console.warn('Uploaded Chicken Warrior model unavailable; using built-in fallback',error));
+  mesh.name='UploadedChickenWarrior';mesh.castShadow=true;mesh.receiveShadow=true;
+  rig.add(mesh);rig.userData.externalMesh=mesh;rig.userData.uploadedModelReady=true;rig.userData.uploadedModelLoading=false;
+  (rig.userData.fallbackParts||[]).forEach(part=>{part.visible=false});
+  window.__clashChickenOBJInstances=(window.__clashChickenOBJInstances||0)+1;
+  window.__clashChickenOBJVertexCount=asset.geometry.attributes.position.count;
+  window.__clashChickenOBJTriangleCount=asset.geometry.index.count/3;
+ }).catch(error=>{rig.userData.uploadedModelLoading=false;console.error('Uploaded Chicken Warrior model failed to load; keeping fallback model',error)});
 }
 function buildChickenModel(){
  const g=new THREE.Group();
@@ -1161,6 +1172,7 @@ function buildChickenModel(){
   const rear=rod(leg,beak,[0,-.20,.015],[0,-.27,.235],.052,.034);
   rear.castShadow=true;
  }
+ g.userData.fallbackParts=g.children.slice();
  attachUploadedChickenOBJ(g);
  return g;
 }
