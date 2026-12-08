@@ -1047,21 +1047,9 @@ function attachUploadedChickenOBJ(rig){
   const mesh=new THREE.Mesh(asset.geometry,asset.material);
   mesh.name='UploadedChickenWarrior';mesh.castShadow=true;mesh.receiveShadow=true;
   rig.add(mesh);rig.userData.externalMesh=mesh;rig.userData.uploadedModelReady=true;rig.userData.uploadedModelLoading=false;
-  // Add clean, matched eye details on top of the imported chicken face.
-  if(!rig.userData.chickenEyeOverlay){
-   const eyes=new THREE.Group();eyes.name='ChickenEyeOverlay';
-   const rimMat=new THREE.MeshStandardMaterial({color:0x38251b,roughness:.48});
-   const scleraMat=new THREE.MeshStandardMaterial({color:0xfff8e9,roughness:.34});
-   const irisMat=new THREE.MeshStandardMaterial({color:0x17120f,roughness:.16});
-   const shineMat=new THREE.MeshBasicMaterial({color:0xffffff});
-   for(const side of [-1,1]){
-    const rim=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),rimMat);rim.position.set(side*.132,2.07,-.345);rim.scale.set(.082,.091,.035);eyes.add(rim);
-    const sclera=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),scleraMat);sclera.position.set(side*.132,2.075,-.371);sclera.scale.set(.067,.075,.025);eyes.add(sclera);
-    const iris=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),irisMat);iris.position.set(side*.132,2.073,-.393);iris.scale.set(.047,.057,.018);eyes.add(iris);
-    const glint=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),shineMat);glint.position.set(side*.114,2.101,-.410);glint.scale.set(.014,.017,.008);eyes.add(glint);
-   }
-   rig.add(eyes);rig.userData.chickenEyeOverlay=eyes;
-  }
+  // The imported chicken OBJ already contains its own vertex-painted eyes.
+  // Do not add a second, hard-coded eye pair: that overlay can float off the face
+  // when the OBJ's coordinate/orientation differs from the procedural fallback.
   (rig.userData.fallbackParts||[]).forEach(part=>{part.visible=false});
   window.__clashChickenOBJInstances=(window.__clashChickenOBJInstances||0)+1;
   window.__clashChickenOBJVertexCount=asset.geometry.attributes.position.count;
