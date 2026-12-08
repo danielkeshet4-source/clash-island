@@ -1001,6 +1001,47 @@ function char(c,bot){const g=new THREE.Group(),cm=bot?new THREE.MeshStandardMate
   g.crest=mt(new THREE.Mesh(new THREE.ConeGeometry(.12,.55,5)),0,2.2,.05,new THREE.MeshBasicMaterial({color:0xfff2a0}))}
   g.body=b;if(bot)g.scale.setScalar(1.28+R()*.12);return g}
 
+let chickenOBJAssetPromise=null;
+function loadUploadedChickenOBJ(){
+ if(!chickenOBJAssetPromise){
+  chickenOBJAssetPromise=fetch('/public/models/chicken-warrior.obj').then(response=>{
+   if(!response.ok)throw new Error('Chicken OBJ request failed: '+response.status);
+   return response.text();
+  }).then(source=>{
+   const positions=[],colors=[],indices=[];
+   for(const raw of source.split(/\r?\n/)){
+    const line=raw.trim();
+    if(line.startsWith('v ')){
+     const p=line.split(/\s+/).slice(1).map(Number);
+     if(p.length<3||!p.slice(0,3).every(Number.isFinite))continue;
+     const scale=2.9/80;
+     positions.push(p[0]*scale,p[2]*scale,-p[1]*scale);
+     colors.push(...(p.length>=6?p.slice(3,6).map(v=>Math.max(0,Math.min(1,v))):[1,1,1]));
+    }else if(line.startsWith('f ')){
+     const ids=line.split(/\s+/).slice(1).map(v=>parseInt(v.split('/')[0],10)-1).filter(v=>Number.isInteger(v)&&v>=0);
+     for(let i=1;i<ids.length-1;i++)indices.push(ids[0],ids[i],ids[i+1]);
+    }
+   }
+   if(!positions.length||!indices.length)throw new Error('Chicken OBJ contains no usable mesh');
+   const geometry=new THREE.BufferGeometry();
+   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+   geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
+   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.015,side:THREE.DoubleSide});
+   return {geometry,material};
+  });
+ }
+ return chickenOBJAssetPromise;
+}
+function attachUploadedChickenOBJ(rig){
+ loadUploadedChickenOBJ().then(asset=>{
+  if(rig.userData.uploadedModelReady)return;
+  rig.clear();
+  const mesh=new THREE.Mesh(asset.geometry,asset.material);
+  mesh.castShadow=true;mesh.receiveShadow=true;
+  rig.add(mesh);rig.userData.externalMesh=mesh;rig.userData.uploadedModelReady=true;
+ }).catch(error=>console.warn('Uploaded Chicken Warrior model unavailable; using built-in fallback',error));
+}
 function buildChickenModel(){
  const g=new THREE.Group();
  const mat=(c,r=.88,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
@@ -1120,6 +1161,7 @@ function buildChickenModel(){
   const rear=rod(leg,beak,[0,-.20,.015],[0,-.27,.235],.052,.034);
   rear.castShadow=true;
  }
+ attachUploadedChickenOBJ(g);
  return g;
 }
 function bunnyPlayer(){
@@ -3018,7 +3060,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   $n('partyFindMatch').title='The group leader starts the 20-second matchmaking search.';
   clearParty('Create a group and share its 6-character code with your friends.');
   const oldUpdate=update;
-  update=function(dt){oldUpdate(dt);if(danceUntil>ck()&&mode==='play'){const q=ck(),w=Math.sin(q*12),v=Math.cos(q*12);if(activeDance==='chicken'&&meG.userData.chickenRig){const rig=meG.userData.chickenRig;rig.userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*(.35+Math.abs(w)*.9);wing.rotation.x=Math.sin(q*15+i)*.22});rig.userData.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(q*12+i*Math.PI)*.65});rig.userData.torso.position.y=.72+Math.abs(w)*.10;rig.userData.head.rotation.z=Math.sin(q*8)*.18}else{if(meG.arm){meG.arm.rotation.x=-1.5+v*.5;meG.arm.rotation.z=-.65+w*.35}if(meG.armR){meG.armR.rotation.x=-1.5-v*.5;meG.armR.rotation.z=.65-w*.35}meG.body.rotation.y=Math.sin(q*7)*.22;meG.legL.rotation.x=w*.45;meG.legR.rotation.x=-w*.45}}else if(danceUntil&&danceUntil<=ck())danceUntil=0;if(window.icNetTick)window.icNetTick(dt)};
+  update=function(dt){oldUpdate(dt);if(danceUntil>ck()&&mode==='play'){const q=ck(),w=Math.sin(q*12),v=Math.cos(q*12);if(activeDance==='chicken'&&meG.userData.chickenRig){const rig=meG.userData.chickenRig;rig.userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*(.35+Math.abs(w)*.9);wing.rotation.x=Math.sin(q*15+i)*.22});rig.userData.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(q*12+i*Math.PI)*.65});rig.userData.torso.position.y=.72+Math.abs(w)*.10;rig.userData.head.rotation.z=Math.sin(q*8)*.18;if(rig.userData.externalMesh){const em=rig.userData.externalMesh;em.rotation.z=Math.sin(q*12)*.045;em.rotation.y=Math.sin(q*8)*.08;em.position.y=.06+Math.abs(w)*.08}}else{if(meG.arm){meG.arm.rotation.x=-1.5+v*.5;meG.arm.rotation.z=-.65+w*.35}if(meG.armR){meG.armR.rotation.x=-1.5-v*.5;meG.armR.rotation.z=.65-w*.35}meG.body.rotation.y=Math.sin(q*7)*.22;meG.legL.rotation.x=w*.45;meG.legR.rotation.x=-w*.45}}else if(danceUntil&&danceUntil<=ck()){danceUntil=0;const em=meG.userData.chickenRig&&meG.userData.chickenRig.userData.externalMesh;if(em){em.rotation.set(0,0,0);em.position.y=0}}if(window.icNetTick)window.icNetTick(dt)};
 })();
 
 

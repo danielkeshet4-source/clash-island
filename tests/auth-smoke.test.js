@@ -35,7 +35,14 @@ test('game boots and create-player/login controls work in Chromium', async () =>
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
 
+    let chickenAssetStatus = null;
+    page.on('response', response => {
+      if (response.url().includes('/public/models/chicken-warrior.obj')) chickenAssetStatus = response.status();
+    });
+
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/public/models/chicken-warrior.obj')), null, { timeout: 15000 });
+    assert.equal(chickenAssetStatus, 200, 'uploaded Chicken Warrior OBJ did not load from the game server');
     await page.waitForFunction(() => window.THREE && window.THREE.REVISION === '128', null, { timeout: 15000 });
     await page.locator('#auth').waitFor({ state: 'visible' });
     const startupHandlers = await page.locator('#aT1').evaluate(el => ({ onclickAttached: typeof el.onclick === 'function', disabled: el.disabled }));
