@@ -619,6 +619,22 @@ io.on('connection', socket => {
     emitParty(party);
   });
 
+  // Push equipped skin changes immediately to the active match instead of waiting
+  // for the next movement snapshot. Also keep the party's pre-match profile current.
+  socket.on('updateAppearance', data => {
+    const name = safeName(data && data.name);
+    const appearance = cleanAppearance(data && data.appearance);
+    const party = socket.data.partyCode && parties.get(socket.data.partyCode);
+    const member = party && party.members.get(socket.id);
+    if (member) { member.name = name; member.appearance = appearance; emitParty(party); }
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player) return;
+    player.name = name;
+    player.appearance = appearance;
+    io.to(room.code).emit('playerAppearance', { id: player.id, name: player.name, appearance: player.appearance });
+  });
+
   socket.on('leaveParty', () => removeFromParty(socket));
   socket.on('quickMatch', data => enqueueMatch(socket, data || {}));
   socket.on('cancelQueue', () => cancelQueueForSocket(socket, 'Matchmaking cancelled.'));
