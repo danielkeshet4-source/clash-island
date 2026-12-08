@@ -278,16 +278,23 @@ function assignHumanTeams(tickets, config) {
       continue;
     }
     if (members.length > config.teamSize) {
+      // A party larger than one team must be split into as few balanced teams
+      // as possible. Fill the current team before moving to the next one;
+      // rotating after every member incorrectly put every friend on a separate team.
+      let groupTeamCursor = soloCursor;
       for (const member of members) {
         let chosen = -1;
         for (let tries = 0; tries < teamCount; tries++) {
-          const candidate = (soloCursor + tries) % teamCount;
-          if ((counts[candidate] || 0) < config.teamSize) { chosen = candidate; soloCursor = (candidate + 1) % teamCount; break; }
+          const candidate = (groupTeamCursor + tries) % teamCount;
+          if ((counts[candidate] || 0) < config.teamSize) { chosen = candidate; break; }
         }
         if (chosen < 0) chosen = 0;
-        const localIndex = counts[chosen] || 0; counts[chosen] = localIndex + 1;
+        const localIndex = counts[chosen] || 0;
+        counts[chosen] = localIndex + 1;
         assignments.push({ member, team: chosen, slot: assignments.length, teamSlot: localIndex });
+        groupTeamCursor = counts[chosen] >= config.teamSize ? (chosen + 1) % teamCount : chosen;
       }
+      soloCursor = groupTeamCursor;
       continue;
     }
     let team;
@@ -894,7 +901,11 @@ io.on('connection', socket => {
 });
 
 const port = Number(process.env.PORT || 3000);
-server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
+if (require.main === module) {
+  server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
+}
+
+module.exports = { app, server, io, MODE_CONFIG, assignHumanTeams, createBotRoster };
 
 
 
