@@ -554,8 +554,8 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||mode!=='play')retur
 
 const scene=new THREE.Scene(),vm=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,.1,1100),vmCam=new THREE.PerspectiveCamera(60,1,.05,10);
-const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,alpha:true,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.42;ren.autoClear=false;ren.setClearColor(0x78c8ff,0);
-function fit(){ren.setPixelRatio(Math.min(devicePixelRatio,1.1));ren.setSize(innerWidth,innerHeight);cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix()}addEventListener('resize',fit);fit();{const q=localStorage.getItem('icQuality')||'high';ren.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.65:q==='balanced'?.85:1.1));ren.setSize(innerWidth,innerHeight);}
+const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,alpha:true,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.42;ren.autoClear=false;ren.setClearColor(0x78c8ff,0);
+function fit(){ren.setPixelRatio(Math.min(devicePixelRatio,1.25));ren.setSize(innerWidth,innerHeight);cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix()}addEventListener('resize',fit);fit();{const q=localStorage.getItem('icQuality')||'high';ren.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.65:q==='balanced'?.95:1.25));ren.setSize(innerWidth,innerHeight);}
 scene.add(new THREE.HemisphereLight(0xffffff,0xb6d99b,2.35));
 const fillLight=new THREE.DirectionalLight(0xffffff,1.15);fillLight.position.set(-90,65,70);scene.add(fillLight);
 vm.add(new THREE.HemisphereLight(0xffffff,0x888899,.9));const vl=new THREE.DirectionalLight(0xffffff,.8);vl.position.set(1,2,1);vm.add(vl);
@@ -1033,7 +1033,7 @@ function loadUploadedChickenOBJ(){
    geometry.translate(-(bounds.min.x+bounds.max.x)/2,-bounds.min.y,-(bounds.min.z+bounds.max.z)/2);
    geometry.scale(2.65/height,2.65/height,2.65/height);
    geometry.computeVertexNormals();geometry.computeBoundingSphere();
-   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.015,side:THREE.DoubleSide});
+   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.015,side:THREE.DoubleSide,toneMapped:false});
    return {geometry,material};
   });
  }
