@@ -1381,16 +1381,30 @@ function anim(g,s,phase='ground'){
   // Animate the actual chicken rig instead of the hidden rabbit skeleton.
   const chicken=g.userData.chickenRig;
   if(chicken&&chicken.visible&&chicken.userData.wings&&chicken.userData.legs){
-    const rig=chicken.userData,flap=Math.sin(u.animPhase*1.35);
-    rig.torso.position.y=.68+(air?0:Math.abs(stride)*.045*run);
-    rig.head.rotation.x=(air?-.08:0)+Math.sin(u.animPhase+1)*.025*run;
+    const rig=chicken.userData,flap=Math.sin(u.animPhase*1.35),step=Math.sin(u.animPhase);
+    const jumpLift=phase==='jump'?.13:air?.07:0;
+    const bounce=air?jumpLift:Math.abs(step)*.055*run;
+    rig.torso.position.y=.68+bounce;
+    rig.torso.rotation.x=swimming?-.22:(air?-.10:-.035*run+Math.sin(u.animPhase*2)*.025*run);
+    rig.head.rotation.x=(air?-.10:0)+Math.sin(u.animPhase+1)*.035*run;
+    rig.head.rotation.z=Math.sin(u.animPhase*.7+u.animOffset)*.018*run;
     rig.wings.forEach((wing,i)=>{
       const side=i===0?-1:1;
-      wing.rotation.x=(air?-.22:0)+flap*.10*run;
-      wing.rotation.z=side*(.20+Math.max(0,flap)*.12*run);
+      const gait=step*.30*run;
+      wing.rotation.x=(air?-.38:swimming?-.55:gait)+(flap*.055*run);
+      wing.rotation.z=side*(.16+(air?.20:0)+Math.max(0,flap)*.10*run);
     });
-    rig.legs[0].rotation.x=swimming?Math.sin(u.animPhase*2)*.65:(air?-.5:stride*swing*.72);
-    rig.legs[1].rotation.x=swimming?Math.sin(u.animPhase*2+Math.PI)*.65:(air?-.65:-stride*swing*.72);
+    rig.legs[0].rotation.x=swimming?Math.sin(u.animPhase*2)*.72:(air?-.62:step*swing*.88);
+    rig.legs[1].rotation.x=swimming?Math.sin(u.animPhase*2+Math.PI)*.72:(air?-.78:-step*swing*.88);
+    // The uploaded OBJ is one rigid mesh, so give it a readable whole-body
+    // run/jump/breath cycle while the procedural rig supplies articulated fallback motion.
+    const imported=rig.externalMesh;
+    if(imported){
+      imported.position.y=(air?jumpLift:Math.abs(step)*.045*run)+Math.sin(c*2.1+u.animOffset)*.008;
+      imported.rotation.x=swimming?-.10:(air?-.10:-.025*run);
+      imported.rotation.z=air?Math.sin(c*4+u.animOffset)*.045:Math.sin(u.animPhase)*.025*run;
+      imported.rotation.y=Math.sin(c*1.35+u.animOffset)*.012;
+    }
   }
 }
 // A readable third-person weapon stance: both paws support the weapon,
@@ -1412,6 +1426,30 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
   g.arm.rotation.x+=(leftX-g.arm.rotation.x)*blend;
   g.arm.rotation.z+=(.62-g.arm.rotation.z)*blend;
   if(g.head)g.head.rotation.x+=(-pitch*.16-g.head.rotation.x)*blend;
+  const chicken=g.userData&&g.userData.chickenRig;
+  const chickenActive=!!(chicken&&chicken.visible);
+  if(chickenActive){
+    const rig=chicken.userData;
+    // Imported chicken is a single mesh: hold the rifle in front of its chest
+    // and animate a compact shoulder/recoil pose on the visible model.
+    if(rig.externalMesh){
+      const targetY=1.12+bob*.6-kick*.055;
+      rig.externalMesh.position.y+=(targetY-rig.externalMesh.position.y)*blend;
+      rig.externalMesh.rotation.x+=(-.025-kick*.10-rig.externalMesh.rotation.x)*blend;
+      rig.externalMesh.rotation.z+=(-kick*.045-rig.externalMesh.rotation.z)*blend;
+    }else if(rig.wings){
+      rig.wings[1].rotation.x+=(ready+pitch*.24-kick*.45-rig.wings[1].rotation.x)*blend;
+      rig.wings[1].rotation.z+=(.24-rig.wings[1].rotation.z)*blend;
+      rig.wings[0].rotation.x+=(ready+.12+pitch*.18-kick*.25-rig.wings[0].rotation.x)*blend;
+      rig.wings[0].rotation.z+=(-.24-rig.wings[0].rotation.z)*blend;
+    }
+  }else{
+    g.armR.rotation.x+=(rightX-g.armR.rotation.x)*blend;
+    g.armR.rotation.z+=(-.18-g.armR.rotation.z)*blend;
+    g.arm.rotation.x+=(leftX-g.arm.rotation.x)*blend;
+    g.arm.rotation.z+=(.62-g.arm.rotation.z)*blend;
+    if(g.head)g.head.rotation.x+=(-pitch*.16-g.head.rotation.x)*blend;
+  }
   const held=g.userData&&g.userData.heldWeapon;
   if(held){
     const base=g.userData.heldWeaponBase||new THREE.Vector3(.34,1.13,-.33);
@@ -1419,7 +1457,7 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
     const heldPitch=pitch-rightX+kick*.18;held.rotation.x+=(heldPitch-held.rotation.x)*blend;
     const heldYaw=Number.isFinite(Number(g.userData.heldWeaponYaw))?Number(g.userData.heldWeaponYaw):0;
     held.rotation.y+=(heldYaw-held.rotation.y)*blend;
-    held.rotation.z+=((g.armR ? .18 : 0)-held.rotation.z)*blend;
+    held.rotation.z+=((chickenActive?-.08:.18)-held.rotation.z)*blend;
   }
 }
 // The lobby image is a CSS background behind a transparent WebGL canvas.
@@ -1518,6 +1556,7 @@ function setAvatarHeldWeapon(g,weaponId,tier){
   if(g.userData.heldWeapon){
     const old=g.userData.heldWeapon;
     if(old.parent)old.parent.remove(old);
+    g.userData.heldWeaponParent=null;
     old.traverse(o=>{
       if(o.geometry&&o.geometry.dispose)o.geometry.dispose();
       if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.dispose)m.dispose()}
@@ -1564,7 +1603,14 @@ function setAvatarHeldWeapon(g,weaponId,tier){
     held.position.set(.48,1.02,-.38);
     g.userData.heldWeaponYaw=.08;
   }
-  if(held){const attachTo=(id>=1&&id<=7&&g.armR)?g.armR:g;attachTo.add(held);g.userData.heldWeapon=held;g.userData.heldWeaponBase=held.position.clone()}
+  if(held){
+    const chicken=g.userData&&g.userData.chickenRig;
+    const useChicken=!!(chicken&&chicken.visible&&id>=1&&id<=7);
+    const attachTo=useChicken?chicken:((id>=1&&id<=7&&g.armR)?g.armR:g);
+    if(useChicken){held.position.set(.40,1.12,-.38);held.rotation.set(.05,0,-.08);held.scale.set(.48,.48,.48)}
+    attachTo.add(held);g.userData.heldWeapon=held;g.userData.heldWeaponBase=held.position.clone();
+    g.userData.heldWeaponParent=attachTo;
+  }
   g.userData.heldWeaponSignature=sig;
 }
 var skin=0,hatI=0,curCol=null;const SK=[{n:'NINJA RABBIT',e:'🐰',id:'default'},{n:'CHICKEN WARRIOR',e:'',id:'chicken'}];
@@ -2679,7 +2725,7 @@ function camera(dt){
   if(!F)resolveCameraObstruction(cameraTarget,cameraDesired);
   cam.position.copy(cameraDesired);
   if(F)cam.lookAt(me.x+f.x*20,hy+f.y*20,me.z+f.z*20);else cam.lookAt(me.x+f.x*20+rx,hy+f.y*20,me.z+f.z*20+rz);
-  cr+=((((K.d?1:0)-(K.a?1:0))*-.02)-cr)*Math.min(1,8*dt);if(F)cam.rotation.z+=cr+(dmgT>0?Math.sin(dmgT*40)*.02:0);if(F&&mv)cam.position.y+=Math.sin(ck()*(mv>1?13:9))*(mv>1?.025:.014);else if(F&&ph==='ground')cam.position.y+=Math.sin(ck()*1.7)*.008;const sk=shake;if(sk>0){shake=Math.max(0,sk-dt*3);cam.position.x+=(R()-.5)*sk*.12;cam.position.y+=(R()-.5)*sk*.12}dip=Math.max(0,dip-dt*2.5);cam.position.y-=dip*.18;meG.visible=!F&&!bus.visible;meG.position.copy(me);meG.rotation.y=yaw;meG.arm.rotation.z=0;const swimNow=ph==='ground'&&rivers.some(r=>{let best=1e9;for(let i=0;i<=24;i++){const q=r.curve.getPoint(i/24);best=Math.min(best,Math.hypot(me.x-q.x,me.z-q.z))}return best<r.width*.40});anim(meG,mv,swimNow?'swim':ph);if(swimNow){meG.position.y+=.12+Math.sin(ck()*4)*.045;meG.rotation.x=-.2;}meG.rotation.order='YXZ';const air=ph==='fall'||ph==='glide';lean+=((ph==='fall'?-1.15:air?-.15:0)-lean)*Math.min(1,6*dt);bank+=((air?-((K.d?1:0)-(K.a?1:0))*.35:0)-bank)*Math.min(1,6*dt);meG.rotation.x=lean;meG.rotation.z=bank;meG.scale.y=1-dip*.08;capeAnim(meG,air?2:mv);
+  cr+=((((K.d?1:0)-(K.a?1:0))*-.02)-cr)*Math.min(1,8*dt);if(F)cam.rotation.z+=cr+(dmgT>0?Math.sin(dmgT*40)*.02:0);if(F&&mv)cam.position.y+=Math.sin(ck()*(mv>1?13:9))*(mv>1?.025:.014);else if(F&&ph==='ground')cam.position.y+=Math.sin(ck()*1.7)*.008;const sk=shake;if(sk>0){shake=Math.max(0,sk-dt*3);cam.position.x+=(R()-.5)*sk*.12;cam.position.y+=(R()-.5)*sk*.12}dip=Math.max(0,dip-dt*2.5);cam.position.y-=dip*.18;meG.visible=!F&&!bus.visible;meG.position.copy(me);meG.rotation.y=yaw;meG.arm.rotation.z=0;const swimNow=ph==='ground'&&rivers.some(r=>{let best=1e9;for(let i=0;i<=24;i++){const q=r.curve.getPoint(i/24);best=Math.min(best,Math.hypot(me.x-q.x,me.z-q.z))}return best<r.width*.40});anim(meG,mv,swimNow?'swim':ph);meG.userData.localShootKick=Math.max(0,(meG.userData.localShootKick||0)-dt*9);if(meG.visible&&mode==='play'&&wi>0&&own[wi]&&sid[wi]>=1&&sid[wi]<=7)poseWeaponHolder(meG,sid[wi],pitch,!!ads,meG.userData.localShootKick,dt,mv);if(swimNow){meG.position.y+=.12+Math.sin(ck()*4)*.045;meG.rotation.x=-.2;}meG.rotation.order='YXZ';const air=ph==='fall'||ph==='glide';lean+=((ph==='fall'?-1.15:air?-.15:0)-lean)*Math.min(1,6*dt);bank+=((air?-((K.d?1:0)-(K.a?1:0))*.35:0)-bank)*Math.min(1,6*dt);meG.rotation.x=lean;meG.rotation.z=bank;meG.scale.y=1-dip*.08;capeAnim(meG,air?2:mv);
   // viewmodel
   const showMed=F&&!bm&&own[wi]&&sid[wi]===8,show=F&&!bm&&own[wi]&&sid[wi]!==8&&!((sid[wi]===4||sid[wi]===6)&&ads);vmG.visible=show||showMed;medkitView.visible=showMed;{const hv=$('healv'),tv=showMed&&healT>0?(.55+.2*Math.sin(ck()*6)).toFixed(2):'0';if(hv.dataset.v!==tv){hv.dataset.v=tv;hv.style.opacity=tv}}
   if(showMed){models.forEach(m=>m.visible=false);vmG.position.set(0,0,0);vmG.rotation.set(0,0,0);const use=healT>0;mkAnim(dt,use,use?cl((3.5-healT)/3.5,0,1):0,ck())}
@@ -3062,7 +3108,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     }
   };
   window.icNetHit=(targetId,damage)=>{if(started&&sock&&sock.connected)sock.emit('playerHit',{targetId,damage:Math.min(70,Math.max(1,damage||1))})};
-  window.icNetFire=()=>{if(started&&sock&&sock.connected){const weaponId=Number(sid[wi]);if(!Number.isFinite(weaponId)||weaponId<1||weaponId>7)return;const current=Date.now();if(weaponId===3&&current-lastNetShotAt<190)return;lastNetShotAt=current;const d=dirF(),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw),muzzle={x:me.x+rightX*.4+d.x*.48,y:me.y+1.34+d.y*.48,z:me.z+rightZ*.4+d.z*.48};sock.emit('playerShot',{...muzzle,dx:d.x,dy:d.y,dz:d.z,aimYaw:yaw,aimPitch:pitch,weaponId,weaponTier:Number(rar[wi])||0})}};
+  window.icNetFire=()=>{if(started&&sock&&sock.connected){const weaponId=Number(sid[wi]);if(!Number.isFinite(weaponId)||weaponId<1||weaponId>7)return;const current=Date.now();if(weaponId===3&&current-lastNetShotAt<190)return;lastNetShotAt=current;meG.userData.localShootKick=1;const d=dirF(),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw),muzzle={x:me.x+rightX*.4+d.x*.48,y:me.y+1.34+d.y*.48,z:me.z+rightZ*.4+d.z*.48};sock.emit('playerShot',{...muzzle,dx:d.x,dy:d.y,dz:d.z,aimYaw:yaw,aimPitch:pitch,weaponId,weaponTier:Number(rar[wi])||0})}};
   window.icNetLeave=()=>{
     if(sock&&sock.connected&&roomCode)sock.emit('leaveRoom');
     started=false;roomCode='';netPlayers.forEach((_p,id)=>removeRemote(id));netSeatOffset={x:0,z:0};window.icNetSeatOffset=netSeatOffset;
