@@ -1326,56 +1326,6 @@ function bunnyPlayer(){
   attachUploadedChickenOBJ(g.userData.chickenRig);
   return sh(g);
 }
-const meG=bunnyPlayer();scene.add(meG);const me=new THREE.Vector3();
-const glider=new THREE.Mesh(new THREE.SphereGeometry(2.6,16,8,0,6.28,0,1.2),new THREE.MeshLambertMaterial({color:0xff5c8a,side:THREE.DoubleSide}));glider.position.y=3;glider.visible=false;meG.add(glider);
-const bus=new THREE.Group(),bb=new THREE.Mesh(new THREE.BoxGeometry(6,3,12),L(0x3b82f6)),bl=new THREE.Mesh(new THREE.SphereGeometry(5,16,12),L(0xffd23f));bl.position.y=6;bl.scale.y=1.1;bus.add(bb,bl);bus.visible=false;scene.add(bus);
-const COL=[0xff5c8a,0xb388ff,0x4cc9f0,0xff9f1c,0x06d6a0];
-// lobby
-const LB=new THREE.Vector3(3000,0,3000),lob=new THREE.Group(),plat=lob,fl=[];lob.position.copy(LB);scene.add(lob);
-{lob.add(dome(90,0x1d1560,0xff8a5c));
- const st=[];for(let i=0;i<350;i++){const a=R()*6.28,b=R()*1.3+.1;st.push(Math.cos(a)*Math.cos(b)*85,Math.sin(b)*85,Math.sin(a)*Math.cos(b)*85)}
- const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(st,3));lob.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.5,fog:false})));
- const base=new THREE.Mesh(new THREE.CylinderGeometry(3.4,2.2,.8,40),L(0x2a2470)),top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.2,40),new THREE.MeshLambertMaterial({color:0x4b3fb0,emissive:0x1a1450})),ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.07,8,64),new THREE.MeshBasicMaterial({color:0xffd23f}));
- base.position.y=-.5;top.position.y=-.1;ring.rotation.x=Math.PI/2;base.receiveShadow=top.receiveShadow=true;lob.add(base,top,ring);
- const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.2,3,12,24,1,true),new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));beam.position.y=6;lob.add(beam);
- for(let i=0;i<9;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.5+R()*1.1,0),L([0x6a5acd,0xff8a5c,0x4cc9f0][i%3],1));r.userData={d:6+R()*9,h:-1+R()*7};fl.push(r);lob.add(r)}
- const l1=new THREE.PointLight(0xffb36b,1.3,40),l2=new THREE.PointLight(0x6a7bff,1.2,40);l1.position.set(-4,4,5);l2.position.set(5,3,-4);lob.add(l1,l2)}
-let mv=0,emo=-9,hat=null,gt=0;const ck=()=>performance.now()/1000;
-function anim(g,s,phase='ground'){
-  const c=ck(),u=g.userData;
-  if(u.animPhase===undefined){u.animPhase=R()*Math.PI*2;u.animBlend=0;u.animLast=c;u.animOffset=R()*6}
-  const dt=cl(c-u.animLast,0,.05);u.animLast=c;
-  const moving=cl(s,0,1.5),air=phase==='fall'||phase==='glide'||phase==='jump',target=moving>0?1:0;
-  u.animBlend+=(target-u.animBlend)*(1-Math.exp(-dt*(target?11:7)));
-  const run=u.animBlend,rate=moving>1?15.5:10.5;u.animPhase+=dt*(moving>0?rate:2.0);
-  const stride=Math.sin(u.animPhase),lift=Math.max(0,Math.cos(u.animPhase));
-  const swing=run*(moving>1?.82:.58);
-  // Clear, opposing full-body run cycle with visible foot lift and knee drive.
-  g.legL.rotation.x=air?-.55:stride*swing;g.legR.rotation.x=air?-.75:-stride*swing;
-  g.legL.position.y=.72+(air?.08:Math.max(0,-stride)*.22*run);
-  g.legR.position.y=.72+(air?.08:Math.max(0,stride)*.22*run);
-  g.legL.rotation.z=air?-.08:Math.max(0,-stride)*.07*run;g.legR.rotation.z=air?.08:-Math.max(0,stride)*.07*run;
-  const armSwing=stride*swing*.72;
-  if(g.arm) {g.arm.rotation.x=air?-.9:-armSwing-.12*run;g.arm.rotation.z=air?-.12:-.08*run;}
-  if(g.armR){g.armR.rotation.x=air?-.55:armSwing+.08*run;g.armR.rotation.z=air?.12:.08*run;}
-  g.body.rotation.x=air?-.28:-.13*run+Math.sin(u.animPhase*2)*.035*run;
-  g.body.rotation.z=air?Math.sin(c*4)*.08:Math.sin(u.animPhase)*.055*run;
-  g.body.position.y=.75+(air?0:Math.abs(stride)*.055*run);
-  g.head.rotation.x=air?-.12:Math.sin(u.animPhase+1)*.025*run;
-  if(g.userData.isBunny&&g.ears){g.ears[0].rotation.z=-.08+Math.sin(c*5+u.animOffset)*.045+run*.08;g.ears[1].rotation.z=.08+Math.sin(c*5.4+u.animOffset+1)*.045-run*.08;g.ears[0].rotation.x=Math.sin(c*4.2)*.035;g.ears[1].rotation.x=Math.sin(c*4.6+1)*.035;}
-  const breathe=1+Math.sin(c*2.6+u.animOffset)*.012;g.body.scale.y=breathe;
-  g.userData.animBob=(Math.abs(stride)*.055*run+Math.abs(Math.sin(c*1.7+u.animOffset))*.008);
-}
-function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x1d1560);cam.fov=45;cam.updateProjectionMatrix()}
-enterLobby();
-const hats=[null,()=>{const m=new THREE.Mesh(new THREE.ConeGeometry(.26,.6,8),L(0xff5c8a));m.position.y=2.2;return m},()=>{const g=new THREE.Group(),a=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,12),L(0x3b82f6)),b=new THREE.Mesh(new THREE.BoxGeometry(.5,.04,.4),L(0x2b5fbf));a.position.y=1.95;b.position.set(0,1.87,-.32);g.add(a,b);return g},()=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.32,.26,.25,5),L(0xffc83d));m.position.y=2.05;return m}];
-function setHat(i){if(hat)meG.remove(hat);hat=hats[i]?sh(hats[i]()):null;if(hat)meG.add(hat)}
-var skin=0;const SK=[
- {n:'BUNNY',e:'🐰',c:0x858b94,trim:0xf0eee9,cc:0x858b94}
-];
-function setSkin(i){const k=SK[i];if(!k)return;skin=i;if(meG.skinMaterial)meG.skinMaterial.color.setHex(k.c);if(meG.skinAccentMaterial)meG.skinAccentMaterial.color.setHex(k.trim);$('lk-sk').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('selected',j===i));}
-SK.forEach((k,i)=>{const b=document.createElement('button');b.className='skin-choice';b.innerHTML='<span>'+k.e+'</span><small>'+k.n+'</small>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title=k.n;b.onclick=()=>setSkin(i);$('lk-sk').append(b)});setSkin(0);
-
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
 const glider=new THREE.Mesh(new THREE.SphereGeometry(2.6,16,8,0,6.28,0,1.2),new THREE.MeshLambertMaterial({color:0x183b68,side:THREE.DoubleSide}));glider.position.y=3;glider.visible=false;meG.add(glider);
 const bus=new THREE.Group(),bb=new THREE.Mesh(new THREE.BoxGeometry(6,3,12),L(0x3b82f6)),bl=new THREE.Mesh(new THREE.SphereGeometry(5,16,12),L(0xffd23f));bl.position.y=6;bl.scale.y=1.1;bus.add(bb,bl);bus.visible=false;scene.add(bus);
