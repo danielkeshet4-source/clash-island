@@ -1031,7 +1031,7 @@ function loadUploadedChickenOBJ(){
    const bounds=geometry.boundingBox;
    const height=Math.max(.001,bounds.max.y-bounds.min.y);
    geometry.translate(-(bounds.min.x+bounds.max.x)/2,-bounds.min.y,-(bounds.min.z+bounds.max.z)/2);
-   geometry.scale(2.2/height,2.2/height,2.2/height);
+   geometry.scale(2.65/height,2.65/height,2.65/height);
    geometry.computeVertexNormals();geometry.computeBoundingSphere();
    const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.015,side:THREE.DoubleSide});
    return {geometry,material};
@@ -1172,6 +1172,18 @@ function buildChickenModel(){
   const rear=rod(leg,beak,[0,-.20,.015],[0,-.27,.235],.052,.034);
   rear.castShadow=true;
  }
+ // Keep the chicken at nearly the rabbit's full standing height and add visible pilot glasses.
+ // These glasses are attached to the rig root (not the fallback head), so they remain
+ // visible when the uploaded OBJ replaces the procedural fallback mesh.
+ const glassesMat=mat(0x171b25,.28,.38),lensMat=new THREE.MeshStandardMaterial({color:0x8fdcff,transparent:true,opacity:.22,roughness:.16,metalness:.08});
+ for(const side of [-1,1]){
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.125,.022,10,32),glassesMat);
+  rim.position.set(side*.165,2.04,-.43);rim.castShadow=true;g.add(rim);
+  const lens=new THREE.Mesh(new THREE.CircleGeometry(.105,32),lensMat);
+  lens.position.set(side*.165,2.04,-.432);g.add(lens);
+  rod(g,glassesMat,[side*.275,2.04,-.41],[side*.39,2.01,-.25],.018,.018);
+ }
+ rod(g,glassesMat,[-.045,2.04,-.43],[.045,2.04,-.43],.022,.022);
  g.userData.fallbackParts=g.children.slice();
  attachUploadedChickenOBJ(g);
  return g;
@@ -1320,7 +1332,7 @@ function bunnyPlayer(){
   g.clothingMaterials=[suit,suitLight,pants,pantsSeam,maskMat,seamMat,red];
   g.userData.isBunny=true;
   g.userData.rabbitParts=g.children.slice();
-  g.userData.chickenRig=buildChickenModel();g.userData.chickenRig.scale.setScalar(.76);g.userData.chickenRig.position.y=.04;g.add(g.userData.chickenRig);g.userData.chickenRig.visible=false;
+  g.userData.chickenRig=buildChickenModel();g.userData.chickenRig.scale.setScalar(1);g.userData.chickenRig.position.y=.04;g.add(g.userData.chickenRig);g.userData.chickenRig.visible=false;
   return sh(g);
 }
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
