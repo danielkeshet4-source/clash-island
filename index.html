@@ -1004,7 +1004,7 @@ function char(c,bot){const g=new THREE.Group(),cm=bot?new THREE.MeshStandardMate
 let chickenOBJAssetPromise=null;
 function loadUploadedChickenOBJ(){
  if(!chickenOBJAssetPromise){
-  chickenOBJAssetPromise=fetch('/models/chicken-warrior.obj').then(response=>{
+  chickenOBJAssetPromise=fetch('/public/models/chicken-warrior.obj').then(response=>{
    if(!response.ok)throw new Error('Chicken OBJ request failed: '+response.status);
    return response.text();
   }).then(source=>{
@@ -3060,7 +3060,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   $n('partyFindMatch').title='The group leader starts the 20-second matchmaking search.';
   clearParty('Create a group and share its 6-character code with your friends.');
   const oldUpdate=update;
-  update=function(dt){oldUpdate(dt);if(danceUntil>ck()&&mode==='play'){const q=ck(),w=Math.sin(q*12),v=Math.cos(q*12);if(activeDance==='chicken'&&meG.userData.chickenRig){const rig=meG.userData.chickenRig;rig.userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*(.35+Math.abs(w)*.9);wing.rotation.x=Math.sin(q*15+i)*.22});rig.userData.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(q*12+i*Math.PI)*.65});rig.userData.torso.position.y=.72+Math.abs(w)*.10;rig.userData.head.rotation.z=Math.sin(q*8)*.18}else{if(meG.arm){meG.arm.rotation.x=-1.5+v*.5;meG.arm.rotation.z=-.65+w*.35}if(meG.armR){meG.armR.rotation.x=-1.5-v*.5;meG.armR.rotation.z=.65-w*.35}meG.body.rotation.y=Math.sin(q*7)*.22;meG.legL.rotation.x=w*.45;meG.legR.rotation.x=-w*.45}}else if(danceUntil&&danceUntil<=ck())danceUntil=0;if(window.icNetTick)window.icNetTick(dt)};
+  update=function(dt){oldUpdate(dt);if(danceUntil>ck()&&mode==='play'){const q=ck(),w=Math.sin(q*12),v=Math.cos(q*12);if(activeDance==='chicken'&&meG.userData.chickenRig){const rig=meG.userData.chickenRig;rig.userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*(.35+Math.abs(w)*.9);wing.rotation.x=Math.sin(q*15+i)*.22});rig.userData.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(q*12+i*Math.PI)*.65});rig.userData.torso.position.y=.72+Math.abs(w)*.10;rig.userData.head.rotation.z=Math.sin(q*8)*.18;if(rig.userData.externalMesh){const em=rig.userData.externalMesh;em.rotation.z=Math.sin(q*12)*.045;em.rotation.y=Math.sin(q*8)*.08;em.position.y=.06+Math.abs(w)*.08}}else{if(meG.arm){meG.arm.rotation.x=-1.5+v*.5;meG.arm.rotation.z=-.65+w*.35}if(meG.armR){meG.armR.rotation.x=-1.5-v*.5;meG.armR.rotation.z=.65-w*.35}meG.body.rotation.y=Math.sin(q*7)*.22;meG.legL.rotation.x=w*.45;meG.legR.rotation.x=-w*.45}}else if(danceUntil&&danceUntil<=ck()){danceUntil=0;const em=meG.userData.chickenRig&&meG.userData.chickenRig.userData.externalMesh;if(em){em.rotation.set(0,0,0);em.position.y=0}}if(window.icNetTick)window.icNetTick(dt)};
 })();
 
 
