@@ -43,6 +43,9 @@ test('game boots and create-player/login controls work in Chromium', async () =>
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/public/models/chicken-warrior.obj')), null, { timeout: 15000 });
     assert.equal(chickenAssetStatus, 200, 'uploaded Chicken Warrior OBJ did not load from the game server');
+    await page.waitForFunction(() => window.__clashChickenOBJInstances > 0, null, { timeout: 15000 });
+    const uploadedMeshStats = await page.evaluate(() => ({ instances: window.__clashChickenOBJInstances, vertices: window.__clashChickenOBJVertexCount, triangles: window.__clashChickenOBJTriangleCount }));
+    assert.ok(uploadedMeshStats.vertices >= 14000 && uploadedMeshStats.triangles >= 29000, 'uploaded chicken mesh was not parsed completely: ' + JSON.stringify(uploadedMeshStats));
     await page.waitForFunction(() => window.THREE && window.THREE.REVISION === '128', null, { timeout: 15000 });
     await page.locator('#auth').waitFor({ state: 'visible' });
     const startupHandlers = await page.locator('#aT1').evaluate(el => ({ onclickAttached: typeof el.onclick === 'function', disabled: el.disabled }));

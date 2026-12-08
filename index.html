@@ -1039,7 +1039,7 @@ function attachUploadedChickenOBJ(rig){
   rig.clear();
   const mesh=new THREE.Mesh(asset.geometry,asset.material);
   mesh.castShadow=true;mesh.receiveShadow=true;
-  rig.add(mesh);rig.userData.externalMesh=mesh;rig.userData.uploadedModelReady=true;
+  rig.add(mesh);rig.userData.externalMesh=mesh;rig.userData.uploadedModelReady=true;window.__clashChickenOBJInstances=(window.__clashChickenOBJInstances||0)+1;window.__clashChickenOBJVertexCount=asset.geometry.attributes.position.count;window.__clashChickenOBJTriangleCount=asset.geometry.index.count/3;
  }).catch(error=>console.warn('Uploaded Chicken Warrior model unavailable; using built-in fallback',error));
 }
 function buildChickenModel(){
