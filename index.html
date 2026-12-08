@@ -1195,31 +1195,6 @@ function buildChickenModel(){
 
  return g;
 }
-function attachUploadedRabbitOBJ(rig){
- if(!rig||rig.userData.uploadedRabbitLoading||rig.userData.uploadedRabbitReady)return;
- rig.userData.uploadedRabbitLoading=true;
- loadUploadedChickenOBJ().then(asset=>{
-  // Attach to the rig even if its parent scene has not been assigned yet;
-  // the mesh will follow the rig when it is added to the scene.
-  const mesh=new THREE.Mesh(asset.geometry,asset.material);
-  mesh.name='UploadedNinjaRabbit';mesh.castShadow=true;mesh.receiveShadow=true;
-  rig.add(mesh);
-  rig.userData.uploadedRabbitMesh=mesh;
-  rig.userData.uploadedRabbitReady=true;
-  rig.userData.uploadedRabbitLoading=false;
-  window.__clashRabbitOBJInstances=(window.__clashRabbitOBJInstances||0)+1;
-  window.__clashRabbitOBJVertexCount=asset.geometry.attributes.position.count;
-  window.__clashRabbitOBJTriangleCount=asset.geometry.index.count/3;
-  // This OBJ is the user's newer rabbit skin. Keep it visible and hide only
-  // the procedural rabbit placeholder; never add the chicken eye overlay to it.
-  (rig.userData.rabbitParts||[]).forEach(part=>{part.visible=false});
-  // The uploaded OBJ is a full replacement skin, never an extra layer.
-  mesh.visible=rig.userData.skinId!=='chicken';
- }).catch(error=>{
-  rig.userData.uploadedRabbitLoading=false;
-  console.error('Could not load uploaded rabbit skin:',error);
- });
-}
 function bunnyPlayer(){
   const g=new THREE.Group();
   const fur=new THREE.MeshStandardMaterial({color:0xf0eee9,roughness:.98});
@@ -1366,8 +1341,8 @@ function bunnyPlayer(){
   g.userData.isBunny=true;
   g.userData.rabbitParts=g.children.slice();
   g.userData.chickenRig=buildChickenModel();g.userData.chickenRig.scale.setScalar(1);g.userData.chickenRig.position.y=.04;g.add(g.userData.chickenRig);g.userData.chickenRig.visible=false;
-  // Load the user's uploaded OBJ as the rabbit skin, not as the chicken.
-  attachUploadedRabbitOBJ(g);
+  // Replace only the chicken's procedural fallback with the user's uploaded chicken OBJ.
+  attachUploadedChickenOBJ(g.userData.chickenRig);
   return sh(g);
 }
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
@@ -1552,10 +1527,8 @@ function setAvatarNameTag(g,name){
 function setAvatarSkin(g,id){
  if(!g||!g.userData)return;
  const chicken=id==='chicken';
- const uploadedRabbit=g.userData.uploadedRabbitMesh;
- // Show exactly one complete skin at a time: uploaded OBJ for rabbit, chicken rig for chicken.
- (g.userData.rabbitParts||[]).forEach(part=>{part.visible=!chicken&&!uploadedRabbit});
- if(uploadedRabbit)uploadedRabbit.visible=!chicken;
+ // The ninja rabbit remains its original model. The imported OBJ belongs only to the chicken rig.
+ (g.userData.rabbitParts||[]).forEach(part=>{part.visible=!chicken});
  if(g.userData.chickenRig)g.userData.chickenRig.visible=chicken;
  g.userData.skinId=chicken?'chicken':'default';
  // Keep an equipped third-person weapon attached to the currently visible skin rig.
