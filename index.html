@@ -1525,6 +1525,19 @@ function setAvatarSkin(g,id){
  (g.userData.rabbitParts||[]).forEach(part=>{part.visible=!chicken});
  if(g.userData.chickenRig)g.userData.chickenRig.visible=chicken;
  g.userData.skinId=chicken?'chicken':'default';
+ // Keep an equipped third-person weapon attached to the currently visible skin rig.
+ const held=g.userData.heldWeapon;
+ if(held&&Number(g.userData.heldWeaponSignature?.split(':')[0])>=1&&Number(g.userData.heldWeaponSignature?.split(':')[0])<=7){
+  const parent=chicken?g.userData.chickenRig:g.armR;
+  if(parent&&held.parent!==parent){
+   if(held.parent)held.parent.remove(held);
+   parent.add(held);
+   if(chicken){held.position.set(.40,1.12,-.38);held.scale.set(.48,.48,.48);held.rotation.set(.05,0,-.08)}
+   else{held.position.set(.015,-.48,-.18);held.scale.set(.68,.68,.68);held.rotation.set(0,0,0)}
+   g.userData.heldWeaponBase=held.position.clone();
+   g.userData.heldWeaponParent=parent;
+  }
+ }
 }
 function applyRabbitAppearance(g,appearance,name){
   if(!g)return;
