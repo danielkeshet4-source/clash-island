@@ -1199,13 +1199,17 @@ function attachUploadedRabbitOBJ(rig){
  if(!rig||rig.userData.uploadedRabbitLoading||rig.userData.uploadedRabbitReady)return;
  rig.userData.uploadedRabbitLoading=true;
  loadUploadedChickenOBJ().then(asset=>{
-  if(!rig.parent)return;
+  // Attach to the rig even if its parent scene has not been assigned yet;
+  // the mesh will follow the rig when it is added to the scene.
   const mesh=new THREE.Mesh(asset.geometry,asset.material);
   mesh.name='UploadedNinjaRabbit';mesh.castShadow=true;mesh.receiveShadow=true;
   rig.add(mesh);
   rig.userData.uploadedRabbitMesh=mesh;
   rig.userData.uploadedRabbitReady=true;
   rig.userData.uploadedRabbitLoading=false;
+  window.__clashRabbitOBJInstances=(window.__clashRabbitOBJInstances||0)+1;
+  window.__clashRabbitOBJVertexCount=asset.geometry.attributes.position.count;
+  window.__clashRabbitOBJTriangleCount=asset.geometry.index.count/3;
   // This OBJ is the user's newer rabbit skin. Keep it visible and hide only
   // the procedural rabbit placeholder; never add the chicken eye overlay to it.
   (rig.userData.rabbitParts||[]).forEach(part=>{part.visible=false});
