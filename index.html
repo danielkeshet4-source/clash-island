@@ -1197,17 +1197,16 @@ function buildChickenModel(){
 }
 function bunnyPlayer(){
   const g=new THREE.Group();
-  const fur=new THREE.MeshStandardMaterial({color:0xf0eee9,roughness:.98});
-  const furLight=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.96});
-  const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.96});
-  const innerEar=new THREE.MeshStandardMaterial({color:0xf2a6b8,roughness:.96});
-  const dark=new THREE.MeshStandardMaterial({color:0x111a2b,roughness:.62});
-  const leather=new THREE.MeshStandardMaterial({color:0x382a25,roughness:.76});
-  const suit=new THREE.MeshStandardMaterial({color:0x102b50,roughness:.94});
-  const suitLight=new THREE.MeshStandardMaterial({color:0x1d4773,roughness:.91});
-  const red=new THREE.MeshStandardMaterial({color:0x8e202b,roughness:.9});
+  const fur=new THREE.MeshStandardMaterial({color:0x9299a2,roughness:.94});
+  const furLight=new THREE.MeshStandardMaterial({color:0xb7bdc4,roughness:.96});
+  const white=new THREE.MeshStandardMaterial({color:0xe5e8ec,roughness:.95});
+  const pink=new THREE.MeshStandardMaterial({color:0xd98791,roughness:.75});
+  const dark=new THREE.MeshStandardMaterial({color:0x202638,roughness:.48});
+  const suit=new THREE.MeshStandardMaterial({color:0x173d70,roughness:.82});
+  const suitLight=new THREE.MeshStandardMaterial({color:0x245b91,roughness:.78});
+  const red=new THREE.MeshStandardMaterial({color:0xc83d4b,roughness:.76});
   const gold=new THREE.MeshStandardMaterial({color:0xe9b94f,roughness:.48,metalness:.22});
-  const iris=new THREE.MeshStandardMaterial({color:0x42aaff,roughness:.2,metalness:.02});
+  const iris=new THREE.MeshStandardMaterial({color:0x4c9bd5,roughness:.25});
   const sphere=(parent,mat,pos,scale,seg=28)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(14,Math.floor(seg*.7))),mat);m.position.set(...pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
   const capsule=(parent,mat,a,b,r1,r2=r1)=>{const d=new THREE.Vector3(...b).sub(new THREE.Vector3(...a)),m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),16),mat);m.position.copy(new THREE.Vector3(...a).add(new THREE.Vector3(...b)).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());m.castShadow=true;parent.add(m);return m};
   const box=(parent,mat,pos,size,round=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(...size),mat);m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
@@ -1216,35 +1215,32 @@ function bunnyPlayer(){
   const torso=new THREE.Group();torso.position.y=.75;g.add(torso);g.body=torso;
   sphere(torso,suit,[0,.28,0],[.43,.57,.29],32);
   sphere(torso,suitLight,[0,.43,-.235],[.31,.31,.075],28);
-  // Tailored collar and folded gi lapels.
-  capsule(torso,suitLight,[-.18,.76,-.22],[0,.58,-.31],.075,.075);
-  capsule(torso,suitLight,[.18,.76,-.22],[0,.58,-.31],.075,.075);
-  // Layered gi lapels, leather cross-body harness and a restrained metal crest.
+  // Layered chest panel and subtle ninja crest.
   box(torso,dark,[0,.37,-.292],[.23,.36,.035]);
-  capsule(torso,leather,[-.30,.68,-.285],[.25,.02,-.30],.055,.055);
-  capsule(torso,leather,[.30,.68,-.285],[-.25,.02,-.30],.055,.055);
-  box(torso,leather,[0,.33,-.344],[.12,.14,.035]);
-  sphere(torso,gold,[0,.47,-.365],[.065,.065,.025],20);
+  sphere(torso,gold,[0,.47,-.33],[.075,.075,.025],20);
   // Shoulder guards and upper-arm cloth.
   for(const side of [-1,1]){
     sphere(torso,suitLight,[side*.39,.59,0],[.19,.17,.23],24);
     sphere(torso,dark,[side*.39,.59,-.02],[.12,.115,.19],20);
   }
-  // No waist belt, buckle, sash or utility pouches: keep the ninja outfit clean.
+  // Waist sash, belt and small utility pouch.
+  box(torso,red,[0,-.12,-.015],[.78,.13,.57]);
+  box(torso,gold,[0,-.12,-.305],[.16,.14,.035]);
+  box(torso,dark,[.29,-.18,-.19],[.17,.2,.13]);
+  box(torso,gold,[.29,-.18,-.265],[.09,.09,.025]);
 
   // Rabbit ninja face: huge glossy, extra-cute eyes and a close-fitting cloth bandana.
   const head=new THREE.Group();head.position.set(0,1.83,-.035);g.add(head);g.head=head;
   sphere(head,fur,[0,0,0],[.47,.42,.385],40);
-  // Clearly forward-facing rabbit eyes: larger visible whites, vivid blue irises and glossy pupils.
-  // The eye group sits on the front (-Z) surface of the rabbit head, above the bandana.
-  const eyeGroup=new THREE.Group();eyeGroup.position.set(0,.012,-.018);head.add(eyeGroup);
+  // Wide, rounded eyes with soft white rims, big pupils and multiple catchlights.
+  const eyeGroup=new THREE.Group();eyeGroup.position.z=.014;head.add(eyeGroup);
   for(const side of [-1,1]){
-    sphere(eyeGroup,dark,[side*.158,.112,-.350],[.145,.154,.052],40);
-    sphere(eyeGroup,white,[side*.158,.116,-.389],[.126,.137,.044],40);
-    sphere(eyeGroup,iris,[side*.158,.101,-.424],[.086,.103,.032],36);
-    sphere(eyeGroup,dark,[side*.158,.091,-.450],[.052,.069,.022],32);
-    sphere(eyeGroup,white,[side*.130,.151,-.472],[.030,.034,.014],20);
-    sphere(eyeGroup,white,[side*.190,.066,-.468],[.014,.017,.009],16);
+    sphere(eyeGroup,dark,[side*.155,.105,-.365],[.158,.151,.052],32);
+    sphere(eyeGroup,white,[side*.155,.112,-.402],[.132,.132,.045],32);
+    sphere(eyeGroup,iris,[side*.155,.092,-.438],[.083,.091,.027],28);
+    sphere(eyeGroup,dark,[side*.155,.083,-.458],[.052,.064,.018],24);
+    sphere(eyeGroup,white,[side*.125,.135,-.477],[.033,.034,.014],18);
+    sphere(eyeGroup,white,[side*.185,.055,-.477],[.014,.015,.008],14);
   }
   // The navy bandana is projected onto the rabbit's rounded muzzle so it hugs the face.
   const maskShape=new THREE.Shape();
@@ -1284,20 +1280,14 @@ function bunnyPlayer(){
   }
   // Compact forehead tie, kept behind the expressive eyes.
   sphere(head,red,[0,.285,-.005],[.40,.075,.31],28);
-  const makeBandanaTail=(points,width)=>{
-    const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-    const ribbon=new THREE.Mesh(new THREE.TubeGeometry(curve,22,width,8,false),red);
-    ribbon.castShadow=true;head.add(ribbon);return ribbon;
-  };
-  const tie1=makeBandanaTail([[.34,.28,.02],[.48,.22,.08],[.62,.12,.12],[.76,.17,.10]],.043);
-  const tie2=makeBandanaTail([[.35,.24,.025],[.49,.12,.09],[.64,.015,.13],[.78,.045,.11]],.032);
-  g.bandanaTails=[tie1,tie2];
+  const tie1=capsule(head,red,[.35,.28,.02],[.63,.08,.04],.045,.035);
+  const tie2=capsule(head,red,[.37,.25,.03],[.60,-.045,.04],.038,.028);
   // Long rabbit ears rise through the headband.
   g.ears=[];
   for(const side of [-1,1]){
     const pivot=new THREE.Group();pivot.position.set(side*.205,.31,0);head.add(pivot);
-    const ear=sphere(pivot,furLight,[side*.025,.43,0],[.14,.56,.105],32);ear.rotation.z=side*-.1;
-    const inner=sphere(pivot,innerEar,[side*.025,.445,-.088],[.075,.395,.023],24);inner.rotation.z=side*-.1;
+    const ear=sphere(pivot,fur,[side*.025,.43,0],[.135,.54,.1],28);ear.rotation.z=side*-.1;
+    const inner=sphere(pivot,pink,[side*.025,.445,-.088],[.075,.395,.023],24);inner.rotation.z=side*-.1;
     g.ears.push(pivot);
   }
 
@@ -1306,23 +1296,20 @@ function bunnyPlayer(){
     const pivot=new THREE.Group();pivot.position.set(side*.43,1.34,-.005);g.add(pivot);
     capsule(pivot,suit,[0,-.02,0],[side*.09,-.34,-.015],.145,.115);
     sphere(pivot,suitLight,[side*.09,-.35,-.015],[.13,.14,.13],20);
-    capsule(pivot,leather,[side*.09,-.35,-.015],[side*.105,-.49,-.02],.13,.12);
-    capsule(pivot,gold,[side*.09,-.39,-.025],[side*.105,-.43,-.03],.135,.135);
+    capsule(pivot,red,[side*.09,-.39,-.015],[side*.105,-.48,-.02],.12,.12);
     sphere(pivot,dark,[side*.105,-.55,-.045],[.135,.13,.13],20);
     return pivot;
   };
   g.arm=makeArm(-1);g.armR=makeArm(1);
 
-  // Tailored dark-navy ninja trousers with soft white rabbit paws; no pink fabric.
-  const pants=new THREE.MeshStandardMaterial({color:0x102b50,roughness:.96});
-  const pantsSeam=new THREE.MeshStandardMaterial({color:0x1d4773,roughness:.94});
+  // Fitted ninja trousers, articulated shins and soft split-toe boots.
   const makeLeg=side=>{
     const pivot=new THREE.Group();pivot.position.set(side*.205,.72,0);g.add(pivot);
-    capsule(pivot,pants,[0,.015,.015],[0,-.355,.025],.16,.135);
-    capsule(pivot,pantsSeam,[0,-.12,-.119],[0,-.29,-.112],.012,.012);
-    sphere(pivot,pants,[0,-.355,.02],[.14,.105,.14],24);
-    // White furry paw remains visible below the trouser cuff.
-    sphere(pivot,furLight,[0,-.475,-.105],[.18,.105,.25],28);
+    capsule(pivot,dark,[0,0,0],[0,-.34,.02],.16,.13);
+    capsule(pivot,suitLight,[0,-.12,.015],[0,-.34,.02],.145,.13);
+    sphere(pivot,red,[0,-.37,.01],[.14,.065,.15],20);
+    sphere(pivot,dark,[0,-.49,-.12],[.18,.105,.29],24);
+    box(pivot,red,[0,-.49,-.355],[.12,.045,.025]);
     return pivot;
   };
   g.legL=makeLeg(-1);g.legR=makeLeg(1);
@@ -1335,16 +1322,72 @@ function bunnyPlayer(){
   // Tail remains visible from the back.
   sphere(g,white,[0,.88,.34],[.17,.17,.16],24);
   g.trim={color:{setHex:()=>{}}};g.cape={visible:false};g.crest={visible:false};
-  // Expose every fabric material so the locker color applies to the full outfit,
-  // including the trousers, sleeves, face bandana, headband and bandana tails.
-  g.clothingMaterials=[suit,suitLight,pants,pantsSeam,maskMat,seamMat,red];
+  // Expose the actual ninja suit materials for the lobby's skin/color controls.
+  g.skinMaterial=suit;g.skinAccentMaterial=suitLight;
+
+  // Preserve the previous conversation's Ninja Rabbit as the rabbit rig only.
+  g.clothingMaterials=[suit,suitLight,red,maskMat];
   g.userData.isBunny=true;
   g.userData.rabbitParts=g.children.slice();
-  g.userData.chickenRig=buildChickenModel();g.userData.chickenRig.scale.setScalar(1);g.userData.chickenRig.position.y=.04;g.add(g.userData.chickenRig);g.userData.chickenRig.visible=false;
-  // Replace only the chicken's procedural fallback with the user's uploaded chicken OBJ.
+  g.userData.chickenRig=buildChickenModel();
+  g.userData.chickenRig.scale.setScalar(1);
+  g.userData.chickenRig.position.y=.04;
+  g.add(g.userData.chickenRig);
+  g.userData.chickenRig.visible=false;
+  // The chicken asset stays assigned only to the chicken rig.
   attachUploadedChickenOBJ(g.userData.chickenRig);
   return sh(g);
 }
+const meG=bunnyPlayer();scene.add(meG);const me=new THREE.Vector3();
+const glider=new THREE.Mesh(new THREE.SphereGeometry(2.6,16,8,0,6.28,0,1.2),new THREE.MeshLambertMaterial({color:0xff5c8a,side:THREE.DoubleSide}));glider.position.y=3;glider.visible=false;meG.add(glider);
+const bus=new THREE.Group(),bb=new THREE.Mesh(new THREE.BoxGeometry(6,3,12),L(0x3b82f6)),bl=new THREE.Mesh(new THREE.SphereGeometry(5,16,12),L(0xffd23f));bl.position.y=6;bl.scale.y=1.1;bus.add(bb,bl);bus.visible=false;scene.add(bus);
+const COL=[0xff5c8a,0xb388ff,0x4cc9f0,0xff9f1c,0x06d6a0];
+// lobby
+const LB=new THREE.Vector3(3000,0,3000),lob=new THREE.Group(),plat=lob,fl=[];lob.position.copy(LB);scene.add(lob);
+{lob.add(dome(90,0x1d1560,0xff8a5c));
+ const st=[];for(let i=0;i<350;i++){const a=R()*6.28,b=R()*1.3+.1;st.push(Math.cos(a)*Math.cos(b)*85,Math.sin(b)*85,Math.sin(a)*Math.cos(b)*85)}
+ const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(st,3));lob.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.5,fog:false})));
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(3.4,2.2,.8,40),L(0x2a2470)),top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.2,40),new THREE.MeshLambertMaterial({color:0x4b3fb0,emissive:0x1a1450})),ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.07,8,64),new THREE.MeshBasicMaterial({color:0xffd23f}));
+ base.position.y=-.5;top.position.y=-.1;ring.rotation.x=Math.PI/2;base.receiveShadow=top.receiveShadow=true;lob.add(base,top,ring);
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.2,3,12,24,1,true),new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));beam.position.y=6;lob.add(beam);
+ for(let i=0;i<9;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.5+R()*1.1,0),L([0x6a5acd,0xff8a5c,0x4cc9f0][i%3],1));r.userData={d:6+R()*9,h:-1+R()*7};fl.push(r);lob.add(r)}
+ const l1=new THREE.PointLight(0xffb36b,1.3,40),l2=new THREE.PointLight(0x6a7bff,1.2,40);l1.position.set(-4,4,5);l2.position.set(5,3,-4);lob.add(l1,l2)}
+let mv=0,emo=-9,hat=null,gt=0;const ck=()=>performance.now()/1000;
+function anim(g,s,phase='ground'){
+  const c=ck(),u=g.userData;
+  if(u.animPhase===undefined){u.animPhase=R()*Math.PI*2;u.animBlend=0;u.animLast=c;u.animOffset=R()*6}
+  const dt=cl(c-u.animLast,0,.05);u.animLast=c;
+  const moving=cl(s,0,1.5),air=phase==='fall'||phase==='glide'||phase==='jump',target=moving>0?1:0;
+  u.animBlend+=(target-u.animBlend)*(1-Math.exp(-dt*(target?11:7)));
+  const run=u.animBlend,rate=moving>1?15.5:10.5;u.animPhase+=dt*(moving>0?rate:2.0);
+  const stride=Math.sin(u.animPhase),lift=Math.max(0,Math.cos(u.animPhase));
+  const swing=run*(moving>1?.82:.58);
+  // Clear, opposing full-body run cycle with visible foot lift and knee drive.
+  g.legL.rotation.x=air?-.55:stride*swing;g.legR.rotation.x=air?-.75:-stride*swing;
+  g.legL.position.y=.72+(air?.08:Math.max(0,-stride)*.22*run);
+  g.legR.position.y=.72+(air?.08:Math.max(0,stride)*.22*run);
+  g.legL.rotation.z=air?-.08:Math.max(0,-stride)*.07*run;g.legR.rotation.z=air?.08:-Math.max(0,stride)*.07*run;
+  const armSwing=stride*swing*.72;
+  if(g.arm) {g.arm.rotation.x=air?-.9:-armSwing-.12*run;g.arm.rotation.z=air?-.12:-.08*run;}
+  if(g.armR){g.armR.rotation.x=air?-.55:armSwing+.08*run;g.armR.rotation.z=air?.12:.08*run;}
+  g.body.rotation.x=air?-.28:-.13*run+Math.sin(u.animPhase*2)*.035*run;
+  g.body.rotation.z=air?Math.sin(c*4)*.08:Math.sin(u.animPhase)*.055*run;
+  g.body.position.y=.75+(air?0:Math.abs(stride)*.055*run);
+  g.head.rotation.x=air?-.12:Math.sin(u.animPhase+1)*.025*run;
+  if(g.userData.isBunny&&g.ears){g.ears[0].rotation.z=-.08+Math.sin(c*5+u.animOffset)*.045+run*.08;g.ears[1].rotation.z=.08+Math.sin(c*5.4+u.animOffset+1)*.045-run*.08;g.ears[0].rotation.x=Math.sin(c*4.2)*.035;g.ears[1].rotation.x=Math.sin(c*4.6+1)*.035;}
+  const breathe=1+Math.sin(c*2.6+u.animOffset)*.012;g.body.scale.y=breathe;
+  g.userData.animBob=(Math.abs(stride)*.055*run+Math.abs(Math.sin(c*1.7+u.animOffset))*.008);
+}
+function enterLobby(){scene.fog=null;scene.background=new THREE.Color(0x1d1560);cam.fov=45;cam.updateProjectionMatrix()}
+enterLobby();
+const hats=[null,()=>{const m=new THREE.Mesh(new THREE.ConeGeometry(.26,.6,8),L(0xff5c8a));m.position.y=2.2;return m},()=>{const g=new THREE.Group(),a=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,12),L(0x3b82f6)),b=new THREE.Mesh(new THREE.BoxGeometry(.5,.04,.4),L(0x2b5fbf));a.position.y=1.95;b.position.set(0,1.87,-.32);g.add(a,b);return g},()=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.32,.26,.25,5),L(0xffc83d));m.position.y=2.05;return m}];
+function setHat(i){if(hat)meG.remove(hat);hat=hats[i]?sh(hats[i]()):null;if(hat)meG.add(hat)}
+var skin=0;const SK=[
+ {n:'BUNNY',e:'🐰',c:0x858b94,trim:0xf0eee9,cc:0x858b94}
+];
+function setSkin(i){const k=SK[i];if(!k)return;skin=i;if(meG.skinMaterial)meG.skinMaterial.color.setHex(k.c);if(meG.skinAccentMaterial)meG.skinAccentMaterial.color.setHex(k.trim);$('lk-sk').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('selected',j===i));}
+SK.forEach((k,i)=>{const b=document.createElement('button');b.className='skin-choice';b.innerHTML='<span>'+k.e+'</span><small>'+k.n+'</small>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title=k.n;b.onclick=()=>setSkin(i);$('lk-sk').append(b)});setSkin(0);
+
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
 const glider=new THREE.Mesh(new THREE.SphereGeometry(2.6,16,8,0,6.28,0,1.2),new THREE.MeshLambertMaterial({color:0x183b68,side:THREE.DoubleSide}));glider.position.y=3;glider.visible=false;meG.add(glider);
 const bus=new THREE.Group(),bb=new THREE.Mesh(new THREE.BoxGeometry(6,3,12),L(0x3b82f6)),bl=new THREE.Mesh(new THREE.SphereGeometry(5,16,12),L(0xffd23f));bl.position.y=6;bl.scale.y=1.1;bus.add(bb,bl);bus.visible=false;scene.add(bus);
