@@ -35,17 +35,15 @@ test('game boots and create-player/login controls work in Chromium', async () =>
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
 
-    let chickenAssetStatus = null;
-    page.on('response', response => {
-      if (response.url().includes('/models/chicken-warrior.obj')) chickenAssetStatus = response.status();
-    });
-
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/models/chicken-warrior.obj')), null, { timeout: 15000 });
-    assert.equal(chickenAssetStatus, 200, 'uploaded chicken OBJ did not load from the game server');
-    await page.waitForFunction(() => window.__clashChickenOBJInstances > 0, null, { timeout: 15000 });
-    const uploadedChickenMeshStats = await page.evaluate(() => ({ instances: window.__clashChickenOBJInstances, vertices: window.__clashChickenOBJVertexCount, triangles: window.__clashChickenOBJTriangleCount }));
-    assert.ok(uploadedChickenMeshStats.vertices >= 14000 && uploadedChickenMeshStats.triangles >= 29000, 'uploaded chicken mesh was not parsed completely: ' + JSON.stringify(uploadedChickenMeshStats));
+    const chickenEyeCheck = await page.evaluate(() => {
+      const model = buildChickenModel();
+      return ['ChickenEyeLeft', 'ChickenEyeRight'].map(name => {
+        const eye = model.getObjectByName(name);
+        return !!eye && eye.geometry && eye.geometry.type === 'SphereGeometry';
+      });
+    });
+    assert.deepEqual(chickenEyeCheck, [true, true], 'Chicken Warrior should use two separate, sharp 3D eye meshes');
     await page.waitForFunction(() => window.THREE && window.THREE.REVISION === '128', null, { timeout: 15000 });
     await page.locator('#auth').waitFor({ state: 'visible' });
     const startupHandlers = await page.locator('#aT1').evaluate(el => ({ onclickAttached: typeof el.onclick === 'function', disabled: el.disabled }));

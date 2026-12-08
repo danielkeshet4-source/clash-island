@@ -1131,8 +1131,10 @@ function buildChickenModel(){
  // Oversized glossy dark eyes and strong, sharply angled eyebrows.
  for(const side of [-1,1]){
   ball(head,leatherEdge,[side*.165,.065,-.325],[.125,.14,.055],28);
-  ball(head,eye,[side*.165,.075,-.365],[.108,.12,.05],32);
-  ball(head,eyeGlint,[side*.145,.125,-.405],[.024,.028,.012],16);
+  const pupil=ball(head,eye,[side*.165,.075,-.365],[.108,.12,.05],32);
+  pupil.name=side<0?'ChickenEyeLeft':'ChickenEyeRight';
+  const glint=ball(head,eyeGlint,[side*.145,.125,-.405],[.024,.028,.012],16);
+  glint.name=side<0?'ChickenEyeGlintLeft':'ChickenEyeGlintRight';
   const brow=new THREE.Mesh(new THREE.BoxGeometry(.245,.075,.07),browMat);
   brow.position.set(side*.165,.245,-.32);brow.rotation.z=side*-.42;brow.castShadow=true;head.add(brow);
  }
@@ -2773,7 +2775,7 @@ $('aT1').addEventListener('pointerdown',e=>{e.stopPropagation();activateAuthTab(
 $('aT0').onclick=()=>activateAuthTab(0);$('aT1').onclick=()=>activateAuthTab(1);
 const NA=['Swift','Brave','Lucky','Neon','Shadow','Turbo','Frosty','Blazing','Sneaky','Mighty','Cosmic','Wild'],NB=['Falcon','Panda','Ninja','Comet','Viper','Otter','Rocket','Wolf','Tiger','Pirate','Lynx','Shark'];
 $('adice').onclick=()=>{const U=users();let n;for(let i=0;i<60;i++){n=NA[R()*NA.length|0]+NB[R()*NB.length|0]+(10+(R()*90|0));if(!U[nkey(n)])break}$('an').value=n;setAM(0);amsg('');$('ap').focus()};
-function saveCos(){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.skin=skin;u.color=curCol;u.hat=hatI;u.back=backI;u.dance=activeDance;u.mode=Math.max(0,MD.indexOf(M));saveUsers(U);if(window.icSyncPartyAppearance)window.icSyncPartyAppearance()}
+function saveCos(){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.skin=skin;u.color=curCol;u.hat=hatI;u.back=backI;u.dance=activeDance;u.mode=Math.max(0,MD.indexOf(M));saveUsers(U);if(window.icSyncPartyAppearance)window.icSyncPartyAppearance();if(window.icSyncAppearance)window.icSyncAppearance()}
 function bumpStats(win){if(!acct)return;const U=users(),u=U[acct];if(!u)return;u.games=(u.games||0)+1;if(win){u.wins=(u.wins||0)+1;u.kbucks=(u.kbucks||0)+10}u.elims=(u.elims||0)+elims;saveUsers(U);showStats(u)}
 function showStats(u){$('pname').textContent=u.name;$('pstat').textContent=(u.wins||0)+' wins / '+(u.games||0)+' games / '+(u.elims||0)+' elims';const balance=$('kbucksBalance');if(balance)balance.textContent=String(Number(u.kbucks)||0)}
 function applyAcct(){const u=users()[acct];if(!u)return;showStats(u);setAvatarNameTag(meG,u.name||'PLAYER');setSkin(u.skin||0);if(u.color){setCol(u.color);curCol=u.color}setHat(u.hat||0);setBack(u.back||0);if(typeof activeDance!=='undefined'&&Array.isArray(u.ownedDances)&&u.ownedDances.includes(u.dance))activeDance=u.dance;
@@ -2823,6 +2825,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     mats:Array.isArray(mats)?mats.slice(0,3):[0,0,0]
   });
   window.icSyncPartyAppearance=()=>{if(sock&&sock.connected&&partyCode)sock.emit('updatePartyAppearance',{name:playerName(),appearance:playerAppearance()})};
+  window.icSyncAppearance=()=>{if(sock&&sock.connected&&started)sock.emit('updateAppearance',{name:playerName(),appearance:playerAppearance()})};
   const status=(message,bad=false)=>{
     const p=$n('partyStatus');if(p&&partyPanel.classList.contains('show')){p.textContent=message;p.style.color=bad?'#ff9a9a':'#d2dcf6'}
   };
@@ -2967,6 +2970,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     });
     sock.on('playerRoster',applyRemoteRoster);
     sock.on('playerState',applyRemoteState);
+    sock.on('playerAppearance',d=>{if(!d||!d.id||d.id===sock.id)return;const remote=netPlayers.get(d.id);if(remote)applyRabbitAppearance(remote.mesh,d.appearance,d.name||'PLAYER')});
     sock.on('lootDropped',spawnExactLootDrop);
     sock.on('playerLeft',d=>{
       if(aliveHumans.has(d.id)){aliveHumans.delete(d.id);window.icNetAliveHumanCount=aliveHumans.size;window.icNetAliveHumanTeams=[...aliveHumans.values()];}
