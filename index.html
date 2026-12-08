@@ -1322,8 +1322,9 @@ function bunnyPlayer(){
   g.userData.chickenRig.position.y=.04;
   g.add(g.userData.chickenRig);
   g.userData.chickenRig.visible=false;
-  // The chicken asset stays assigned only to the chicken rig.
-  attachUploadedChickenOBJ(g.userData.chickenRig);
+  // Use the correctly-oriented procedural Chicken Warrior for now. Its eyes are
+  // clean, separate high-resolution meshes; the imported OBJ has blurry painted eyes.
+  // Do not attach the low-clarity OBJ over this model.
   return sh(g);
 }
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
