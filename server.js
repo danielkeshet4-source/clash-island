@@ -25,6 +25,8 @@ const io = new Server(server, {
 
 // The game files (index.html, server.js, package.json) live in the repository root.
 app.use(express.static(__dirname));
+// Serve uploaded 3D character assets from a stable root URL.
+app.use('/models', express.static(path.join(__dirname, 'public', 'models'), { fallthrough: false }));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-online' }));
 
