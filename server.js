@@ -14,6 +14,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
 const server = http.createServer(app);
@@ -22,6 +23,21 @@ const io = new Server(server, {
   pingInterval: 25000,
   pingTimeout: 20000
 });
+
+
+// Admin dashboard API: allow only the configured dashboard origin and require a server-side secret.
+app.use('/admin/api', (req, res, next) => {
+  const origin = req.get('origin');
+  const allowed = String(process.env.ADMIN_ORIGIN || '').split(',').map(v => v.trim()).filter(Boolean);
+  if (origin && !allowed.includes(origin)) return res.status(403).json({ ok: false, error: 'Origin not allowed' });
+  if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+app.use(express.json({ limit: '32kb' }));
 
 // The game files (index.html, server.js, package.json) live in the repository root.
 app.use(express.static(__dirname));
@@ -38,6 +54,41 @@ const rooms = new Map();
 const parties = new Map();
 const queues = new Map();
 const now = () => Date.now();
+
+function requireAdmin(req, res, next) {
+  const configured = String(process.env.ADMIN_TOKEN || '');
+  const supplied = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (configured.length < 32) return res.status(503).json({ ok: false, error: 'Admin access is not configured on the game server' });
+  const expected = Buffer.from(configured);
+  const actual = Buffer.from(supplied);
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+    return res.status(401).json({ ok: false, error: 'Invalid admin token' });
+  }
+  next();
+}
+app.get('/admin/api/status', requireAdmin, (_req, res) => {
+  const players = [];
+  for (const room of rooms.values()) {
+    for (const player of room.players.values()) {
+      players.push({ id: player.id, name: player.name, mode: modeConfig(room.mode)?.name || 'UNKNOWN', room: room.code });
+    }
+  }
+  res.json({
+    ok: true,
+    service: 'clash-island-online',
+    onlinePlayers: players.length,
+    activeMatches: [...rooms.values()].filter(room => room.started).length,
+    rooms: [...rooms.values()].map(room => ({ code: room.code, mode: modeConfig(room.mode)?.name || 'UNKNOWN', players: room.players.size, bots: room.bots.length })),
+    players
+  });
+});
+app.post('/admin/api/announcement', requireAdmin, (req, res) => {
+  const message = String(req.body && req.body.message || '').replace(/[<>]/g, '').trim().slice(0, 180);
+  if (!message) return res.status(400).json({ ok: false, error: 'Announcement text is required' });
+  io.emit('serverNotice', { message });
+  res.json({ ok: true, sent: true });
+});
+
 
 // Mode IDs match the game mode picker in index.html.
 const MODE_CONFIG = {
