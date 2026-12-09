@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clash Island • Control Center</title>
+<style>
+:root{--bg:#090d18;--panel:#111827;--panel2:#151f31;--line:#26354d;--muted:#8fa1bb;--text:#eef4ff;--cyan:#5de1f2;--violet:#9b8cff;--green:#6de3b0;--red:#ff7189}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -20%,#26366a 0,transparent 42%),radial-gradient(ellipse at 0% 80%,#102b3d 0,transparent 40%),var(--bg);color:var(--text);font:15px Inter,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+button,input,textarea{font:inherit}button{cursor:pointer}.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}.side{border-left:1px solid var(--line);background:#0b1220d9;padding:24px 16px;display:flex;flex-direction:column;gap:24px}.brand{display:flex;align-items:center;gap:12px;padding:4px 8px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;color:#08101d;font-weight:1000;font-size:19px;box-shadow:0 8px 30px #5de1f233}.brand strong{display:block;letter-spacing:.4px}.brand small{color:var(--muted)}.navlabel{font-size:11px;color:#71839e;padding:0 12px;margin-bottom:-12px;letter-spacing:1.3px}.nav{display:grid;gap:6px}.nav button{border:1px solid transparent;background:transparent;color:#aab9ce;text-align:right;padding:12px;border-radius:12px;display:flex;gap:12px;align-items:center}.nav button.active,.nav button:hover{background:#19273a;border-color:#30435f;color:white}.nav .ico{width:22px;text-align:center;font-size:17px}.sidebottom{margin-top:auto;border:1px solid var(--line);background:#111b2a;border-radius:14px;padding:14px}.user{display:flex;gap:10px;align-items:center}.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#ffc66d,#f27a9b);display:grid;place-items:center;color:#1b1720;font-weight:900}.user small{display:block;color:var(--muted);font-size:11px}.main{padding:28px clamp(18px,3vw,44px);max-width:1600px;width:100%;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}.eyebrow{color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:1.8px}.top h1{font-size:clamp(25px,3vw,36px);margin:5px 0}.sub{color:var(--muted);margin:0}.status{border:1px solid #275447;background:#102a27;color:var(--green);border-radius:99px;padding:9px 13px;font-size:12px;white-space:nowrap}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}.stat,.panel{background:linear-gradient(145deg,#151f30ed,#101827ed);border:1px solid var(--line);border-radius:18px;box-shadow:0 16px 45px #0002}.stat{padding:17px}.stathead{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}.stat b{display:block;font-size:27px;margin:10px 0 4px}.stat small{color:var(--green)}.content{display:grid;grid-template-columns:1.3fr .7fr;gap:16px}.panel{padding:20px}.panelhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.panel h2{font-size:17px;margin:0}.muted{color:var(--muted);font-size:12px}.btn{border:1px solid #3c5473;background:#1b2b43;color:white;border-radius:11px;padding:10px 14px;font-weight:700}.btn.primary{background:linear-gradient(110deg,#35bfd1,#8375ed);border:0;color:#07121d}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.ghost{background:#111c2d}.quick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.quick button{padding:15px;text-align:right;border:1px solid var(--line);background:#111d2d;color:white;border-radius:13px}.quick button span{display:block;color:var(--muted);font-size:11px;margin-top:5px}.activity{display:grid;gap:13px}.event{display:flex;gap:11px;align-items:center;font-size:13px}.dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px #5de1f2}.event small{display:block;color:var(--muted);margin-top:3px}.section{display:none}.section.active{display:block}.studio{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(360px,1.2fr);gap:16px}.drop{border:1px dashed #526989;background:#0d1726;border-radius:15px;min-height:210px;display:grid;place-items:center;text-align:center;padding:20px;position:relative;overflow:hidden}.drop.drag{border-color:var(--cyan);background:#122c3a}.drop input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.drop img{max-width:100%;max-height:250px;object-fit:contain;border-radius:10px}.uploadicon{font-size:35px;margin-bottom:8px}.field{display:grid;gap:7px;margin:15px 0}.field label{font-size:12px;color:#a9bad0}.field input,.field textarea{width:100%;background:#0a1321;border:1px solid var(--line);border-radius:10px;color:white;padding:11px;outline:none}.field textarea{min-height:76px;resize:vertical}.viewer{min-height:420px;background:radial-gradient(ellipse at 50% 35%,#233b59,#0a1220 65%);border:1px solid var(--line);border-radius:15px;overflow:hidden;position:relative;display:grid;place-items:center}.viewer canvas{width:100%;height:100%;position:absolute;inset:0}.placeholder{text-align:center;color:#9fb0c8;z-index:1;pointer-events:none}.placeholder .orb{width:140px;height:140px;border-radius:50%;margin:0 auto 18px;background:radial-gradient(circle at 35% 30%,#a6f2ff,#5d74bd 35%,#20294b 72%);box-shadow:0 0 80px #5de1f255;opacity:.6}.viewerbar{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;z-index:2;pointer-events:none}.tag{background:#0b1322d9;border:1px solid #354660;color:#b8c9df;border-radius:8px;padding:7px 9px;font-size:10px}.notice{padding:12px;border:1px solid #68542c;background:#2b2414;color:#f4d99d;border-radius:12px;font-size:12px;line-height:1.6;margin-top:12px}.progress{height:6px;background:#202e43;border-radius:9px;overflow:hidden;margin:12px 0}.progress i{display:block;width:0;height:100%;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .2s}.skinlist{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.skin{background:#101b2b;border:1px solid var(--line);border-radius:14px;padding:12px}.skin .thumb{height:115px;border-radius:10px;background:linear-gradient(140deg,#233c5a,#121a2a);display:grid;place-items:center;font-size:34px;margin-bottom:10px}.skin strong{font-size:13px}.skin small{display:block;color:var(--muted);margin-top:5px}.empty{padding:40px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px;grid-column:1/-1}.mobilemenu{display:none}
+@media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}.content{grid-template-columns:1fr}.studio{grid-template-columns:1fr}.viewer{min-height:350px}}
+@media(max-width:680px){.app{grid-template-columns:1fr}.side{border-left:0;border-bottom:1px solid var(--line);padding:12px;gap:10px}.brand{padding:0}.navlabel,.sidebottom{display:none}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;padding:9px}.main{padding:20px 14px}.top{align-items:flex-start}.status{font-size:10px}.grid{gap:9px}.stat{padding:13px}.stat b{font-size:22px}.skinlist{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+ <div class="brand"><div class="logo">CI</div><div><strong>CLASH ISLAND</strong><small>CONTROL CENTER</small></div></div>
+ <div class="navlabel">WORKSPACE</div>
+ <nav class="nav">
+  <button class="active" data-page="overview"><span class="ico">▦</span>סקירה כללית</button>
+  <button data-page="studio"><span class="ico">✧</span>AI Character Studio</button>
+  <button data-page="skins"><span class="ico">◈</span>ניהול סקינים</button>
+  <button data-page="players"><span class="ico">♙</span>שחקנים</button>
+  <button data-page="settings"><span class="ico">⚙</span>הגדרות משחק</button>
+ </nav>
+ <div class="sidebottom"><div class="user"><div class="avatar">A</div><div><b>Administrator</b><small>חיבור למשחק: עדיין לא הוגדר</small></div></div></div>
+</aside>
+<main class="main">
+<header class="top"><div><div class="eyebrow">GAME OPERATIONS / CLASH ISLAND</div><h1 id="pageTitle">מרכז הבקרה</h1><p class="sub" id="pageSub">כל הכלים לניהול העולם שלך במקום אחד.</p></div><div class="status">● סביבת פיתוח · Demo</div></header>
+<section class="section active" id="overview">
+ <div class="grid">
+  <div class="stat"><div class="stathead"><span>שחקנים מחוברים</span><span>♙</span></div><b>—</b><small>ממתין לחיבור לשרת</small></div>
+  <div class="stat"><div class="stathead"><span>סקינים בחנות</span><span>◈</span></div><b id="skinCount">0</b><small>סקינים שנוספו בסטודיו הזה</small></div>
+  <div class="stat"><div class="stathead"><span>משחקים פעילים</span><span>▣</span></div><b>—</b><small>ממתין לנתוני שרת</small></div>
+  <div class="stat"><div class="stathead"><span>מצב מערכת</span><span>✧</span></div><b style="font-size:19px">Prototype</b><small style="color:#f4d99d">חיבורי שרת ו-AI טרם הוגדרו</small></div>
+ </div>
+ <div class="content">
+  <div class="panel"><div class="panelhead"><h2>פעולות מהירות</h2><span class="muted">QUICK ACTIONS</span></div><div class="quick">
+   <button data-go="studio">✧ יצירת דמות מתמונה<span>העלאת תמונה ופתיחת סביבת יצירה</span></button>
+   <button data-go="skins">◈ ניהול סקינים<span>צפייה בסקינים שנוצרו</span></button>
+   <button data-go="players">♙ ניהול שחקנים<span>חיבור מערכת חשבונות בהמשך</span></button>
+   <button data-go="settings">⚙ הגדרות משחק<span>הגדרות שרת והרשאות</span></button>
+  </div></div>
+  <div class="panel"><div class="panelhead"><h2>סטטוס מערכת</h2><span class="muted">SYSTEM</span></div><div class="activity">
+   <div class="event"><i class="dot"></i><div>ממשק הניהול נטען<small>מוכן לתצוגה מקומית</small></div></div>
+   <div class="event"><i class="dot" style="background:#f3bd62"></i><div>חיבור למשחק<small>דורש API מאובטח בשרת Clash Island</small></div></div>
+   <div class="event"><i class="dot" style="background:#f3bd62"></i><div>מחולל תמונה לתלת־ממד<small>דורש חיבור לספק AI ומפתח API בשרת</small></div></div>
+  </div></div>
+ </div>
+</section>
+<section class="section" id="studio">
+ <div class="studio">
+  <div class="panel">
+   <div class="panelhead"><div><h2>AI Character Studio</h2><span class="muted">מתמונה למודל תלת־ממדי</span></div><span class="tag">BETA</span></div>
+   <div class="drop" id="drop"><input type="file" id="imageFile" accept="image/png,image/jpeg,image/webp"><div id="dropContent"><div class="uploadicon">⇧</div><b>גרור לכאן תמונת דמות</b><p class="muted">או לחץ לבחירת תמונה · PNG, JPG, WEBP</p></div></div>
+   <div class="field"><label>שם הסקין</label><input id="skinName" placeholder="למשל: Ninja Rabbit"></div>
+   <div class="field"><label>תיאור / הוראות ל-AI</label><textarea id="prompt" placeholder="תאר את הדמות, החומרים, הצבעים והפרטים שחשוב לשמור..."></textarea></div>
+   <div class="field"><label>סוג יצירה</label><input value="Image-to-3D · מודל דמות מלא" disabled></div>
+   <div class="notice">כדי ליצור מודל AI אמיתי נדרש לחבר ספק Image-to-3D עם מפתח API פרטי בשרת. כרגע אפשר להעלות תמונה ולבדוק תצוגה; הכפתור לא יעמיד פנים שנוצר מודל.</div>
+   <div class="progress"><i id="progressBar"></i></div>
+   <button class="btn primary" id="generate" disabled style="width:100%;margin-top:10px">✧ יצירת מודל תלת־ממדי (ממתין לחיבור AI)</button>
+   <button class="btn ghost" id="saveDraft" disabled style="width:100%;margin-top:8px">שמור תמונה כטיוטת סקין</button>
+   <p class="muted" id="uploadStatus" style="margin-top:10px">העלה תמונה כדי להתחיל.</p>
+  </div>
+  <div class="panel">
+   <div class="panelhead"><div><h2>תצוגת מודל</h2><span class="muted">3D PREVIEW</span></div><span class="tag">GLB / GLTF</span></div>
+   <div class="viewer" id="viewer"><div class="placeholder" id="placeholder"><div class="orb"></div><b>המודל שלך יופיע כאן</b><p class="muted">אפשר לטעון קובץ GLB קיים לתצוגה ולסובב אותו.</p></div><div class="viewerbar"><span class="tag">גרור לסיבוב · גלגלת לזום</span><label class="tag" style="pointer-events:auto;cursor:pointer">טען מודל GLB<input type="file" id="modelFile" accept=".glb,.gltf" hidden></label></div></div>
+   <p class="muted" id="modelStatus" style="margin-top:12px">עדיין לא נטען מודל תלת־ממדי.</p>
+  </div>
+ </div>
+</section>
+<section class="section" id="skins"><div class="panel"><div class="panelhead"><div><h2>ספריית הסקינים</h2><span class="muted">SKIN LIBRARY</span></div><button class="btn primary" data-go="studio">+ סקין חדש</button></div><div class="skinlist" id="skinList"><div class="empty">עדיין אין סקינים בספרייה. העלה תמונה ב-AI Character Studio כדי להתחיל.</div></div></div></section>
+<section class="section" id="players"><div class="panel"><h2>ניהול שחקנים</h2><p class="muted">המסך מוכן לחיבור. נתוני שחקנים, חסימות והרשאות יוצגו רק לאחר חיבור API מאובטח לשרת המשחק.</p><div class="notice">לא נבצע פעולות ניהול על שחקנים עד שהשרת יאמת הרשאת אדמין.</div></div></section>
+<section class="section" id="settings"><div class="panel"><h2>הגדרות וחיבורים</h2><div class="field"><label>כתובת שרת המשחק</label><input placeholder="https://your-clash-island-server.onrender.com"></div><div class="notice">החיבור ייבנה בצד השרת עם אימות מנהל. אין להכניס כאן סיסמאות או מפתחות API בדפדפן.</div><h2 style="margin-top:25px">השלבים הבאים</h2><p class="muted">1. אימות חשבון האדמין שלך · 2. API לספריית הסקינים · 3. חיבור ספק Image-to-3D · 4. פרסום סקין למשחק.</p></div></section>
+</main>
+</div>
+<script>
+const titles={overview:["מרכז הבקרה","כל הכלים לניהול העולם שלך במקום אחד."],studio:["AI Character Studio","הפוך תמונת דמות לנקודת התחלה למודל תלת־ממדי."],skins:["ניהול סקינים","ספריית הדמויות והפריטים שלך."],players:["ניהול שחקנים","חשבונות, הרשאות ופעילות במשחק."],settings:["הגדרות וחיבורים","חיבור מאובטח בין האפליקציה למשחק."]};
+function go(id){document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));document.getElementById("pageTitle").textContent=titles[id][0];document.getElementById("pageSub").textContent=titles[id][1]}
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>go(b.dataset.page));document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+const fileInput=document.getElementById("imageFile"),drop=document.getElementById("drop"),dropContent=document.getElementById("dropContent"),status=document.getElementById("uploadStatus");let imageUrl=null,selectedFile=null,skins=[];
+function useImage(file){if(!file)return;if(!/^image\/(png|jpeg|webp)$/.test(file.type)){status.textContent="סוג קובץ לא נתמך. בחר PNG, JPG או WEBP.";return}if(file.size>12*1024*1024){status.textContent="התמונה גדולה מדי. המגבלה כרגע היא 12MB.";return}selectedFile=file;if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=URL.createObjectURL(file);dropContent.innerHTML="";const img=document.createElement("img");img.src=imageUrl;img.alt="תצוגה מקדימה של הדמות";dropContent.append(img);status.textContent="התמונה נטענה: "+file.name+" · "+(file.size/1024/1024).toFixed(2)+"MB";document.getElementById("generate").disabled=true;document.getElementById("saveDraft").disabled=false;document.getElementById("generate").textContent="✧ יצירת מודל תלת־ממדי (ממתין לחיבור AI)"}
+fileInput.addEventListener("change",e=>useImage(e.target.files[0]));["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("drag")}));["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("drag")}));drop.addEventListener("drop",e=>useImage(e.dataTransfer.files[0]));
+document.getElementById("generate").onclick=()=>{status.textContent="מחולל ה-AI עדיין לא מחובר. התמונה נשארת מקומית בדפדפן ולא נשלחת לשום שירות.";};
+function addSkin(){if(!selectedFile)return;const name=document.getElementById("skinName").value.trim()||"New Character";skins.push({name,image:imageUrl});document.getElementById("skinCount").textContent=skins.length;const list=document.getElementById("skinList");list.innerHTML="";skins.forEach(s=>{const card=document.createElement("div");card.className="skin";const im=document.createElement("img");im.src=s.image;im.style.cssText="width:100%;height:115px;object-fit:contain;border-radius:10px;background:#101a2a;margin-bottom:10px";const b=document.createElement("strong");b.textContent=s.name;const sm=document.createElement("small");sm.textContent="תמונה בלבד · ממתין למודל 3D";card.append(im,b,sm);list.append(card)})}
+document.getElementById("modelFile").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;document.getElementById("modelStatus").textContent="נבחר קובץ "+f.name+". תצוגת GLB מלאה תופעל לאחר הוספת ספריית התלת־ממד.";document.getElementById("placeholder").innerHTML="<div class='orb'></div><b>הקובץ נבחר</b><p class='muted'>"+f.name+"</p>"});
+document.getElementById("saveDraft").onclick=()=>{addSkin();status.textContent="הטיוטה נשמרה בספרייה המקומית של הדפדפן. היא עדיין לא פורסמה במשחק.";go("skins")};
+</script>
+</body></html>
