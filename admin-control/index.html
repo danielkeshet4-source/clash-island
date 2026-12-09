@@ -71,7 +71,22 @@ button,input,textarea{font:inherit}button{cursor:pointer}.app{display:grid;grid-
 </section>
 <section class="section" id="skins"><div class="panel"><div class="panelhead"><div><h2>ספריית הסקינים</h2><span class="muted">SKIN LIBRARY</span></div><button class="btn primary" data-go="studio">+ סקין חדש</button></div><div class="skinlist" id="skinList"><div class="empty">עדיין אין סקינים בספרייה. העלה תמונה ב-AI Character Studio כדי להתחיל.</div></div></div></section>
 <section class="section" id="players"><div class="panel"><h2>ניהול שחקנים</h2><p class="muted">המסך מוכן לחיבור. נתוני שחקנים, חסימות והרשאות יוצגו רק לאחר חיבור API מאובטח לשרת המשחק.</p><div class="notice">לא נבצע פעולות ניהול על שחקנים עד שהשרת יאמת הרשאת אדמין.</div></div></section>
-<section class="section" id="settings"><div class="panel"><h2>הגדרות וחיבורים</h2><div class="field"><label>כתובת שרת המשחק</label><input placeholder="https://your-clash-island-server.onrender.com"></div><div class="notice">החיבור ייבנה בצד השרת עם אימות מנהל. אין להכניס כאן סיסמאות או מפתחות API בדפדפן.</div><h2 style="margin-top:25px">השלבים הבאים</h2><p class="muted">1. אימות חשבון האדמין שלך · 2. API לספריית הסקינים · 3. חיבור ספק Image-to-3D · 4. פרסום סקין למשחק.</p></div></section>
+<section class="section" id="settings">
+ <div class="panel">
+  <div class="panelhead"><div><h2>חיבור מאובטח לשרת המשחק</h2><span class="muted">ADMIN API · SERVER AUTHENTICATION</span></div><span class="tag">SECURE</span></div>
+  <div class="field"><label>כתובת שרת המשחק</label><input id="gameServerUrl" value="https://clash-island-3.onrender.com" inputmode="url" autocomplete="url"></div>
+  <div class="field"><label>מפתח מנהל (ADMIN_TOKEN)</label><input id="adminToken" type="password" placeholder="הדבק כאן את המפתח שהגדרת ב-Render" autocomplete="off"></div>
+  <button class="btn primary" id="connectAdmin" style="width:100%">התחבר לשרת המשחק</button>
+  <p class="muted" id="connectionStatus" role="status" style="margin-top:12px">עדיין לא מחובר. המפתח נשמר רק בלשונית הנוכחית ולא נכתב בקובץ האתר.</p>
+  <div class="notice">החיבור דורש להגדיר ב-Render של שרת המשחק את ADMIN_TOKEN ואת ADMIN_ORIGIN. אין לשלוח את המפתח בצ'אט, ב-GitHub או בקוד האתר.</div>
+  <div style="border-top:1px solid var(--line);margin:22px 0"></div>
+  <h2>הודעה לכל השחקנים</h2>
+  <div class="field"><label>תוכן ההודעה (עד 180 תווים)</label><textarea id="announcementText" maxlength="180" placeholder="הודעה לשחקנים המחוברים..."></textarea></div>
+  <button class="btn" id="sendAnnouncement" disabled>שלח הודעה במשחק</button>
+  <p class="muted" id="announcementStatus" role="status"></p>
+  <div class="notice">בגרסה זו זמינים בדיקת חיבור, נתוני חדרים ושחקנים והודעות לשרת. העלאת סקינים למשחק, יצירת מודל AI ופקודות מנהל מתקדמות עדיין לא מחוברות.</div>
+ </div>
+</section>
 </main>
 </div>
 <script>
@@ -85,5 +100,59 @@ document.getElementById("generate").onclick=()=>{status.textContent="מחולל 
 function addSkin(){if(!selectedFile)return;const name=document.getElementById("skinName").value.trim()||"New Character";skins.push({name,image:imageUrl});document.getElementById("skinCount").textContent=skins.length;const list=document.getElementById("skinList");list.innerHTML="";skins.forEach(s=>{const card=document.createElement("div");card.className="skin";const im=document.createElement("img");im.src=s.image;im.style.cssText="width:100%;height:115px;object-fit:contain;border-radius:10px;background:#101a2a;margin-bottom:10px";const b=document.createElement("strong");b.textContent=s.name;const sm=document.createElement("small");sm.textContent="תמונה בלבד · ממתין למודל 3D";card.append(im,b,sm);list.append(card)})}
 document.getElementById("modelFile").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;document.getElementById("modelStatus").textContent="נבחר קובץ "+f.name+". תצוגת GLB מלאה תופעל לאחר הוספת ספריית התלת־ממד.";document.getElementById("placeholder").innerHTML="<div class='orb'></div><b>הקובץ נבחר</b><p class='muted'>"+f.name+"</p>"});
 document.getElementById("saveDraft").onclick=()=>{addSkin();status.textContent="הטיוטה נשמרה בספרייה המקומית של הדפדפן. היא עדיין לא פורסמה במשחק.";go("skins")};
+
+const gameServerUrl=document.getElementById('gameServerUrl');
+const adminTokenInput=document.getElementById('adminToken');
+const connectionStatus=document.getElementById('connectionStatus');
+const sendAnnouncementButton=document.getElementById('sendAnnouncement');
+const announcementStatus=document.getElementById('announcementStatus');
+let connectedAdminToken='';
+let connectedAdminBase='';
+function adminApi(path,options={}) {
+ const headers={...(options.headers||{}),'Authorization':'Bearer '+connectedAdminToken};
+ if(options.body)headers['Content-Type']='application/json';
+ return fetch(connectedAdminBase+'/admin/api/'+path,{...options,headers});
+}
+async function connectAdmin(){
+ const base=gameServerUrl.value.trim().replace(/\/+$/,'');
+ const token=adminTokenInput.value.trim();
+ if(!/^https:\/\//i.test(base)||token.length<32){connectionStatus.textContent='בדוק את כתובת השרת ואת מפתח המנהל (לפחות 32 תווים).';return}
+ connectionStatus.textContent='בודק חיבור מאובטח...';
+ connectedAdminBase=base;connectedAdminToken=token;
+ try{
+  const response=await adminApi('status');
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'השרת דחה את החיבור');
+  sessionStorage.setItem('ciAdminBase',base);
+  sessionStorage.setItem('ciAdminToken',token);
+  connectionStatus.textContent='מחובר בהצלחה · '+data.onlinePlayers+' שחקנים · '+data.activeMatches+' משחקים פעילים';
+  sendAnnouncementButton.disabled=false;
+  const stats=document.querySelectorAll('#overview .stat b');
+  if(stats[0])stats[0].textContent=String(data.onlinePlayers);
+  if(stats[2])stats[2].textContent=String(data.activeMatches);
+  if(stats[3])stats[3].textContent='מחובר';
+ }catch(error){
+  connectedAdminToken='';connectedAdminBase='';sendAnnouncementButton.disabled=true;
+  connectionStatus.textContent='החיבור נכשל: '+error.message+'. ודא שהגדרות Render נשמרו והשרת סיים Deploy.';
+ }
+}
+document.getElementById('connectAdmin').addEventListener('click',connectAdmin);
+document.getElementById('sendAnnouncement').addEventListener('click',async()=>{
+ const message=document.getElementById('announcementText').value.trim();
+ if(!message)return;
+ sendAnnouncementButton.disabled=true;announcementStatus.textContent='שולח...';
+ try{
+  const response=await adminApi('announcement',{method:'POST',body:JSON.stringify({message})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'שליחה נכשלה');
+  announcementStatus.textContent='ההודעה נשלחה לשרת המשחק.';
+  document.getElementById('announcementText').value='';
+ }catch(error){announcementStatus.textContent='לא ניתן לשלוח: '+error.message}
+ finally{sendAnnouncementButton.disabled=false}
+});
+const savedAdminBase=sessionStorage.getItem('ciAdminBase');
+const savedAdminToken=sessionStorage.getItem('ciAdminToken');
+if(savedAdminBase&&savedAdminToken){gameServerUrl.value=savedAdminBase;adminTokenInput.value=savedAdminToken;connectAdmin()}
+
 </script>
 </body></html>
