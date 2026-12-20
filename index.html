@@ -223,6 +223,7 @@ body.play #skinRotate{display:none}
  #touchStickKnob{position:absolute;left:50%;top:50%;width:42%;height:42%;transform:translate(-50%,-50%);border:2px solid #ffffffbb;border-radius:50%;background:#8ebcff88;box-shadow:0 2px 12px #0008}
  #touchActions{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:min(43vw,310px);height:190px;pointer-events:none}
  #touchActions button{position:absolute;min-width:54px;min-height:48px;padding:7px 9px;border:1px solid #ffffffaa;border-radius:13px;background:#102448cc;color:#fff;font:900 11px Rubik,Arial;letter-spacing:.3px;box-shadow:0 3px 10px #0008;pointer-events:auto;touch-action:none}
+ #touchActions [data-touch="menu"]{right:0;top:-48px;min-height:38px}
  #touchActions [data-touch="fire"]{right:0;bottom:48px;width:76px;height:76px;border-radius:50%;background:#b52d48e8;font-size:13px}
  #touchActions [data-touch="jump"]{right:82px;bottom:0}
  #touchActions [data-touch="aim"]{right:84px;bottom:58px}
@@ -468,6 +469,7 @@ body{color:#fff}
   <button type="button" data-touch="sprint">RUN</button>
   <button type="button" data-touch="build">BUILD</button>
   <button type="button" data-touch="inventory">BAG</button>
+  <button type="button" data-touch="menu">MENU</button>
  </div>
 </div>
 
@@ -587,7 +589,7 @@ let acct=null;
 const $=id=>document.getElementById(id),R=Math.random,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),L=(c,f)=>new THREE.MeshLambertMaterial({color:c,flatShading:!!f});
 let quickSettingsOpen=false,hadGamePointerLock=false,mouseSensitivity=Number(localStorage.getItem('icMouseSensitivity')||1),quickLanguage=localStorage.getItem('icLanguage')||'en';
 function showMouseLockPrompt(show){const el=$('mouseLockPrompt');if(el)el.classList.toggle('show',!!show)}
-function requestGamePointerLock(){if(mode!=='play'||quickSettingsOpen||inventoryOpen||document.pointerLockElement)return;try{const result=$('gl').requestPointerLock();if(result&&typeof result.catch==='function')result.catch(()=>showMouseLockPrompt(false));}catch(_){showMouseLockPrompt(false)}}
+function requestGamePointerLock(){if(mode!=='play'||quickSettingsOpen||inventoryOpen||document.pointerLockElement)return;if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches){showMouseLockPrompt(false);return}try{const result=$('gl').requestPointerLock();if(result&&typeof result.catch==='function')result.catch(()=>showMouseLockPrompt(false));}catch(_){showMouseLockPrompt(false)}}
 const quickSettings=$('quickSettings');
 $('mouseSensitivity').value=String(Math.max(.5,Math.min(3,mouseSensitivity)));
 $('quickLanguage').value=quickLanguage;
@@ -2710,7 +2712,8 @@ addEventListener('contextmenu',e=>e.preventDefault());
      reload:{down:()=>reload()},
      sprint:{down:()=>{sprintActive=true;K.Shift=1},up:()=>{sprintActive=false;K.Shift=0}},
      build:{down:()=>{if(!M.nb)bm=!bm}},
-     inventory:{down:()=>toggleInventory()}
+     inventory:{down:()=>toggleInventory()},
+     menu:{down:()=>openQuickSettings()}
    };
    root.querySelectorAll('[data-touch]').forEach(btn=>{
      const action=actions[btn.dataset.touch];if(!action)return;
