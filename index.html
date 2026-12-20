@@ -8,7 +8,7 @@
 <style>
 :root{--panel:rgba(14,10,48,.78);--ink:#fff;--mute:#c4c2ee;--gold:#ffd23f;--accent:#ff4d8d;--hp:#3ddc84;box-sizing:border-box}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden;background:#7cc8ff;font-family:Rubik,system-ui,sans-serif;user-select:none;color:var(--ink)}
+html,body{height:100%;margin:0;overflow:hidden;background:#182744;font-family:Rubik,system-ui,sans-serif;user-select:none;color:var(--ink)}
 body.play.pointer-locked,body.play.pointer-locked #gl{cursor:none!important}
 body.play:not(.pointer-locked),body.play:not(.pointer-locked) #gl{cursor:default!important}
 .t{font-family:'Lilita One',Rubik,sans-serif;font-weight:400;letter-spacing:.5px}
@@ -26,7 +26,7 @@ body:not(.play) .game-ui{display:none!important}body.play .game-ui{display:block
 #slots{display:flex;gap:6px}
 .sl{width:78px;height:58px;border-radius:6px;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:800;border-bottom:5px solid var(--rc,#888);position:relative}
 .sl b{position:absolute;top:2px;left:6px;font-family:'Lilita One';font-weight:400;font-size:15px;color:var(--mute)}
-.sl.on{background:rgba(255,255,255,.92);color:#15103a;transform:translateY(-8px)}.sl.on b{color:#15103a}
+.sl.on{background:rgba(55,79,119,.94);color:#fff;transform:translateY(-8px)}.sl.on b{color:#15103a}
 .bar{position:relative;width:360px;max-width:80vw;height:24px;border-radius:5px;overflow:hidden;background:rgba(0,0,0,.5);transform:skewX(-8deg)}
 .bar i{position:absolute;inset:0 auto 0 0;width:100%;background:var(--hp);transition:width .08s linear}
 .bar span{position:relative;display:block;text-align:center;line-height:24px;font-family:'Lilita One';font-size:16px;text-shadow:0 1px 3px #000}
@@ -539,7 +539,7 @@ $('mouseSensitivity').value=String(Math.max(.5,Math.min(3,mouseSensitivity)));
 $('quickLanguage').value=quickLanguage;
 function closeQuickSettings(resume=true){if(!quickSettingsOpen)return;quickSettingsOpen=false;quickSettings.classList.remove('show');if(typeof fit==='function')fit();if(resume&&mode==='play')requestGamePointerLock();else showMouseLockPrompt(false);}
 function openQuickSettings(){if(mode!=='play')return;quickSettingsOpen=true;quickSettings.classList.add('show');down=false;ads=false;K={};jp={};if(document.pointerLockElement)document.exitPointerLock();}
-function setQuickLanguage(lang){quickLanguage=lang;localStorage.setItem('icLanguage',lang);const he=lang==='he';document.documentElement.lang=he?'he':'en';document.documentElement.dir=he?'rtl':'ltr';$('quickTitle').textContent=he?'הגדרות מהירות':'QUICK SETTINGS';$('quickHead').querySelector('small').textContent=he?'המשחק מושהה · ESC להמשך':'GAME PAUSED · ESC TO RESUME';$('quickResume').textContent=he?'המשך משחק':'RESUME';$('quickControls').textContent=he?'מקשי שליטה':'CONTROLS';$('quickReset').textContent=he?'איפוס הגדרות':'RESET SETTINGS';$('quickExit').textContent=he?'יציאה ללובי':'EXIT TO LOBBY';$('quickSettings .qs-hint')?.replaceChildren(document.createTextNode(he?'לחץ ESC כדי לסגור ולהמשיך לשחק':'Press ESC to close this menu and continue playing'));}
+function setQuickLanguage(lang){quickLanguage=lang;localStorage.setItem('icLanguage',lang);const he=lang==='he';document.documentElement.lang=he?'he':'en';document.documentElement.dir=he?'rtl':'ltr';$('quickTitle').textContent=he?'הגדרות מהירות':'QUICK SETTINGS';$('quickHead').querySelector('small').textContent=he?'המשחק מושהה · ESC להמשך':'GAME PAUSED · ESC TO RESUME';$('quickResume').textContent=he?'המשך משחק':'RESUME';$('quickControls').textContent=he?'מקשי שליטה':'CONTROLS';$('quickReset').textContent=he?'איפוס הגדרות':'RESET SETTINGS';$('quickExit').textContent=he?'יציאה ללובי':'EXIT TO LOBBY';$('#quickSettings .qs-hint')?.replaceChildren(document.createTextNode(he?'לחץ ESC כדי לסגור ולהמשיך לשחק':'Press ESC to close this menu and continue playing'));}
 setQuickLanguage(quickLanguage);
 $('mouseSensitivity').addEventListener('input',e=>{mouseSensitivity=Number(e.target.value);localStorage.setItem('icMouseSensitivity',String(mouseSensitivity))});
 $('quickLanguage').addEventListener('change',e=>setQuickLanguage(e.target.value));
@@ -554,12 +554,12 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||mode!=='play')retur
 
 const scene=new THREE.Scene(),vm=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,.1,1100),vmCam=new THREE.PerspectiveCamera(60,1,.05,10);
-const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,alpha:true,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.42;ren.autoClear=false;ren.setClearColor(0x78c8ff,0);
+const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,alpha:true,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=0.82;ren.autoClear=false;ren.setClearColor(0x78c8ff,0);
 function fit(){ren.setPixelRatio(Math.min(devicePixelRatio,1.25));ren.setSize(innerWidth,innerHeight);cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix()}addEventListener('resize',fit);fit();{const q=localStorage.getItem('icQuality')||'high';ren.setPixelRatio(Math.min(devicePixelRatio,q==='low'?.65:q==='balanced'?.95:1.25));ren.setSize(innerWidth,innerHeight);}
-scene.add(new THREE.HemisphereLight(0xffffff,0xb6d99b,2.35));
-const fillLight=new THREE.DirectionalLight(0xffffff,1.15);fillLight.position.set(-90,65,70);scene.add(fillLight);
+scene.add(new THREE.HemisphereLight(0xffffff,0x52647d,1.15));
+const fillLight=new THREE.DirectionalLight(0xffffff,.55);fillLight.position.set(-90,65,70);scene.add(fillLight);
 vm.add(new THREE.HemisphereLight(0xffffff,0x888899,.9));const vl=new THREE.DirectionalLight(0xffffff,.8);vl.position.set(1,2,1);vm.add(vl);
-const sun=new THREE.DirectionalLight(0xffffff,2.8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00018;sun.shadow.radius=4;
+const sun=new THREE.DirectionalLight(0xffffff,1.35);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00018;sun.shadow.radius=4;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:200});sun.shadow.camera.updateProjectionMatrix();scene.add(sun,sun.target);
 const sh=m=>m;
 function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attributes.position,col=[],a=new THREE.Color(top),b=new THREE.Color(bot);
@@ -567,7 +567,7 @@ function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attri
   g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false}))}
 // NEW WORLD: four distinct villages woven into one lush forest island.
 const cld=[];
-const worldDome=dome(1500,0x168bff,0xe8f8ff);scene.add(worldDome);
+const worldDome=dome(1500,0x168bff,0x617a9d);scene.add(worldDome);
 // SPACE LOBBY: deep black starfield, a luminous moon and soft nebula glow.
 const lobbyBackdrop=new THREE.Group();lobbyBackdrop.position.set(3000,0,3000);
 const lobbySky=new THREE.Mesh(new THREE.SphereGeometry(1050,32,24),new THREE.MeshBasicMaterial({color:0x02030b,side:THREE.BackSide,fog:false}));
