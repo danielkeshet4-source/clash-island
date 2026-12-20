@@ -211,6 +211,45 @@ body.play #skinRotate{display:none}
 #clash-new-home-screen button,#clash-new-home-screen .btn,#clash-new-home-screen a{box-shadow:0 0 14px rgba(87,126,255,.32),inset 0 0 12px rgba(120,150,255,.08);border-color:rgba(145,170,255,.55)!important}
 #clash-new-home-screen button:hover,#clash-new-home-screen .btn:hover{box-shadow:0 0 25px rgba(110,145,255,.65),0 0 48px rgba(130,75,255,.25)}
 #clash-new-home-screen h1,#clash-new-home-screen h2{ text-shadow:0 0 12px rgba(110,150,255,.7),0 0 32px rgba(120,80,255,.38)}
+
+/* Tablet and phone touch controls */
+#touchControls{display:none}
+@media (pointer:coarse), (max-width:900px){
+ html,body{overscroll-behavior:none;touch-action:pan-x pan-y}
+ body.play{touch-action:none}
+ body.play #touchControls{display:block;position:fixed;inset:0;z-index:20;pointer-events:none;user-select:none;-webkit-user-select:none}
+ #touchLook{position:absolute;left:39%;right:0;top:12%;bottom:22%;pointer-events:auto;touch-action:none}
+ #touchStick{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:calc(28px + env(safe-area-inset-bottom));width:clamp(112px,18vw,158px);height:clamp(112px,18vw,158px);border:2px solid #ffffff88;border-radius:50%;background:#07152d66;pointer-events:auto;touch-action:none}
+ #touchStickKnob{position:absolute;left:50%;top:50%;width:42%;height:42%;transform:translate(-50%,-50%);border:2px solid #ffffffbb;border-radius:50%;background:#8ebcff88;box-shadow:0 2px 12px #0008}
+ #touchActions{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:min(43vw,310px);height:190px;pointer-events:none}
+ #touchActions button{position:absolute;min-width:54px;min-height:48px;padding:7px 9px;border:1px solid #ffffffaa;border-radius:13px;background:#102448cc;color:#fff;font:900 11px Rubik,Arial;letter-spacing:.3px;box-shadow:0 3px 10px #0008;pointer-events:auto;touch-action:none}
+ #touchActions [data-touch="fire"]{right:0;bottom:48px;width:76px;height:76px;border-radius:50%;background:#b52d48e8;font-size:13px}
+ #touchActions [data-touch="jump"]{right:82px;bottom:0}
+ #touchActions [data-touch="aim"]{right:84px;bottom:58px}
+ #touchActions [data-touch="interact"]{right:0;bottom:132px}
+ #touchActions [data-touch="reload"]{right:84px;bottom:118px}
+ #touchActions [data-touch="sprint"]{left:0;bottom:0}
+ #touchActions [data-touch="build"]{left:0;bottom:62px}
+ #touchActions [data-touch="inventory"]{left:0;bottom:124px}
+ body.play #kb{display:none}
+ body.play #hint{bottom:calc(220px + env(safe-area-inset-bottom));max-width:45vw}
+ body.play #hb{bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) scale(.78);transform-origin:bottom center}
+ body.play #bl{display:none}
+ body.play #tr{transform:scale(.72);transform-origin:top right}
+}
+@media (orientation:landscape) and (pointer:coarse){
+ #touchStick{width:118px;height:118px}
+ #touchActions{height:164px;width:270px}
+ #touchActions button{min-height:42px}
+ #touchActions [data-touch="fire"]{width:68px;height:68px;bottom:40px}
+ #touchActions [data-touch="jump"]{right:74px}
+ #touchActions [data-touch="aim"]{right:74px;bottom:48px}
+ #touchActions [data-touch="interact"]{bottom:116px}
+ #touchActions [data-touch="reload"]{right:74px;bottom:102px}
+ #touchActions [data-touch="build"]{bottom:54px}
+ #touchActions [data-touch="inventory"]{bottom:108px}
+}
+
 </style>
 
 <style id="online-ui-style">
@@ -417,6 +456,21 @@ body{color:#fff}
 <div id="inventoryScreen"><div id="inventoryPanel"><h2>BACKPACK</h2><div>YOUR LOADOUT & BACKPACK · PRESS TAB TO CLOSE</div><div class="invgroup">WEAPON SLOTS</div><div id="inventorySlots"></div><div class="invgroup">EXTRA STORAGE · MEDKITS & AMMO ONLY</div><div id="inventoryStorage"></div><div id="inventoryInfo"></div><button id="inventoryClose">CLOSE</button></div></div>
 
 <div id="mouseLockPrompt" aria-live="polite">CLICK TO LOCK MOUSE</div>
+<div id="touchControls" aria-label="Touch game controls">
+ <div id="touchLook" aria-hidden="true"></div>
+ <div id="touchStick"><div id="touchStickKnob"></div></div>
+ <div id="touchActions">
+  <button type="button" data-touch="jump">JUMP</button>
+  <button type="button" data-touch="fire" class="touch-fire">FIRE</button>
+  <button type="button" data-touch="aim">AIM</button>
+  <button type="button" data-touch="interact">USE</button>
+  <button type="button" data-touch="reload">RELOAD</button>
+  <button type="button" data-touch="sprint">RUN</button>
+  <button type="button" data-touch="build">BUILD</button>
+  <button type="button" data-touch="inventory">BAG</button>
+ </div>
+</div>
+
 <div id="quickSettings" role="dialog" aria-modal="true" aria-labelledby="quickTitle"><div id="quickCard">
  <div id="quickHead"><div><h2 id="quickTitle">QUICK SETTINGS</h2><small>GAME PAUSED · ESC TO RESUME</small></div><span style="font-size:34px">⚙️</span></div>
  <div class="qs-row"><label for="mouseSensitivity">Mouse sensitivity<small>Adjust how fast the camera turns</small></label><input id="mouseSensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></div>
@@ -2609,6 +2663,66 @@ addEventListener('mousemove',e=>{if(!quickSettingsOpen&&(document.pointerLockEle
 addEventListener('mousedown',e=>{if(mode!=='play'||quickSettingsOpen)return;if(e.button===0){down=true;}if(e.button===2)ads=true});
 addEventListener('mouseup',e=>{if(e.button===0)down=false;if(e.button===2)ads=false});
 addEventListener('contextmenu',e=>e.preventDefault());
+
+ // ---- Tablet / phone touch input ----
+ (() => {
+   const root=$('touchControls'),stick=$('touchStick'),knob=$('touchStickKnob'),look=$('touchLook');
+   if(!root||!stick||!knob||!look)return;
+   const coarse=()=>window.matchMedia('(pointer:coarse)').matches||innerWidth<=900;
+   let stickId=null,lookId=null,stickCenter={x:0,y:0},lookPoint={x:0,y:0};
+   const clearMove=()=>{K.w=K.a=K.s=K.d=0;stickId=null;knob.style.transform='translate(-50%,-50%)'};
+   const releaseLook=()=>{lookId=null};
+   stick.addEventListener('pointerdown',e=>{
+     if(!coarse()||mode!=='play')return;
+     e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(e.pointerId);
+     const r=stick.getBoundingClientRect();stickCenter={x:r.left+r.width/2,y:r.top+r.height/2};
+     moveStick(e);
+   });
+   function moveStick(e){
+     if(e.pointerId!==stickId)return;
+     const dx=e.clientX-stickCenter.x,dy=e.clientY-stickCenter.y,max=stick.clientWidth*.34,len=Math.hypot(dx,dy)||1,scale=Math.min(1,max/len),x=dx*scale,y=dy*scale;
+     knob.style.transform='translate(calc(-50% + '+x+'px),calc(-50% + '+y+'px))';
+     const nx=x/max,ny=y/max;
+     K.a=nx<-.22;K.d=nx>.22;K.w=ny<-.22;K.s=ny>.22;
+     if(K.w&&!touchWasForward){jp.w=1;touchWasForward=true}
+     if(!K.w)touchWasForward=false;
+   }
+   let touchWasForward=false;
+   stick.addEventListener('pointermove',moveStick);
+   stick.addEventListener('pointerup',e=>{if(e.pointerId===stickId)clearMove()});
+   stick.addEventListener('pointercancel',clearMove);
+   look.addEventListener('pointerdown',e=>{
+     if(!coarse()||mode!=='play'||lookId!==null)return;
+     e.preventDefault();lookId=e.pointerId;lookPoint={x:e.clientX,y:e.clientY};look.setPointerCapture(e.pointerId);
+   });
+   look.addEventListener('pointermove',e=>{
+     if(e.pointerId!==lookId||mode!=='play')return;
+     e.preventDefault();const dx=e.clientX-lookPoint.x,dy=e.clientY-lookPoint.y;lookPoint={x:e.clientX,y:e.clientY};
+     const sensitivity=.0042*mouseSensitivity*(ads&&fpv()?cam.fov/75:1);
+     yaw-=dx*sensitivity;pitch=cl(pitch-dy*sensitivity,-1.48,1.38);
+   });
+   look.addEventListener('pointerup',releaseLook);look.addEventListener('pointercancel',releaseLook);
+   const actions={
+     jump:{down:()=>{jp[' ']=1;K[' ']=1},up:()=>{K[' ']=0}},
+     fire:{down:()=>{down=true},up:()=>{down=false}},
+     aim:{down:()=>{ads=true},up:()=>{ads=false}},
+     interact:{down:()=>{K.e=1;jp.e=1},up:()=>{K.e=0;eLock=false}},
+     reload:{down:()=>reload()},
+     sprint:{down:()=>{sprintActive=true;K.Shift=1},up:()=>{sprintActive=false;K.Shift=0}},
+     build:{down:()=>{if(!M.nb)bm=!bm}},
+     inventory:{down:()=>toggleInventory()}
+   };
+   root.querySelectorAll('[data-touch]').forEach(btn=>{
+     const action=actions[btn.dataset.touch];if(!action)return;
+     btn.addEventListener('pointerdown',e=>{if(mode!=='play')return;e.preventDefault();e.stopPropagation();btn.setPointerCapture(e.pointerId);action.down()});
+     const up=e=>{e.preventDefault();action.up&&action.up()};
+     btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('lostpointercapture',up);
+   });
+   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearMove();releaseLook();down=false;ads=false;K.Shift=0;sprintActive=false}});
+   addEventListener('blur',()=>{clearMove();releaseLook();down=false;ads=false;sprintActive=false;K.Shift=0});
+   addEventListener('resize',()=>{if(!coarse())root.style.display='none';else root.style.display=''});
+ })();
+
 addEventListener('wheel',e=>{if(mode==='play'&&!bm){let n=wi;for(let j=0;j<5;j++){n=(n+(e.deltaY>0?1:4))%5;if(own[n])break}wi=n}});
 const kn=e=>e.code.startsWith('Key')?e.code[3].toLowerCase():e.code==='Space'?' ':e.code.startsWith('Digit')?e.code[5]:e.key.length===1?e.key.toLowerCase():e.key;
 addEventListener('keydown',e=>{if(quickSettingsOpen)return;if(e.target&&e.target.tagName==='INPUT')return;const k=kn(e);if(!K[k]){jp[k]=1;if(k==='w'){const now=performance.now();if(now-lastWPress<320){sprintActive=true;}lastWPress=now;}}K[k]=1;if(k==='Tab'&&mode==='play'){toggleInventory();e.preventDefault();return}if(k==='m'&&mode==='play'&&!duelModeActive){$('mapScreen').classList.toggle('show');if(document.pointerLockElement)document.exitPointerLock();e.preventDefault();return}if(k==='Escape'&&$('mapScreen').classList.contains('show')){$('mapScreen').classList.remove('show');e.preventDefault();return}if(k.startsWith('Arrow')||k===' ')e.preventDefault();
