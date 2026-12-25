@@ -208,7 +208,7 @@ function partySnapshot(party) {
   return {
     code: party.code,
     hostId: party.hostId,
-    members: [...party.members.values()].map(m => ({ id: m.id, name: m.name }))
+    members: [...party.members.values()].map(m => ({ id: m.id, name: m.name, appearance: m.appearance || cleanAppearance(null) }))
   };
 }
 function emitParty(party) { io.to('party:' + party.code).emit('partyUpdate', partySnapshot(party)); }
@@ -674,6 +674,30 @@ io.on('connection', socket => {
   });
 
   socket.on('leaveParty', () => removeFromParty(socket));
+
+  // Group chat and shared dancing: only ever sent to the sender's own group, and rate limited.
+  const partyMember = () => {
+    const party = socket.data.partyCode && parties.get(socket.data.partyCode);
+    return party && party.members.get(socket.id);
+  };
+  const tooFast = (bucket, limit) => {
+    const now = Date.now(), recent = (socket.data[bucket] || []).filter(at => now - at < 5000);
+    socket.data[bucket] = recent;
+    if (recent.length >= limit) return true;
+    recent.push(now);
+    return false;
+  };
+  socket.on('partyChat', data => {
+    const member = partyMember();
+    const text = String((data && data.text) || '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 120);
+    if (!member || !text || tooFast('chatTimes', 6)) return;
+    io.to('party:' + socket.data.partyCode).emit('partyChat', { id: socket.id, name: member.name, text });
+  });
+  socket.on('partyEmote', data => {
+    const dance = String((data && data.dance) || '');
+    if (!partyMember() || !/^[a-z0-9_]{1,24}$/i.test(dance) || tooFast('emoteTimes', 8)) return;
+    socket.to('party:' + socket.data.partyCode).emit('partyEmote', { id: socket.id, dance });
+  });
   socket.on('quickMatch', data => enqueueMatch(socket, data || {}));
   socket.on('cancelQueue', () => cancelQueueForSocket(socket, 'Matchmaking cancelled.'));
 

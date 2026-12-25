@@ -33,5 +33,12 @@ test('accounts: register, log in, save progress and survive a restart', async ()
   assert.equal(back.data.profile.kbucks, 900);
   assert.equal((await api.call('GET', '/me', null, made.data.token)).data.profile.kbucks, 900);
   assert.ok(!fs.readFileSync(file, 'utf8').includes('secret-pass'));
+  // The bots' shared memory is averaged, bounded, and cannot collide with an account name.
+  const habits = { speed: 999, turnEvery: 1, jumps: 10, range: 20, accuracy: .5, steady: .5 };
+  assert.equal((await api.call('POST', '/brain', habits)).status, 200);
+  assert.equal((await api.call('POST', '/brain', { speed: 'x' })).status, 400);
+  const shared = (await api.call('GET', '/brain')).data;
+  assert.equal(shared.samples, 1);
+  assert.equal(shared.speed, 25);
   await api.close();
 });

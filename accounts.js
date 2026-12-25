@@ -139,6 +139,22 @@ function mountAccounts(app, express, store = createStore()) {
     res.json({ ok: true });
   }));
 
+  // The bots' shared memory: a running average of how all players move and aim.
+  const BRAIN = { speed: [0, 25], turnEvery: [.3, 6], jumps: [0, 40], range: [3, 70], accuracy: [0, 1], steady: [0, 1] };
+  router.get('/brain', route(async (req, res) => res.json((await store.get(':brain')) || { samples: 0 })));
+  router.post('/brain', route(async (req, res) => {
+    if (limited(req)) return res.status(429).json({ error: 'slow_down' });
+    const values = Object.keys(BRAIN).map(k => [k, Number(req.body?.[k])]);
+    if (values.some(([, v]) => !Number.isFinite(v))) return res.status(400).json({ error: 'invalid' });
+    const old = await store.get(':brain'), samples = Math.min(1e7, (old?.samples || 0) + 1), next = { samples };
+    for (const [k, v] of values) {
+      const value = Math.max(BRAIN[k][0], Math.min(BRAIN[k][1], v));
+      next[k] = old ? old[k] + (value - old[k]) / Math.min(samples, 50) : value;
+    }
+    if (old) await store.put(':brain', next); else await store.create(':brain', next);
+    res.json({ ok: true, samples });
+  }));
+
   app.use('/api', router);
   return store;
 }
