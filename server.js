@@ -67,7 +67,7 @@ function safeName(value) {
 function cleanAppearance(value) {
   const a = value && typeof value === 'object' ? value : {};
   const color = typeof a.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(a.color) ? a.color.toLowerCase() : null;
-  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)), skin: a.skin === 'chicken' ? 'chicken' : 'default' };
+  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)), skin: a.skin === 'chicken' || a.skin === 'rabbit' ? a.skin : 'default' };
 }
 function cleanInventorySnapshot(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};

@@ -179,7 +179,7 @@ body.play #skinRotate{display:none}
 .locker-inventory{min-height:0;overflow:auto;padding-right:clamp(4px,1.4vw,22px);scrollbar-width:thin;scrollbar-color:#6572a8 #141a3c}
 .locker-intro{padding:0 0 18px;border-bottom:1px solid #ffffff20;margin-bottom:8px}.locker-intro .eyebrow{font-size:10px;letter-spacing:2.5px;font-weight:1000;color:#ffc94e}.locker-intro h2{font:1000 clamp(25px,3vw,39px)/1 'Arial Black',sans-serif;letter-spacing:.3px;margin:8px 0 7px;color:#fff}.locker-intro p{font-size:12px;line-height:1.5;color:#aeb8df;margin:0;max-width:480px}
 .locker-section{padding:15px 0 16px;border-bottom:1px solid #ffffff1c}.locker-section-title{display:flex;align-items:center;gap:11px;margin-bottom:12px}.slot-icon{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(145deg,#37477f,#202a55);border:1px solid #7585c355;color:#ffcf58;font-size:19px}.locker-section-title div{display:flex;flex-direction:column;gap:3px}.locker-section-title b{font-size:12px;letter-spacing:1.5px;color:#fff}.locker-section-title small{font-size:10px;color:#929fc9}.locker-section-title em{font-style:normal;margin-left:auto;color:#68749e;font-size:10px;font-weight:900}
-.locker-section .row{display:flex;flex-wrap:wrap;gap:9px}.locker-section .row button{position:relative;width:58px;height:54px;border-radius:9px;border:1px solid #ffffff25;background:linear-gradient(145deg,#ffffff19,#ffffff08);color:#fff;font-size:23px;cursor:pointer;transition:transform .16s,border-color .16s,background .16s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}.locker-section .row button:hover{transform:translateY(-3px);border-color:#aab9ff;background:#6576ba38}.locker-section .row button.selected{border:2px solid #ffd15b;background:linear-gradient(145deg,#ffd15b35,#ff9e3430);box-shadow:0 0 0 2px #ffd15b20,0 6px 18px #ffb83a20}.locker-section .row button.selected:after{content:'✓';position:absolute;right:4px;top:2px;color:#ffdc73;font-size:10px;font-weight:1000}.locker-section .row button.skin-choice{width:92px;height:70px}
+.locker-section .row{display:flex;flex-wrap:wrap;gap:9px}.locker-section .row button{position:relative;width:58px;height:54px;border-radius:9px;border:1px solid #ffffff25;background:linear-gradient(145deg,#ffffff19,#ffffff08);color:#fff;font-size:23px;cursor:pointer;transition:transform .16s,border-color .16s,background .16s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}.locker-section .row button:hover{transform:translateY(-3px);border-color:#aab9ff;background:#6576ba38}.locker-section .row button.selected{border:2px solid #ffd15b;background:linear-gradient(145deg,#ffd15b35,#ff9e3430);box-shadow:0 0 0 2px #ffd15b20,0 6px 18px #ffb83a20}.locker-section .row button.selected:after{content:'';width:8px;height:8px;border-radius:50%;background:#7dffb0;position:absolute;right:4px;top:2px;color:#ffdc73;font-size:10px;font-weight:1000}.locker-section .row button.skin-choice{width:92px;height:70px}
 .locker-section .row button.dance-choice{width:112px;height:76px;gap:4px}
 .locker-section .row button.dance-choice span{font-size:25px;line-height:1}
 .locker-section .row button.dance-choice i{font-style:normal;font-size:8px;color:#8cf2b3;font-weight:900;letter-spacing:.5px}.locker-section .row button small{font-size:8px;max-width:85px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dbe2ff;font-weight:900;letter-spacing:.2px}
@@ -479,6 +479,14 @@ body{color:#fff}
 .bp-card.epic{background:linear-gradient(180deg,#4a2a86,#1d1442);border-bottom-color:#b06bff}.bp-card.legend{background:linear-gradient(180deg,#8a5a12,#2c1c0e);border-bottom-color:#ffd23f}
 .bp-card.done{border-color:#7dffb0}.bp-card.done i{color:#7dffb0}.bp-card.next{box-shadow:0 0 0 3px #ffd15b,0 0 34px #ffd15b66;transform:scale(1.05)}
 #shopPanel{overflow:auto!important}#shopPanel>*:not(header){flex:0 0 auto}#shopPanel .locker-intro{padding:14px clamp(18px,4vw,64px)}#shopPanel .locker-intro h2{margin:4px 0;font-size:clamp(24px,3vw,34px)}#shopPanel #shopSkins button.shop-item.chicken-bundle-card{height:278px!important;min-height:0!important;max-height:278px!important;width:300px!important;padding:8px!important;justify-content:center!important;gap:4px!important}#shopPanel #shopSkins button.shop-item canvas{position:static!important;transform:none!important;height:124px!important;width:150px!important;min-height:0!important;margin:0!important;flex:0 0 auto}#shopPanel #shopSkins button.shop-item *{margin-top:0!important;margin-bottom:0!important}#shopHow{text-align:center;color:#ffd23f;font-weight:800;font-size:13px}#shopPanel .locker-section{padding-left:clamp(18px,4vw,64px);padding-right:clamp(18px,4vw,64px)}#shopDances .shop-item{width:132px!important;height:118px!important}#shopDances .shop-item strong{font-size:38px}
+.dance-figure{width:1em;height:1em;display:block;margin:0 auto}
+.bp-card em{display:flex;align-items:center;justify-content:center;height:72px}.bp-card em .dance-figure{font-size:66px;color:#fff}
+.bp-coin{display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe98a,#f0a51e);border:4px solid #ffd85a;box-shadow:0 0 0 2px #a86b0c;color:#7a4a00;font:400 28px 'Lilita One',sans-serif;text-decoration:none}
+.bp-chicken{display:block;height:72px;text-decoration:none}.bp-chicken img{height:72px}
+.dance-choice .dance-figure{font-size:44px}#shopDances .shop-item strong .dance-figure{font-size:52px}#shopDances .shop-item{height:126px!important}
+#lk-bb button:not(.egg-pack-choice),#lk-ht button{font:800 11px Rubik,sans-serif!important;letter-spacing:.5px}
+#shopSkins{display:flex;flex-wrap:wrap;gap:16px}
+#shopPanel #shopSkins button.shop-item.chicken-bundle-card{width:250px!important}
 </style>
 </head>
 <body>
@@ -502,7 +510,7 @@ body{color:#fff}
 </div>
 
 <div id="quickSettings" role="dialog" aria-modal="true" aria-labelledby="quickTitle"><div id="quickCard">
- <div id="quickHead"><div><h2 id="quickTitle">QUICK SETTINGS</h2><small>GAME PAUSED · ESC TO RESUME</small></div><span style="font-size:34px">⚙️</span></div>
+ <div id="quickHead"><div><h2 id="quickTitle">QUICK SETTINGS</h2><small>GAME PAUSED · ESC TO RESUME</small></div></div>
  <div class="qs-row"><label for="mouseSensitivity">Mouse sensitivity<small>Adjust how fast the camera turns</small></label><input id="mouseSensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></div>
  <div class="qs-row"><label for="quickLanguage">Language<small>Menu language</small></label><select id="quickLanguage"><option value="en">English</option><option value="he">עברית</option></select></div>
  <div class="qs-row"><label for="quickQuality">Graphics quality<small>Visual performance preset</small></label><select id="quickQuality"><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Performance</option></select></div>
@@ -518,55 +526,55 @@ body{color:#fff}
 <div class="ui game-ui" id="kb"><span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span></div>
 <div class="ui game-ui" id="cross"></div><div class="ui game-ui" id="scope"></div><div class="ui game-ui" id="scope2"></div><div class="ui game-ui" id="toast"></div><div class="ui game-ui" id="vig"></div><div class="ui game-ui" id="dmg"></div><div class="ui game-ui" id="hint"></div><div class="ui game-ui" id="cbar"><i></i></div><div class="ui game-ui" id="healv"></div>
 <div class="lobby">
-<div id="skinRotate">↔ <span>DRAG</span> TO ROTATE YOUR SKIN</div>
+<div id="skinRotate"><span>DRAG</span> TO ROTATE YOUR SKIN</div>
 <section class="home-hero" aria-label="Clash Island welcome">
  <div class="home-kicker"><i></i> THE ISLAND IS LIVE</div>
  <h1>DROP INTO<br><em>THE WILD.</em></h1>
  <p>Gear up. Team up. Make your own legend.</p>
- <div class="home-season"><span>✦</span><div><b>CLASH ISLAND</b><small>YOUR NEXT ADVENTURE STARTS HERE</small></div></div>
+ <div class="home-season"><div><b>CLASH ISLAND</b><small>YOUR NEXT ADVENTURE STARTS HERE</small></div></div>
 </section>
-<nav><span class="logo t">CLASH ISLAND</span><button class="tab on" data-t="play">LOBBY</button><button class="tab" data-t="locker">LOCKER</button><button class="tab" data-t="shop">SHOP</button><button class="tab" data-t="pass">BATTLE PASS</button><button class="tab" data-t="ctrl">CONTROLS</button><button class="tab" id="homeSettings" type="button">⚙ SETTINGS</button><span class="grow"></span><span class="chip">LEVEL<b id="levelChip">1</b></span><span class="chip">KBucks<b id="kbucksBalance">0</b></span></nav>
+<nav><span class="logo t">CLASH ISLAND</span><button class="tab on" data-t="play">LOBBY</button><button class="tab" data-t="locker">LOCKER</button><button class="tab" data-t="shop">SHOP</button><button class="tab" data-t="pass">BATTLE PASS</button><button class="tab" data-t="ctrl">CONTROLS</button><button class="tab" id="homeSettings" type="button">SETTINGS</button><span class="grow"></span><span class="chip">LEVEL<b id="levelChip">1</b></span><span class="chip">KBucks<b id="kbucksBalance">0</b></span></nav>
 <aside class="pn locker-panel" id="lk" hidden>
  <header class="locker-topbar">
-  <div class="locker-brand"><span class="locker-mark">✦</span><div><h3 class="t">LOCKER</h3><small>YOUR STYLE. YOUR ISLAND.</small></div></div>
+  <div class="locker-brand"><div><h3 class="t">LOCKER</h3><small>YOUR STYLE. YOUR ISLAND.</small></div></div>
   <div class="locker-top-center"><span class="locker-season">CLASH ISLAND</span><span class="locker-subtitle">CHARACTER CUSTOMIZATION</span></div>
-  <button class="locker-close" id="lk-close" aria-label="Close locker">✕ <span>BACK TO LOBBY</span></button>
+  <button class="locker-close" id="lk-close" aria-label="Close locker"><span>BACK TO LOBBY</span></button>
  </header>
  <div class="locker-body">
   <section class="locker-inventory">
    <div class="locker-intro"><span class="eyebrow">MY COLLECTION</span><h2>MAKE IT YOURS</h2><p>Choose your outfit and accessories. Your loadout updates as you equip items.</p></div>
-   <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">◈</span><div><b>OUTFIT COLLECTION</b><small>Every unlocked skin stays in your collection</small></div><em id="lockerSkinCount">1 SKIN</em></div><div class="row locker-skin-grid" id="lk-sk"></div></div>
-   <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">♫</span><div><b>MY DANCES</b><small>Choose an emote, then press EMOTE in the lobby</small></div><em id="lockerDanceCount">1 DANCE</em></div><div class="row" id="lk-dances"></div></div>
-   <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">▣</span><div><b>BACK BLING</b><small>Give your character some style</small></div><em>02</em></div><div class="row" id="lk-bb"></div></div>
-   <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">♢</span><div><b>HEADWEAR</b><small>Top off your look</small></div><em>03</em></div><div class="row" id="lk-ht"></div></div>
-   <div class="locker-section"><div class="locker-section-title"><span class="slot-icon">◉</span><div><b>OUTFIT COLOR</b><small>Pick an accent color</small></div><em>04</em></div><div class="row" id="lk-sw"></div></div>
+   <div class="locker-section"><div class="locker-section-title"><div><b>OUTFIT COLLECTION</b><small>Every unlocked skin stays in your collection</small></div><em id="lockerSkinCount">1 SKIN</em></div><div class="row locker-skin-grid" id="lk-sk"></div></div>
+   <div class="locker-section"><div class="locker-section-title"><div><b>MY DANCES</b><small>Choose an emote, then press EMOTE in the lobby</small></div><em id="lockerDanceCount">1 DANCE</em></div><div class="row" id="lk-dances"></div></div>
+   <div class="locker-section"><div class="locker-section-title"><div><b>BACK BLING</b><small>Give your character some style</small></div><em>02</em></div><div class="row" id="lk-bb"></div></div>
+   <div class="locker-section"><div class="locker-section-title"><div><b>HEADWEAR</b><small>Top off your look</small></div><em>03</em></div><div class="row" id="lk-ht"></div></div>
+   <div class="locker-section"><div class="locker-section-title"><div><b>OUTFIT COLOR</b><small>Pick an accent color</small></div><em>04</em></div><div class="row" id="lk-sw"></div></div>
   </section>
   <section class="locker-stage">
-   <div class="stage-top"><span><i class="live-dot"></i> CHARACTER PREVIEW</span><span class="stage-rotate">↻ DRAG TO ROTATE</span></div>
-   <div class="stage-art"><div class="stage-orbit orbit-one"></div><div class="stage-orbit orbit-two"></div><div class="stage-spark spark-a">✦</div><div class="stage-spark spark-b">✧</div><canvas id="lockerCharacterPreview" class="stage-avatar"></canvas><div class="stage-floor"></div><div class="stage-caption"><span>CLASH ISLAND</span><b>READY FOR DROP-IN</b></div></div>
-   <div class="loadout-card"><div class="loadout-card-head"><div><small>CURRENT LOADOUT</small><b>YOUR EQUIPPED ITEMS</b></div><span class="loadout-status">SAVED LOCALLY</span></div><div class="loadout-tags"><i id="loadoutSkin">NINJA RABBIT</i><i id="loadoutBack">NO BACK BLING</i><i id="loadoutHat">NO HEADWEAR</i></div></div>
-   <div class="locker-tip"><span>✦</span> Select any item on the left to equip it instantly.</div>
+   <div class="stage-top"><span><i class="live-dot"></i> CHARACTER PREVIEW</span><span class="stage-rotate">DRAG TO ROTATE</span></div>
+   <div class="stage-art"><div class="stage-orbit orbit-one"></div><div class="stage-orbit orbit-two"></div><canvas id="lockerCharacterPreview" class="stage-avatar"></canvas><div class="stage-floor"></div><div class="stage-caption"><span>CLASH ISLAND</span><b>READY FOR DROP-IN</b></div></div>
+   <div class="loadout-card"><div class="loadout-card-head"><div><small>CURRENT LOADOUT</small><b>YOUR EQUIPPED ITEMS</b></div><span class="loadout-status">SAVED LOCALLY</span></div><div class="loadout-tags"><i id="loadoutSkin">STREET REBEL</i><i id="loadoutBack">NO BACK BLING</i><i id="loadoutHat">NO HEADWEAR</i></div></div>
+   <div class="locker-tip">Select any item on the left to equip it instantly.</div>
   </section>
  </div>
- <footer class="locker-footer"><span>CLASH ISLAND <b>•</b> LOCKER</span><span>YOUR LOADOUT IS READY WHEN YOU ARE</span></footer>
+ <footer class="locker-footer"><span>CLASH ISLAND <b>·</b> LOCKER</span><span>YOUR LOADOUT IS READY WHEN YOU ARE</span></footer>
 </aside>
 <aside class="pn locker-panel" id="passPanel" hidden>
- <header class="locker-topbar"><div class="locker-brand"><span class="locker-mark">★</span><div><h3 class="t">BATTLE PASS</h3><small>PLAY · LEVEL UP · UNLOCK</small></div></div><button class="locker-close" id="pass-close" type="button">✕ <span>BACK TO LOBBY</span></button></header>
+ <header class="locker-topbar"><div class="locker-brand"><div><h3 class="t">BATTLE PASS</h3><small>PLAY · LEVEL UP · UNLOCK</small></div></div><button class="locker-close" id="pass-close" type="button"><span>BACK TO LOBBY</span></button></header>
  <div class="bp-head"><div class="bp-level"><small>LEVEL</small><b id="bpLevel">1</b></div><div class="bp-progress"><div class="bp-bar"><i id="bpFill"></i></div><span id="bpXp">0 / 300 XP</span><p>Match +120 XP · Win +250 XP · Elimination +40 XP · Arena round won +15 XP. Rewards are added automatically.</p></div></div>
  <div class="bp-track" id="bpTrack"></div>
 </aside>
 <aside class="pn locker-panel" id="shopPanel" hidden>
- <header class="locker-topbar"><div class="locker-brand"><span class="locker-mark">✦</span><div><h3 class="t">CLASH SHOP</h3><small>SPEND YOUR KBucks</small></div></div><button class="locker-close" id="shop-close" type="button">✕ <span>BACK TO LOBBY</span></button></header>
- <div class="locker-intro"><span class="eyebrow">LIMITED PREMIUM DROP</span><h2>THE CHICKEN WARRIOR BUNDLE</h2><p>One exclusive bundle: detailed Chicken Warrior outfit and Chicken Dance.</p></div>
- <div class="locker-section chicken-store-section"><div class="locker-section-title"><span class="slot-icon">✦</span><div><b>FEATURED BUNDLE</b><small>One premium set · 5,000 KBucks</small></div></div><div class="row" id="shopSkins"></div></div>
- <p id="shopHow">Earn KBucks by playing: 100 per win, 25 per elimination, plus Battle Pass rewards.</p><div class="locker-section"><div class="locker-section-title"><span class="slot-icon">♫</span><div><b>DANCES</b><small>Buy once, keep forever</small></div></div><div class="row" id="shopDances"></div></div>
+ <header class="locker-topbar"><div class="locker-brand"><div><h3 class="t">CLASH SHOP</h3><small>SPEND YOUR KBucks</small></div></div><button class="locker-close" id="shop-close" type="button"><span>BACK TO LOBBY</span></button></header>
+ <div class="locker-intro"><span class="eyebrow">NEW IN THE SHOP</span><h2>SKINS AND DANCES</h2><p>Ninja Rabbit, the Chicken Warrior bundle and seven dances.</p></div>
+ <div class="locker-section chicken-store-section"><div class="locker-section-title"><div><b>CHARACTER SKINS</b><small>Buy once, keep forever</small></div></div><div class="row" id="shopSkins"></div></div>
+ <p id="shopHow">Earn KBucks by playing: 100 per win, 25 per elimination, plus Battle Pass rewards.</p><div class="locker-section"><div class="locker-section-title"><div><b>DANCES</b><small>Buy once, keep forever</small></div></div><div class="row" id="shopDances"></div></div>
  <p id="shopMessage" style="color:#ffd23f;font-weight:800"></p>
 </aside>
 <aside class="pn" id="ct" hidden><h3 class="t">CONTROLS</h3><kbd>W A S D</kbd> Move &nbsp;<kbd>SPACE</kbd> Jump<br><kbd>SHIFT</kbd> Sprint &nbsp;<kbd>MOUSE</kbd> Look<br><kbd>LMB</kbd> Fire / Build &nbsp;<kbd>RMB</kbd> Aim<br><kbd>1</kbd>-<kbd>5</kbd> Weapons &nbsp;<kbd>WHEEL</kbd> Swap<br><kbd>Q</kbd> Open backpack &nbsp; <kbd>B</kbd> Build mode<br><kbd>Z</kbd> Wall <kbd>X</kbd> Floor <kbd>C</kbd> Stairs <kbd>V</kbd> Roof<br><kbd>Q</kbd> Open backpack (5 quick slots + 15 storage)<br><kbd>T</kbd> 1st / 3rd person<br><kbd>E</kbd> Open / close nearby house door; hold to open chest / pick up <kbd>R</kbd> Reload (uses found ammo only) <kbd>G</kbd> Material<br>Medkit: <kbd>E</kbd> picks it up into a slot, select it and press <kbd>LMB</kbd> to use (hold still for the healing animation)<br><kbd>F</kbd> Drop weapon. Right-click a quick slot to store its item in the backpack; click a backpack item to move/swap it into a quick slot.<br>Hold W beside a tree trunk to climb; climb all the way to the green treetop canopy and stand on top of it; wide branches are platforms too. Hit trees (wood) and rocks (stone) with the pickaxe. Chests drop guns, ammo and metal on the ground; press E to collect. Ammo is limited; find ammo boxes and press R to reload.</aside>
 <div class="me"><span><span id="pname">PLAYER</span><br><small id="pstat">Solo</small></span><button id="emo">EMOTE (E)</button><button id="lgo" class="me2">LOG OUT</button></div>
 <div class="mode"><small>GAME MODE (CLICK TO CHANGE)</small><b id="mdn">SOLO</b><small id="mdd">12 players, one winner</small></div>
-<button id="chooseMode" type="button" aria-haspopup="true" aria-expanded="false">CHOOSE MODE ▾</button>
-<button id="partyBtn" type="button" aria-haspopup="dialog" aria-controls="partyPanel">PARTY 👥</button>
+<button id="chooseMode" type="button" aria-haspopup="true" aria-expanded="false">CHOOSE MODE</button>
+<button id="partyBtn" type="button" aria-haspopup="dialog" aria-controls="partyPanel">PARTY</button>
 <div id="partyPanel" role="dialog" aria-modal="true" aria-labelledby="partyTitle"><div id="partyCard">
  <h2 id="partyTitle">FRIENDS PARTY</h2><p id="partyStatus">Create a group and share its 6-character code with your friends.</p>
  <div id="partyCodeBox" hidden><span>GROUP CODE</span><strong id="partyCodeText">------</strong><button id="partyCopy" type="button">COPY CODE</button></div>
@@ -1245,8 +1253,8 @@ function buildChickenModel(){
  return g;
 }
 // ---- GLB character skins: jointed models that follow the procedural animation rig ----
-const FP_PAW=new THREE.MeshLambertMaterial({color:0xeeece8}),FP_SLEEVE=new THREE.MeshLambertMaterial({color:0x1f1d22});
-const SKIN_FILES={default:'/models/ninja_rabbit.glb',chicken:'/models/chicken_fighter.glb'},SKIN_SCALE=1.1,skinAssets={},AVATARS=new Set();
+const FP_PAW=new THREE.MeshLambertMaterial({color:0xd69466}),FP_SLEEVE=new THREE.MeshLambertMaterial({color:0xd6d2c5});
+const SKIN_FILES={default:'/models/street_rebel.glb',rabbit:'/models/ninja_rabbit.glb',chicken:'/models/chicken_fighter.glb'},SKIN_SCALE=1.1,skinAssets={},AVATARS=new Set();
 function loadSkinAsset(id){
   if(!skinAssets[id])skinAssets[id]=new Promise((ok,fail)=>new THREE.GLTFLoader().load(SKIN_FILES[id],file=>ok(file.scene),undefined,error=>{delete skinAssets[id];fail(error)}));
   return skinAssets[id];
@@ -1266,15 +1274,15 @@ function ensureSkin(g,id){
     holder.name='GLBSkin_'+id;holder.rotation.y=Math.PI;holder.scale.setScalar(SKIN_SCALE);holder.add(model);g.add(holder);
     u.glb[id]={holder,nodes,tints,tint:undefined};u.glbPending[id]=false;
     showSkin(g);
-  }).catch(error=>{u.glbPending[id]=false;console.error('Skin model failed to load; keeping the simple model',id,error)});
+  }).catch(error=>{u.glbPending[id]=false;showSkin(g);console.error('Skin model failed to load; keeping the simple model',id,error)});
 }
 function inHeldWeapon(o,held){for(;o;o=o.parent)if(o===held)return true;return false}
 function showSkin(g){
   const u=g.userData,id=u.skinId||'default',chicken=id==='chicken',ready=u.glb&&u.glb[id];
   if(u.glb)for(const key of Object.keys(u.glb))u.glb[key].holder.visible=key===id;
   for(const part of u.rabbitParts||[]){
-    part.visible=ready?true:!chicken;
-    part.traverse(o=>{if(o.isMesh&&!inHeldWeapon(o,u.heldWeapon))o.visible=!ready});
+    part.visible=ready?true:!chicken;const loading=!!(u.glbPending&&u.glbPending[id]);
+    part.traverse(o=>{if(o.isMesh&&!inHeldWeapon(o,u.heldWeapon))o.visible=!ready&&!loading});
   }
   if(u.chickenRig)u.chickenRig.visible=chicken&&!ready;
   placeHeldWeapon(g);
@@ -1369,21 +1377,19 @@ function syncSkin(g){
   if(n.katana){turn('katana',0,0,Math.sin(phase*2)*.03*run);n.katana.o.visible=!u.avatarBack&&!(g===meG&&backItem)}
   const shooting=(u.shootPulse||0)>0;u.shootPulse=Math.max(0,(u.shootPulse||0)-dt*5);
   turn('jaw',dancing?Math.abs(w)*.25-.1:shooting||hit>0?.16:-.22+Math.sin(c*2.2+(u.animOffset||0))*.05,0,0);
+  skinModel.holder.rotation.y=Math.PI;skinModel.holder.position.set(0,0,0);
   if(danceId&&!u.deadAt){
-    const q=CF.dancePose(danceId,c);
-    turn('torso',q.torso[0],q.torso[1]+q.spin,q.torso[2]);lift('torso',q.hop*.6);
-    turn('head',q.head[0],q.head[1],q.head[2]);
-    skinModel.holder.rotation.y=Math.PI+q.spin;skinModel.holder.position.y=q.hop;
-    const limb=(name,side,a)=>{const node=n[name];if(!node)return;skinE.set(-a[0],0,0);skinQ.setFromEuler(skinE);skinQ.multiply(skinQ2.setFromAxisAngle(SKIN_Z,side*(a[1]+(chicken?.06:.3))));node.o.quaternion.copy(skinQ)};
-    limb(chicken?'wing_R':'arm_R',1,q.armR);limb(chicken?'wing_L':'arm_L',-1,q.armL);
-    turn('torso',q.torso[0],q.torso[1],q.torso[2]);
-    turn('fore_R',q.foreR,0,0);turn('fore_L',q.foreL,0,0);
-    for(const [k,l,side] of [['R',q.legR,1],['L',q.legL,-1]]){turn('leg_'+k,-l[0],0,side*l[1]);turn('shin_'+k,l[2],0,0)}
-  }else{skinModel.holder.rotation.y=Math.PI;skinModel.holder.position.y=0}
+    if(u.danceId!==danceId){u.danceId=danceId;u.danceStart=c}
+    const t=c-u.danceStart,move3=CF.applyDance(n,id,CF.dancePose(danceId,t),cl(t/.25,0,1));
+    // your own dancer turns to face the camera
+    const yaw=Math.PI+move3.spin+(g===meG&&mode==='play'?Math.PI*cl(t/.3,0,1):0);
+    skinModel.holder.rotation.y=yaw;
+    skinModel.holder.position.set(Math.cos(yaw)*move3.x*SKIN_SCALE,move3.y*SKIN_SCALE,-Math.sin(yaw)*move3.x*SKIN_SCALE);
+  }else u.danceId='';
   if(u.heldWeapon)u.heldWeapon.visible=!danceId;
   if(skinModel.tint!==(u.tint||null)){
     skinModel.tint=u.tint||null;
-    for(const m of skinModel.tints){if(skinModel.tint)m.color.set(skinModel.tint).convertSRGBToLinear().multiplyScalar(chicken?1:.55);else m.color.copy(m.userData.base)}
+    for(const m of skinModel.tints){if(skinModel.tint)m.color.set(skinModel.tint).convertSRGBToLinear().multiplyScalar(id==='rabbit'?.55:1);else m.color.copy(m.userData.base)}
   }
 }
 function syncAvatars(){for(const g of AVATARS){if(!g.parent){AVATARS.delete(g);continue}if(g.visible)syncSkin(g)}}
@@ -1710,9 +1716,7 @@ function setAvatarNameTag(g,name){
 
 function setAvatarSkin(g,id){
  if(!g||!g.userData)return;
- const chicken=id==='chicken';
- // The ninja rabbit remains its original model. The imported OBJ belongs only to the chicken rig.
- g.userData.skinId=chicken?'chicken':'default';
+ g.userData.skinId=SKIN_FILES[id]?id:'default';
   ensureSkin(g,g.userData.skinId);
   showSkin(g);
 }
@@ -1721,7 +1725,7 @@ function applyRabbitAppearance(g,appearance,name){
   const a=appearance&&typeof appearance==='object'?appearance:{};
   const color=cleanAvatarColor(a.color);
   const hatIndex=Math.max(0,Math.min(6,Number(a.hat)||0));
-  const skinId=a.skin==='chicken'?'chicken':'default';
+  const skinId=SKIN_FILES[a.skin]?a.skin:'default';
   const backIndex=skinId==='chicken'?0:Math.max(0,Math.min(5,Number(a.back)||0));
   const signature=[color||'default',hatIndex,backIndex,skinId].join('|');
   if(g.userData.appearanceSignature!==signature){
@@ -1805,10 +1809,10 @@ function setAvatarHeldWeapon(g,weaponId,tier){
   g.userData.heldWeaponSignature=sig;
   placeHeldWeapon(g);
 }
-var skin=0,hatI=0,curCol=null;const SK=[{n:'NINJA RABBIT',e:'🐰',id:'default'},{n:'CHICKEN WARRIOR',e:'',id:'chicken'}];
-function setSkin(i){FP_SLEEVE.color.setHex(i==='chicken'?0xddd6c8:0x1f1d22);skin=i==='chicken'?'chicken':'default';meG.userData.tint=curCol||null;setAvatarSkin(meG,skin);if(skin==='chicken'){setBack(0);if(curCol)setChickenColor(meG.userData.chickenRig,curCol)}else if(backI===6)setBack(0);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;$('loadoutBack').textContent=backNames[backI]||'NO BACK BLING';const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
+var skin=0,hatI=0,curCol=null;const SK=[{n:'STREET REBEL',id:'default'},{n:'NINJA RABBIT',id:'rabbit'},{n:'CHICKEN WARRIOR',id:'chicken'}];
+function setSkin(i){skin=SKIN_FILES[i]?i:'default';FP_SLEEVE.color.setHex(skin==='chicken'?0xddd6c8:skin==='rabbit'?0x1f1d22:0xd6d2c5);FP_PAW.color.setHex(skin==='default'?0xd69466:0xeeece8);meG.userData.tint=curCol||null;setAvatarSkin(meG,skin);if(skin==='chicken'){setBack(0);if(curCol)setChickenColor(meG.userData.chickenRig,curCol)}else if(backI===6)setBack(0);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;$('loadoutBack').textContent=backNames[backI]||'NO BACK BLING';const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
 let activeDance='groove',danceUntil=0;
-function renderOwnedLockerSkins(){const root=$('lk-sk'),u=acct?users()[acct]:null,owned=new Set(['default',...(u&&Array.isArray(u.ownedSkins)?u.ownedSkins:[])]),items=SK.filter(k=>owned.has(k.id));root.innerHTML='';const count=$('lockerSkinCount');if(count)count.textContent=items.length+' '+(items.length===1?'SKIN':'SKINS');items.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='skin-choice';b.dataset.skinId=k.id;b.innerHTML='<span class="skin-choice-model">'+(k.id==='default'?'🐰':'🐔')+'</span><small>'+k.n+'</small><i class="skin-owned-mark">✓ OWNED</i>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title='Equip '+k.n;b.onclick=()=>{setSkin(k.id);saveCos();root.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));const canvas=$('lockerCharacterPreview');if(canvas)canvas.dataset.previewSkin=k.id};root.append(b);skinThumb(k.id,b.querySelector('.skin-choice-model'));if(k.id==='chicken'){const c=document.createElement('canvas');c.className='skin-tile-preview';b.prepend(c);mountChickenPreview(c)}});if(!owned.has(skin))setSkin('default');else setSkin(skin);const canvas=$('lockerCharacterPreview');if(canvas)mountLockerPreview(canvas);renderOwnedLockerDances()};
+function renderOwnedLockerSkins(){const root=$('lk-sk'),u=acct?users()[acct]:null,owned=new Set(['default',...(u&&Array.isArray(u.ownedSkins)?u.ownedSkins:[])]),items=SK.filter(k=>owned.has(k.id));root.innerHTML='';const count=$('lockerSkinCount');if(count)count.textContent=items.length+' '+(items.length===1?'SKIN':'SKINS');items.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='skin-choice';b.dataset.skinId=k.id;b.innerHTML='<span class="skin-choice-model"></span><small>'+k.n+'</small><i class="skin-owned-mark">OWNED</i>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title='Equip '+k.n;b.onclick=()=>{setSkin(k.id);saveCos();root.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));const canvas=$('lockerCharacterPreview');if(canvas)canvas.dataset.previewSkin=k.id};root.append(b);skinThumb(k.id,b.querySelector('.skin-choice-model'));if(k.id==='chicken'){const c=document.createElement('canvas');c.className='skin-tile-preview';b.prepend(c);mountChickenPreview(c)}});if(!owned.has(skin))setSkin('default');else setSkin(skin);const canvas=$('lockerCharacterPreview');if(canvas)mountLockerPreview(canvas);renderOwnedLockerDances()};
 const DANCE_ITEMS=CF.DANCES;
 const skinThumbs={};
 function skinThumb(id,slot){
@@ -1821,8 +1825,8 @@ function skinThumb(id,slot){
     cm.position.set(mid.x+dist*.3,mid.y+.1,mid.z+dist);cm.lookAt(mid);r.render(sc,cm);skinThumbs[id]=r.domElement.toDataURL();r.dispose();r.forceContextLoss();slot.innerHTML='<img alt="" src="'+skinThumbs[id]+'">';
   }).catch(()=>{});
 }
-function renderOwnedLockerDances(){const root=$('lk-dances'),u=acct?users()[acct]:null,owned=new Set(['groove',...(u&&Array.isArray(u.ownedDances)?u.ownedDances:[])]),items=DANCE_ITEMS.filter(d=>owned.has(d.id));if(!root)return;root.innerHTML='';const count=$('lockerDanceCount');if(count)count.textContent=items.length+' '+(items.length===1?'DANCE':'DANCES');items.forEach(d=>{const b=document.createElement('button');b.type='button';b.className='dance-choice'+(activeDance===d.id?' selected':'');b.innerHTML='<span>'+d.icon+'</span><small>'+d.name+'</small><i>'+(activeDance===d.id?'✓ EQUIPPED':'OWNED')+'</i>';b.onclick=()=>{activeDance=d.id;if(u){u.dance=d.id;saveUsers(users())}saveCos();renderOwnedLockerDances();toast(d.name+' EQUIPPED · PRESS EMOTE TO DANCE')};root.append(b)})};renderOwnedLockerSkins();
-const backs=['🚫','🎒','🚀','🪽','⚔️','⭐'];
+function renderOwnedLockerDances(){const root=$('lk-dances'),u=acct?users()[acct]:null,owned=new Set(['groove',...(u&&Array.isArray(u.ownedDances)?u.ownedDances:[])]),items=DANCE_ITEMS.filter(d=>owned.has(d.id));if(!root)return;root.innerHTML='';const count=$('lockerDanceCount');if(count)count.textContent=items.length+' '+(items.length===1?'DANCE':'DANCES');items.forEach(d=>{const b=document.createElement('button');b.type='button';b.className='dance-choice'+(activeDance===d.id?' selected':'');b.innerHTML='<span>'+CF.icon(d.id)+'</span><small>'+d.name+'</small><i>'+(activeDance===d.id?'EQUIPPED':'OWNED')+'</i>';b.onclick=()=>{window.lockerDance=d.id;window.lockerDanceUntil=performance.now()+9000;activeDance=d.id;if(u){u.dance=d.id;saveUsers(users())}saveCos();renderOwnedLockerDances();toast(d.name+' EQUIPPED · PRESS EMOTE TO DANCE')};root.append(b)})};renderOwnedLockerSkins();
+const backs=['NONE','PACK','JET','WINGS','SWORDS','STAR'];
 backs.forEach((e,i)=>{const b=document.createElement('button');b.textContent=e;b.title=backNames[i];b.setAttribute('aria-label',backNames[i]);if(i===6){b.innerHTML='<span class="egg-pack-icon"></span>';b.classList.add('egg-pack-choice');const owned=!!(acct&&users()[acct]&&Array.isArray(users()[acct].ownedSkins)&&users()[acct].ownedSkins.includes('chicken'));b.disabled=!owned}b.onclick=()=>{setBack(i);saveCos()};$('lk-bb').append(b)});setBack(0);
 function capeAnim(g,sp){
   const c=g.cape;if(!c||!c.visible||!c.geometry||!c.geometry.attributes)return;
@@ -1836,7 +1840,7 @@ function capeAnim(g,sp){
   P.needsUpdate=true;
 }
 [['#102b50','NAVY'],['#ffd23f','GOLD'],['#ff5c8a','PINK'],['#4cc9f0','ICE'],['#06d6a0','MINT'],['#b388ff','VIOLET'],['#ff8b45','ORANGE'],['#e8eef8','WHITE']].forEach(([c,n])=>{const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label','Full outfit color '+n);b.title=n;b.onclick=()=>{setCol(c);curCol=c;saveCos();$('lk-sw').querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b))};$('lk-sw').append(b)});
-['🚫','🎉','🧢','👑','💫','🥷','🔮'].forEach((e,i)=>{const b=document.createElement('button');b.textContent=e;b.title=['None','Party hat','Blue cap','Crown','Holo halo','Shadow hood','Purple spike'][i];b.setAttribute('aria-label','Headwear '+i);b.onclick=()=>{setHat(i);saveCos()};$('lk-ht').append(b)});setHat(0);
+['NONE','PARTY','CAP','CROWN','HALO','HOOD','SPIKE'].forEach((e,i)=>{const b=document.createElement('button');b.textContent=e;b.title=['None','Party hat','Blue cap','Crown','Holo halo','Shadow hood','Purple spike'][i];b.setAttribute('aria-label','Headwear '+i);b.onclick=()=>{setHat(i);saveCos()};$('lk-ht').append(b)});setHat(0);
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));$('lk').hidden=b.dataset.t!=='locker';$('ct').hidden=b.dataset.t!=='ctrl';if(b.dataset.t==='locker'){renderOwnedLockerSkins();$('lockerCharacterPreview').style.display='none'}});$('lk-close').onclick=()=>document.querySelector('.tab[data-t="play"]').click();
 $('emo').onclick=()=>{emo=ck()};
 // weapons and first-person models
@@ -2311,9 +2315,9 @@ for(const b of cityIn)stockRoom(b.x,b.z,b.w/2-3,b.d/2-3,0,4,2);
 // state
 let swimBoostUntil=0,sprintActive=false,sprintEnergy=13,mode='lobby',ph='ground',yaw=0,pitch=.25,hp=100,hpUiValue=100,medkits=0,healT=0,wood=60,t=0,vy=0,fireCd=0,down=false,Rs=165,toastT=0,elims=0,wi=1,bm=false,bk='wall',busT=0,placeCd=0,K={},jp={},tp=false,ads=false,kick=0,swing=0,flashT=0,lastWPress=0,sprintUntil=0;
 let lobbyYaw=0,lobbyDrag=false,lobbyLastX=0;
-$('gl').addEventListener('pointerdown',e=>{if(mode!=='lobby')return;lobbyDrag=true;lobbyLastX=e.clientX;$('gl').setPointerCapture?.(e.pointerId);$('skinRotate').innerHTML='↔ <span>KEEP DRAGGING</span> TO TURN YOUR SKIN';});
+$('gl').addEventListener('pointerdown',e=>{if(mode!=='lobby')return;lobbyDrag=true;lobbyLastX=e.clientX;$('gl').setPointerCapture?.(e.pointerId);$('skinRotate').innerHTML='<span>KEEP DRAGGING</span> TO TURN YOUR SKIN';});
 $('gl').addEventListener('pointermove',e=>{if(!lobbyDrag||mode!=='lobby')return;const dx=e.clientX-lobbyLastX;lobbyLastX=e.clientX;lobbyYaw+=dx*.012;});
-const stopLobbyDrag=()=>{lobbyDrag=false;if(mode==='lobby')$('skinRotate').innerHTML='↔ <span>DRAG</span> TO ROTATE YOUR SKIN'};
+const stopLobbyDrag=()=>{lobbyDrag=false;if(mode==='lobby')$('skinRotate').innerHTML='<span>DRAG</span> TO ROTATE YOUR SKIN'};
 $('gl').addEventListener('pointerup',stopLobbyDrag);$('gl').addEventListener('pointercancel',stopLobbyDrag);$('gl').addEventListener('lostpointercapture',stopLobbyDrag);
 const rc=new THREE.Raycaster(),cameraRay=new THREE.Raycaster(),cameraRayDir=new THREE.Vector3(),cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),toast=s=>{const e=$('toast');e.textContent=s;e.style.color='';toastT=1.8;e.style.animation='none';e.offsetWidth;e.style.animation='pop .3s cubic-bezier(.2,1.6,.4,1)'};
 const fpv=()=>mode==='play'&&ph==='ground'&&!tp&&!(danceUntil>performance.now()/1000);
@@ -2321,7 +2325,7 @@ let shake=0,lean=0,bank=0,dip=0,dmgT=0,pi=0,own=[1,0,0,0,0],sid=[0,-1,-1,-1,-1],
 const mzl=new THREE.PointLight(0xffb860,0,14);scene.add(mzl);
 const MD=[{n:'SOLO',d:'12-player island match · bots fill empty slots',b:0},{n:'DUO',d:'Teams of 2 · matchmaking · bots fill empty slots',b:0},{n:'TRAINING',d:'Practice against bots · no storm',b:8,training:1},{n:'TRIO',d:'Teams of 3 · matchmaking · bots fill empty slots',b:0},{n:'SQUAD',d:'Teams of 4 · matchmaking · bots fill empty slots',b:0},{n:'1V1 ARENA',d:'Small arena · mirrored loot · 20-second matchmaking',duel:1,teams:1},{n:'2V2 ARENA',d:'Two teams · equal loot · 20-second matchmaking',duel:1,teams:2}];let M=MD[0];let duelModeActive=false,duelRound=1,duelWins=[0,0],duelResetTimer=null,duelLootDefs=[...Array.from({length:7},(_,i)=>['w',-24+i*8,16,i+1,2]),...Array.from({length:7},(_,i)=>['a',-24+i*8,6,i+1,0]),['h',0,27,0,0]],duelLoot=[];
 const modeMenu=$('modeMenu'),chooseMode=$('chooseMode');
-function refreshModePicker(){ $('mdn').textContent=M.n;$('mdd').textContent=M.d;chooseMode.textContent='MODE: '+M.n+' ▾';modeMenu.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.mode)===MD.indexOf(M)));}
+function refreshModePicker(){ $('mdn').textContent=M.n;$('mdd').textContent=M.d;chooseMode.textContent='MODE: '+M.n;modeMenu.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.mode)===MD.indexOf(M)));}
 function closeModeMenu(){modeMenu.classList.remove('show');chooseMode.setAttribute('aria-expanded','false')}
 chooseMode.onclick=()=>{const open=!modeMenu.classList.contains('show');modeMenu.classList.toggle('show',open);chooseMode.setAttribute('aria-expanded',String(open))};
 modeMenu.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{M=MD[Number(b.dataset.mode)]||MD[0];refreshModePicker();closeModeMenu();saveCos()});
@@ -3045,7 +3049,7 @@ function update(dt){
   updateTracers(dt);
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').textContent=''}
   [...$('kb').children].forEach((d,i)=>d.classList.toggle('on',!!K['wasd'[i]]));
-  const safeHp=cl(Number.isFinite(Number(hp))?Number(hp):0,0,100);hp=safeHp;hpUiValue+=(safeHp-hpUiValue)*(1-Math.exp(-dt*12));if(Math.abs(safeHp-hpUiValue)<.15)hpUiValue=safeHp;$('hpb').style.width=hpUiValue.toFixed(1)+'%';$('hpt').textContent=String(Math.round(safeHp));$('wd').textContent=mats[0];$('sd').textContent=mats[1];$('mt').textContent=mats[2];[0,1,2].forEach(i=>$('m'+i).classList.toggle('on',mi===i));if(inventoryOpen&&t%0.25<dt)drawInventory();$('amt').textContent=wi&&own[wi]&&sid[wi]===8?('x'+mag[wi]+(healT>0?' • '+healT.toFixed(1)+'s':'')):wi&&own[wi]?(rlT>0?'RELOADING':mag[wi]+' / '+(res[wi]+(ammoStock[sid[wi]]||0))):'-';
+  const safeHp=cl(Number.isFinite(Number(hp))?Number(hp):0,0,100);hp=safeHp;hpUiValue+=(safeHp-hpUiValue)*(1-Math.exp(-dt*12));if(Math.abs(safeHp-hpUiValue)<.15)hpUiValue=safeHp;$('hpb').style.width=hpUiValue.toFixed(1)+'%';$('hpt').textContent=String(Math.round(safeHp));$('wd').textContent=mats[0];$('sd').textContent=mats[1];$('mt').textContent=mats[2];[0,1,2].forEach(i=>$('m'+i).classList.toggle('on',mi===i));if(inventoryOpen&&t%0.25<dt)drawInventory();$('amt').textContent=wi&&own[wi]&&sid[wi]===8?('x'+mag[wi]+(healT>0?' · '+healT.toFixed(1)+'s':'')):wi&&own[wi]?(rlT>0?'RELOADING':mag[wi]+' / '+(res[wi]+(ammoStock[sid[wi]]||0))):'-';
   [...$('slots').children].forEach((d,i)=>{d.classList.toggle('on',!bm&&wi===i);d.style.opacity=own[i]?1:.3;d.childNodes[1].textContent=own[i]?WP[sid[i]].n:'EMPTY';d.style.setProperty('--rc',own[i]&&i?'#'+RC[rar[i]].toString(16).padStart(6,'0'):'#888')});
   [...$('bp').children].forEach((d,i)=>d.classList.toggle('on',bm&&['wall','floor','stairs','roof'][i]===bk));
   if(bm&&ph==='ground')updGhost();else if(ghost){scene.remove(ghost);ghost=null}
@@ -3054,7 +3058,7 @@ function update(dt){
   {let nl=null,nd=9,nc=null;if(ph==='ground')for(let i=loot.length-1;i>=0;i--){const q=loot[i];if(q.cd>0)q.cd-=dt;const dx=me.x-q.g.position.x,dz=me.z-q.g.position.z,d=Math.hypot(dx,dz)||.01;
    if(q.k==='m'){if(d<6){const v=Math.min(d,12*dt);q.g.position.x+=dx/d*v;q.g.position.z+=dz/d*v}if(d<1.5){mats[q.a]+=q.amt;burst(new THREE.Vector3(me.x,me.y+1,me.z),[0xe3b04b,0xcfd3dc,0x6fc3ff][q.a],10,5,.8,4);toast('+'+q.amt+' '+['WOOD','STONE','METAL'][q.a]);scene.remove(q.g);loot.splice(i,1)}}
    else if(d<2.8&&d<nd&&!(q.cd>0)&&!q.fly&&!(q.reveal>0)&&Math.abs(me.y-(q.by0||0))<3.5){nl=q;nd=d}}
-  if(nl&&jp.e){const q=nl;let ok=1;if(q.k==='h'){const s2=giveMed();if(s2<0){ok=0;toast('MEDKITS FULL')}else{if(wi===0||s2===wi)wi=s2;toast('MEDKIT PICKED UP')}}else if(q.k==='a'){const got=collectAmmo(q.a,q.amt);const ammoName=AMMO_NAMES[Number(q.a)]||'AMMO';if(got.invalid){ok=0;toast('INVALID AMMO PICKUP')}else if(got.stored<=0){ok=0;toast('AMMO FULL - '+ammoName)}else{toast('+'+got.stored+' '+ammoName+' → '+got.weapon+(got.waiting?' · STORED FOR THIS WEAPON':''))}}else{const sl=giveW(q.a,q.rt,q.mag,q.res);burst(new THREE.Vector3(q.g.position.x,1.2,q.g.position.z),RC[q.rt],20,7,1.2,6);if(wi===0||sl===wi)wi=sl;if(sl<0)toast('WEAPON SLOTS FULL');else toast(RN[q.rt]+' '+WP[q.a].n);$('toast').style.color='#'+RC[q.rt].toString(16).padStart(6,'0')}if(ok){if(q.g)scene.remove(q.g);const qi=loot.indexOf(q);if(qi>=0)loot.splice(qi,1);nl=null}}
+  if(nl&&jp.e){const q=nl;let ok=1;if(q.k==='h'){const s2=giveMed();if(s2<0){ok=0;toast('MEDKITS FULL')}else{if(wi===0||s2===wi)wi=s2;toast('MEDKIT PICKED UP')}}else if(q.k==='a'){const got=collectAmmo(q.a,q.amt);const ammoName=AMMO_NAMES[Number(q.a)]||'AMMO';if(got.invalid){ok=0;toast('INVALID AMMO PICKUP')}else if(got.stored<=0){ok=0;toast('AMMO FULL - '+ammoName)}else{toast('+'+got.stored+' '+ammoName+' TO '+got.weapon+(got.waiting?' · STORED FOR THIS WEAPON':''))}}else{const sl=giveW(q.a,q.rt,q.mag,q.res);burst(new THREE.Vector3(q.g.position.x,1.2,q.g.position.z),RC[q.rt],20,7,1.2,6);if(wi===0||sl===wi)wi=sl;if(sl<0)toast('WEAPON SLOTS FULL');else toast(RN[q.rt]+' '+WP[q.a].n);$('toast').style.color='#'+RC[q.rt].toString(16).padStart(6,'0')}if(ok){if(q.g)scene.remove(q.g);const qi=loot.indexOf(q);if(qi>=0)loot.splice(qi,1);nl=null}}
   if(!nl&&ph==='ground'&&!bm&&!duelModeActive)for(const o of chests)if(!o.open&&Math.abs(me.y-o.by)<3.5&&Math.hypot(me.x-o.x,me.z-o.z)<3.2)nc=o;let nearDoor=null,nearDoorDist=1e9;if(ph==='ground'&&!bm&&!duelModeActive)for(const h of houses){if(Math.abs(me.y-(h.elev||0))>3.5)continue;const d=Math.hypot(me.x-h.x,me.z-(h.z+3.62*h.scale));if(d<2.8&&d<nearDoorDist){nearDoor=h;nearDoorDist=d}}$('hint').textContent=nl?(nl.k==='h'?'E  -  PICK UP MEDKIT':nl.k==='a'?'E  -  PICK UP '+qAmmoLabel(nl):'E  -  PICK UP '+RN[nl.rt]+' '+WP[nl.a].n):nc?(nc.prog>0?'OPENING...':'HOLD  E  TO OPEN CHEST'):nearDoor?(nearDoor.doorOpen?'E  -  CLOSE HOUSE DOOR':'E  -  OPEN HOUSE DOOR'):'';
    for(const o of chests){if(o===nc&&jp.e&&!eLock)o.arm=true;if(!K.e)o.arm=false;if(o===nc&&K.e&&!eLock&&o.arm){o.prog+=dt/1.1;if(o.prog>=1)openChest(o)}else if(!o.open)o.prog=Math.max(0,o.prog-dt*2)}{const cb=$('cbar');if(nc&&!nc.open&&nc.prog>0){cb.style.display='block';cb.firstChild.style.width=Math.min(100,nc.prog*100)+'%'}else cb.style.display='none'}}
   $('cross').style.transform='scale('+(1+kick*5+mv*.25)+')';mapRefresh-=dt;if(mapRefresh<=0){mini();mapRefresh=.12}}
@@ -3191,7 +3195,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   const aliveHumans=new Map();
   window.icNetTeam=null;window.icNetSeatOffset={x:0,z:0};window.icNetPlayers=netPlayers;window.icNetMatchBots=[];window.icNetAliveHumanCount=1;window.icNetAliveHumanTeams=[];
   const playerName=()=>((acct&&users()[acct]&&users()[acct].name)||'PLAYER').slice(0,16);
-  const playerAppearance=()=>({color:cleanAvatarColor(curCol),hat:Number(hatI)||0,back:Number(backI)||0,skin:skin==='chicken'?'chicken':'default'});
+  const playerAppearance=()=>({color:cleanAvatarColor(curCol),hat:Number(hatI)||0,back:Number(backI)||0,skin:SKIN_FILES[skin]?skin:'default'});
   const playerInventorySnapshot=()=>({
     slots:own.map((has,i)=>has&&i>0?{id:Number(sid[i]),tier:Number(rar[i])||0,mag:Number(mag[i])||0,res:Number(res[i])||0}:null),
     backpack:backpack.map(item=>item?{id:Number(item.id),mag:Number(item.mag)||1}:null),
@@ -3544,13 +3548,14 @@ function mountLockerPreview(canvas){
   const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x4c4566,1.1));const key=new THREE.DirectionalLight(0xffffff,1.3);key.position.set(3,5,4);scenePreview.add(key);const rim=new THREE.DirectionalLight(0x7ecbff,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
   const model=bunnyPlayer();AVATARS.delete(model);scenePreview.add(model);let shown='';const camera=new THREE.PerspectiveCamera(31,1,.1,30);camera.position.set(0,2.48,-6.8);camera.lookAt(0,1.28,0);
   let spin=0,dragX=null;canvas.addEventListener('pointerdown',e=>{dragX=e.clientX;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(dragX!==null){spin+=(e.clientX-dragX)*.012;dragX=e.clientX}});canvas.addEventListener('pointerup',()=>dragX=null);canvas.addEventListener('pointercancel',()=>dragX=null);
-  const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}if(!canvas.clientWidth){requestAnimationFrame(draw);return}const wanted=canvas.dataset.previewSkin||skin;if(wanted!==shown){setAvatarSkin(model,wanted);shown=wanted}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const q=performance.now()*.001,rig=model.userData;model.rotation.y=spin+(dragX===null?Math.sin(q*.45)*.45:0);if(shown){anim(model,0);}
+  const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}if(!canvas.clientWidth){requestAnimationFrame(draw);return}const wanted=canvas.dataset.previewSkin||skin;if(wanted!==shown){setAvatarSkin(model,wanted);shown=wanted}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const q=performance.now()*.001,rig=model.userData;model.rotation.y=spin+(dragX===null?Math.sin(q*.45)*.45:0);if(shown){anim(model,0);}rig.dance=window.lockerDance&&performance.now()<window.lockerDanceUntil?window.lockerDance:'';
    if(wanted==='chicken'&&rig.chickenRig){const c=rig.chickenRig;c.userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*.035});c.userData.legs.forEach(leg=>{leg.rotation.x=0});c.userData.torso.position.y=.68;if(c.userData.head)c.userData.head.rotation.z=Math.sin(q*1.2)*.012}else if(model.ears){model.ears[0].rotation.z=-.08+Math.sin(q*2)*.035;model.ears[1].rotation.z=.08-Math.sin(q*2)*.035}
    syncSkin(model);renderer.render(scenePreview,camera);requestAnimationFrame(draw)};draw();
  }catch(e){canvas.dataset.lockerPreviewReady='0';console.warn('Locker preview unavailable',e)}
 }
 
-function mountChickenPreview(canvas){
+function mountChickenPreview(canvas){mountSkinPreview(canvas,'chicken')}
+function mountSkinPreview(canvas,id){
  if(!canvas||canvas.dataset.previewReady==='1')return;
  canvas.dataset.previewReady='1';
  try{
@@ -3558,29 +3563,34 @@ function mountChickenPreview(canvas){
   const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x55445b,1.1));
   const key=new THREE.DirectionalLight(0xffffff,1.3);key.position.set(3,5,4);scenePreview.add(key);
   const rim=new THREE.DirectionalLight(0xffc56b,.7);rim.position.set(-3,2,-3);scenePreview.add(rim);
-  const model=bunnyPlayer();AVATARS.delete(model);setAvatarSkin(model,'chicken');scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.66:.76);
-  const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(0,2.38,-6.8);camera.lookAt(0,1.10,0);
+  const model=bunnyPlayer();AVATARS.delete(model);setAvatarSkin(model,id);scenePreview.add(model);const mini=canvas.classList.contains('shop-mini-preview');model.scale.setScalar(mini?1.45:.76);
+  const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(0,mini?2.7:2.38,-6.8);camera.lookAt(0,mini?1.65:1.10,0);
   const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}if(!canvas.clientWidth){requestAnimationFrame(draw);return}const w=canvas.clientWidth,h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();model.rotation.y+=.008;syncSkin(model);renderer.render(scenePreview,camera);requestAnimationFrame(draw)};
   requestAnimationFrame(draw); // the card is attached to the page only after this call
  }catch(e){canvas.dataset.previewReady='0';console.warn('Shop preview unavailable',e)}
 }
 
 // Chicken Warrior bundle has a fixed price; no free timer or temporary discount.
-const SHOP_SKINS=[{id:'chicken',name:'THE CHICKEN WARRIOR BUNDLE',color:'#f1eee5',price:5000}];
+const SHOP_SKINS=[{id:'rabbit',name:'NINJA RABBIT',price:3000},{id:'chicken',name:'THE CHICKEN WARRIOR BUNDLE',price:5000}];
 const SHOP_DANCES=CF.DANCES.filter(d=>d.price>0);
 const shopAccount=()=>{const U=users(),u=acct&&U[acct];if(!u)return null;if(!Array.isArray(u.ownedSkins))u.ownedSkins=['default'];if(!Array.isArray(u.ownedDances))u.ownedDances=['groove'];if(!Number.isFinite(Number(u.kbucks)))u.kbucks=0;return u};
 function renderShop(){const u=shopAccount();if(!u)return;if(!Array.isArray(u.ownedSkins))u.ownedSkins=['default'];if(!Array.isArray(u.ownedDances))u.ownedDances=['groove'];const skins=$('shopSkins'),dances=$('shopDances');skins.innerHTML='';dances.innerHTML='';
- for(const item of SHOP_SKINS){const owned=u.ownedSkins.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item'+(item.id==='chicken'?' chicken-bundle-card':'');if(item.id==='chicken'){b.innerHTML='<canvas class="shop-mini-preview"></canvas><span>'+item.name+'</span><small>CHICKEN DANCE</small><small class="chicken-promo-timer">'+(owned?'BUNDLE OWNED':'FIXED PRICE · 5,000 KBUCKS')+'</small><strong>'+(owned?'OWNED':'5,000 KBucks')+'</strong>';mountChickenPreview(b.querySelector('canvas'))}else{b.innerHTML='<strong>●</strong><span>'+item.name+'</span><small>'+(owned?(u.color===item.color?'EQUIPPED':'OWNED · EQUIP'):item.price+' KBucks')+'</small>';b.querySelector('strong').style.color=item.color}b.onclick=()=>{const U=users(),key=acct,p=key?U[key]:null;if(!p){$('shopMessage').textContent='LOG IN TO BUY THIS BUNDLE';return}if(!Array.isArray(p.ownedSkins))p.ownedSkins=['default'];if(!Array.isArray(p.ownedDances))p.ownedDances=['groove'];if(!p.ownedSkins.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}p.kbucks=(Number(p.kbucks)||0)-item.price;p.ownedSkins.push(item.id)}if(item.id==='chicken'){if(!p.ownedDances.includes('chicken'))p.ownedDances.push('chicken');p.skin='chicken';p.back=6;p.dance='chicken';skin='chicken';activeDance='chicken';setSkin('chicken')}else{p.color=item.color;curCol=item.color;setCol(item.color)}saveUsers(U);if(item.id!=='chicken')saveCos();renderShop();$('shopMessage').textContent=item.id==='chicken'?'THE CHICKEN BUNDLE EQUIPPED · CHICKEN DANCE':item.name+' EQUIPPED';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};skins.append(b)}
- for(const item of SHOP_DANCES){const owned=u.ownedDances.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item';b.innerHTML='<strong>'+item.icon+'</strong><span>'+item.name+'</span><small>'+(owned?'OWNED · SELECT':item.price+' KBucks')+'</small>';b.onclick=()=>{const p=shopAccount();if(!p)return;if(!p.ownedDances.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}const U=users(),me_=U[acct];me_.kbucks=(Number(me_.kbucks)||0)-item.price;me_.ownedDances=[...(me_.ownedDances||['groove']),item.id];me_.dance=item.id;saveUsers(U);p.kbucks=me_.kbucks}activeDance=item.id;{const U=users();U[acct].dance=item.id;saveUsers(U)}renderShop();$('shopMessage').textContent=item.name+' READY · PRESS N OR EMOTE';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};dances.append(b)}
+ for(const item of SHOP_SKINS){const owned=u.ownedSkins.includes(item.id),worn=owned&&u.skin===item.id,bundle=item.id==='chicken',b=document.createElement('button');b.type='button';b.className='shop-item chicken-bundle-card';b.dataset.skinId=item.id;
+  b.innerHTML='<canvas class="shop-mini-preview"></canvas><span>'+item.name+'</span><small>'+(bundle?'WITH DANCE':'CHARACTER SKIN')+'</small><strong>'+(worn?'EQUIPPED':owned?'EQUIP':item.price.toLocaleString('en-US')+' KBucks')+'</strong>';mountSkinPreview(b.querySelector('canvas'),item.id);
+  b.onclick=()=>{const U=users(),p=acct?U[acct]:null;if(!p){$('shopMessage').textContent='LOG IN TO BUY';return}if(!Array.isArray(p.ownedSkins))p.ownedSkins=['default'];if(!Array.isArray(p.ownedDances))p.ownedDances=['groove'];
+    if(!p.ownedSkins.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}p.kbucks=(Number(p.kbucks)||0)-item.price;p.ownedSkins.push(item.id)}
+    p.skin=item.id;if(bundle){if(!p.ownedDances.includes('chicken'))p.ownedDances.push('chicken');p.back=6;p.dance='chicken';activeDance='chicken'}saveUsers(U);setSkin(item.id);renderShop();$('shopMessage').textContent=item.name+' EQUIPPED';$('kbucksBalance').textContent=String(p.kbucks||0)};
+  skins.append(b)}
+ for(const item of SHOP_DANCES){const owned=u.ownedDances.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item';b.innerHTML='<strong>'+CF.icon(item.id)+'</strong><span>'+item.name+'</span><small>'+(owned?'OWNED · SELECT':item.price+' KBucks')+'</small>';b.onclick=()=>{const p=shopAccount();if(!p)return;if(!p.ownedDances.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}const U=users(),me_=U[acct];me_.kbucks=(Number(me_.kbucks)||0)-item.price;me_.ownedDances=[...(me_.ownedDances||['groove']),item.id];me_.dance=item.id;saveUsers(U);p.kbucks=me_.kbucks}activeDance=item.id;{const U=users();U[acct].dance=item.id;saveUsers(U)}renderShop();$('shopMessage').textContent=item.name+' READY · PRESS N OR EMOTE';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};dances.append(b)}
 }
 let shopDanceActive=false;
-function playShopDance(){const u=shopAccount();if(!u)return toast('LOG IN TO USE DANCES');const owned=Array.isArray(u.ownedDances)?u.ownedDances:['groove'];if(!owned.includes(activeDance))activeDance=owned[0]||'groove';danceUntil=ck()+6;shopDanceActive=true;toast('EMOTE: '+(CF.DANCES.find(x=>x.id===activeDance)||CF.DANCES[0]).name)}
+function playShopDance(){const u=shopAccount();if(!u)return toast('LOG IN TO USE DANCES');const owned=Array.isArray(u.ownedDances)?u.ownedDances:['groove'];if(!owned.includes(activeDance))activeDance=owned[0]||'groove';danceUntil=ck()+14;meG.userData.danceId='';shopDanceActive=true;toast('EMOTE: '+(CF.DANCES.find(x=>x.id===activeDance)||CF.DANCES[0]).name)}
 function renderPass(){
   const u=shopAccount()||{},xp=Number(u.xp)||0,level=CF.levelFor(xp),into=level>=CF.MAX_LEVEL?CF.XP_PER_LEVEL:xp%CF.XP_PER_LEVEL;
   $('bpLevel').textContent=level;$('bpFill').style.width=(into/CF.XP_PER_LEVEL*100)+'%';$('bpXp').textContent=level>=CF.MAX_LEVEL?'MAX LEVEL':into+' / '+CF.XP_PER_LEVEL+' XP';
   const track=$('bpTrack');track.innerHTML='';
   for(const r of CF.TIERS){const d=r.dance&&CF.DANCES.find(x=>x.id===r.dance),el=document.createElement('div');el.className='bp-card'+(r.level<=level?' done':r.level===level+1?' next':'')+(d?' epic':'')+(r.skin?' legend':'');
-    el.innerHTML='<small>LEVEL '+r.level+'</small><em>'+(r.skin?'🐔':d?d.icon:'💰')+'</em><b>'+(r.skin?'CHICKEN WARRIOR':d?d.name:'KBUCKS')+'</b><span>+'+r.kbucks+' KBucks</span><i>'+(r.level<=level?'✓ UNLOCKED':'🔒')+'</i>';track.append(el)}
+    el.innerHTML='<small>LEVEL '+r.level+'</small><em>'+(r.skin?'<u class="bp-chicken"></u>':d?CF.icon(d.id):'<u class="bp-coin">K</u>')+'</em><b>'+(r.skin?'CHICKEN WARRIOR':d?d.name:'KBUCKS')+'</b><span>+'+r.kbucks+' KBucks</span><i>'+(r.level<=level?'UNLOCKED':'LOCKED')+'</i>';track.append(el);if(r.skin)skinThumb('chicken',el.querySelector('.bp-chicken'))}
   const next=track.querySelector('.next');if(next)track.scrollLeft=next.offsetLeft-track.clientWidth/2;
 }
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{const panel=$('passPanel');panel.hidden=b.dataset.t!=='pass';if(b.dataset.t==='pass')renderPass()}));

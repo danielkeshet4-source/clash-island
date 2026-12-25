@@ -91,7 +91,7 @@ test('game boots and create-player/login controls work in Chromium', async () =>
     assert.equal(await page.locator('#lk-sk .skin-choice').count(), 1, 'locker should show only the starter skin when Chicken is not owned');
     await page.locator('#lk-close').click();
     await page.locator('.tab[data-t="shop"]').click();
-    assert.equal(await page.locator('#shopSkins .shop-item').count(), 1, 'shop should contain only the Chicken Warrior bundle');
+    assert.equal(await page.locator('#shopSkins .shop-item').count(), 2, 'shop should sell the Ninja Rabbit and the Chicken Warrior bundle');
     assert.equal(await page.locator('#shopDances .shop-item').count(), 7, 'shop should sell the seven extra dances');
 
     assert.deepEqual(pageErrors, [], 'browser runtime errors occurred: ' + pageErrors.join(' | '));
