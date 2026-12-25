@@ -158,7 +158,7 @@
   function forest(scene, trees, climbable) {
     const leafMat = windy(new T3.MeshLambertMaterial({ vertexColors: true }), .055);
     const barkMat = new T3.MeshLambertMaterial({ vertexColors: true });
-    const cells = new Map(), CELL = 120;
+    const cells = new Map(), CELL = 120, gone = new T3.Matrix4().makeScale(0, 0, 0);
     for (const t of trees) {
       const k = Math.floor(t.x / CELL) + ',' + Math.floor(t.z / CELL) + ',' + t.type;
       if (!cells.has(k)) cells.set(k, []);
@@ -177,7 +177,7 @@
         list.forEach((t, i) => {
           if (isCrown) { dummy.position.set(t.x, t.h * .72, t.z); dummy.rotation.set(0, t.spin, 0); dummy.scale.set(t.rad, t.rad, t.rad); }
           else { dummy.position.set(t.x, 0, t.z); dummy.rotation.set(0, t.spin, 0); dummy.scale.set(t.tw, t.h * .82, t.tw); }
-          dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+          dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); (t.parts = t.parts || []).push({ m, i, at: dummy.matrix.clone() });
         });
         m.instanceMatrix.needsUpdate = true; m.visible = level === 'lo';
         scene.add(m); chunk[level].push(m);
@@ -186,6 +186,13 @@
     }
     return {
       meshes: chunks.flatMap(c => [...c.hi, ...c.lo]),
+      // Take one tree out of the crowd (or put it back), and build a loose copy that can fall over.
+      show(t, on) { for (const q of t.parts) { q.m.setMatrixAt(q.i, on ? q.at : gone); q.m.instanceMatrix.needsUpdate = true; } },
+      loose(t) {
+        const g = new T3.Group(), parts = geo[t.type].hi, trunk = new T3.Mesh(parts[0], barkMat), crown = new T3.Mesh(parts[1], leafMat);
+        trunk.scale.set(t.tw, t.h * .82, t.tw); crown.position.y = t.h * .72; crown.scale.setScalar(t.rad); trunk.rotation.y = crown.rotation.y = t.spin;
+        g.add(trunk, crown); g.position.set(t.x, 0, t.z); return g;
+      },
       update(p, near) {
         for (const c of chunks) {
           const close = Math.hypot(p.x - c.x, p.z - c.z) < c.radius + near;
@@ -484,7 +491,7 @@
       // a whole object tips over, hits the ground and bounces
       fell(object, fromX, fromZ) {
         const dir = V(object.position.x - fromX, 0, object.position.z - fromZ); if (dir.lengthSq() < .01) dir.set(1, 0, 0); dir.normalize();
-        falling.push({ o: object, axis: V(dir.z, 0, -dir.x), base: object.quaternion.clone(), a: .03, w: 0, t: 0 });
+        falling.push({ o: object, axis: V(dir.z, 0, -dir.x), base: object.quaternion.clone(), a: .05, w: .35, t: 0 });
       },
       update(dt) {
         for (let i = live.length - 1; i >= 0; i--) {
@@ -502,7 +509,7 @@
         }
         const turn = new T3.Quaternion();
         for (let i = falling.length - 1; i >= 0; i--) {
-          const f = falling[i]; f.t += dt; f.w += Math.sin(Math.max(.08, f.a)) * 3.2 * dt; f.a += f.w * dt;
+          const f = falling[i]; f.t += dt; f.w += Math.sin(Math.max(.1, f.a)) * 4.6 * dt; f.a += f.w * dt;
           if (f.a > 1.52) { f.a = 1.52; f.w = -f.w * .22; }
           f.o.quaternion.copy(turn.setFromAxisAngle(f.axis, f.a)).multiply(f.base);
           if (f.t > 3.2) f.o.position.y -= dt * 2;

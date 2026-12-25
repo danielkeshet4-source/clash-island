@@ -7,10 +7,10 @@
   // height: metres of water, damage: health per second while touching it.
   const WAVES = [
     { at: 90, reach: 505, height: .55, damage: 1, name: 'THE BEACH' },
-    { at: 150, reach: 372, height: 1.0, damage: 1, name: 'THE TOWN' },
-    { at: 210, reach: 185, height: 1.5, damage: 2, name: 'THE VILLAGES' },
-    { at: 270, reach: 88, height: 1.9, damage: 2, name: 'NEARLY THE CENTRE' },
-    { at: 330, reach: 0, height: 2.4, damage: 3, name: 'EVERYTHING BUT HIGH GROUND' }
+    { at: 150, reach: 330, height: 1.0, damage: 1, name: 'THE OUTER FOREST' },
+    { at: 210, reach: 186, height: 1.5, damage: 2, name: 'THE VILLAGES' },
+    { at: 270, reach: 112, height: 1.9, damage: 2, name: 'THE EDGE OF THE CITY' },
+    { at: 330, reach: 0, height: 2.4, damage: 3, name: 'THE WHOLE CITY EXCEPT HIGH GROUND' }
   ];
   const HILLS = [
     { x: 6, z: -62, r: 48, top: 13, h: 16, name: 'LAST HILL' },

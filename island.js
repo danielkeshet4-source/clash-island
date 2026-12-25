@@ -1,4 +1,4 @@
-// The bigger island: hills, roads with bridges, the seaside town and its parked cars.
+// The bigger island: hills, roads with bridges, the city on the river, the beach and the cars.
 (() => {
   'use strict';
   const T3 = THREE, { merge, part, rng, lin } = CW, PI = Math.PI;
@@ -8,17 +8,29 @@
 
   // ---------- layout: everything that trees, rocks and grass must stay away from ----------
   const { HILLS, hill } = CWAVE;
-  const TURNS = [[432, -72], [432, 92], [486, 10]];
-  const TOWN = { x0: 366, x1: 497, z0: -80, z1: 100, x: 432, z: 10, name: 'SEASIDE TOWN' };
-  // Trees behind the houses, along the promenade and around the square.
-  const TOWN_TREES = [[405, -66], [404, -46], [406, -24], [404, 44], [405, 66], [406, 87], [460, -68], [459, -46], [458, -22], [460, 44], [459, 67], [460, 88], [383, -26], [382, -46], [384, 50], [380, 70], [386, 86], [486, -14], [488, 22], [487, 36], [462, -57], [488, -58], [486, 78], [462, 76], [390, -62]];
+  // The city fills the ring road: two avenues over the river, cross streets, the hill park in the north.
+  const TOWN = { x: 0, z: 0, r: 133, name: 'RIVERSIDE CITY' }, WEST = -66, EAST = 78, NORTH = -45, SOUTH = 62, RIVER = 10;
+  const TURNS = [[486, 10]];
+  const PLAZA = [6, 39], PLAY = [108, 40], FUEL = [-108, 42], SHOP = [6, 87];
+  // x, z, side it faces (0 south, 1 east, 2 north, 3 west), floors, look, garage
+  const HOMES = [
+    [-81, -92, 1, 2, 0, 1], [-81, -70, 1, 1, 1, 0], [-81, -19, 1, 2, 2, 0], [-81, 36, 1, 1, 3, 0], [-81, 87, 1, 2, 4, -1],
+    [-51, -92, 3, 1, 3, 0], [-51, -70, 3, 2, 4, 0], [-51, -19, 3, 1, 0, 0], [-51, 37, 3, 2, 1, 0], [-51, 87, 3, 1, 2, 1],
+    [63, -92, 1, 1, 2, 0], [63, -70, 1, 2, 3, 0], [63, -19, 1, 2, 1, 0], [63, 37, 1, 1, 4, 0], [63, 87, 1, 2, 0, -1],
+    [93, -90, 3, 2, 4, 0], [93, -70, 3, 1, 0, 0], [93, -19, 3, 1, 2, 0], [93, 36, 3, 2, 3, 0], [93, 85, 3, 2, 1, 0],
+    [-104, -60, 0, 1, 2, 0], [-104, -30, 2, 2, 0, 0], [112, -60, 0, 2, 1, 0], [112, -30, 2, 1, 3, 0],
+    [-25, 77, 2, 2, 3, 0], [36, 77, 2, 1, 2, 0], [-100, 77, 2, 1, 4, 0], [-27, 47, 0, 1, 1, 0]
+  ];
   const ROADS = [
     { w: 8, closed: true, pts: [[150, 0], [138, 55], [100, 100], [50, 138], [0, 148], [-50, 136], [-100, 98], [-140, 50], [-152, 0], [-140, -55], [-105, -105], [-55, -138], [0, -150], [55, -138], [105, -105], [140, -55]] },
     { w: 8, pts: [[138, 55], [160, 64], [200, 66], [250, 62], [310, 45], [350, 20], [385, 10], [430, 10], [482, 10]] },
     { w: 7, pts: [[105, -105], [122, -122], [138, -138]] }, { w: 7, pts: [[-105, -105], [-120, -116], [-134, -140]] },
     { w: 7, pts: [[-100, 98], [-118, 119], [-134, 140]] }, { w: 7, pts: [[100, 100], [120, 103], [139, 124]] },
-    { w: 8, town: true, pts: [[432, -70], [432, 10], [432, 90]] }
+    { w: 8, town: true, x: WEST, pts: [[WEST, -132], [WEST, 0], [WEST, 129]] }, { w: 8, town: true, x: EAST, pts: [[EAST, -124], [EAST, 0], [EAST, 119]] },
+    { w: 8, town: true, z: NORTH, pts: [[-143, NORTH], [-100, NORTH], [WEST, NORTH]] }, { w: 8, town: true, z: NORTH, pts: [[EAST, NORTH], [110, NORTH], [143, NORTH]] },
+    { w: 8, town: true, z: SOUTH, pts: [[-132, SOUTH], [0, SOUTH], [134, SOUTH]] }
   ];
+  const JOINTS = [[WEST, NORTH], [EAST, NORTH], [WEST, SOUTH], [EAST, SOUTH]];
   ROADS.forEach((r, i) => {
     const c = new T3.CatmullRomCurve3(r.pts.map(p => new T3.Vector3(p[0], 0, p[1])), !!r.closed, 'centripetal');
     r.line = c.getSpacedPoints(Math.ceil(c.getLength() / 2.5)); r.y = .03 + i * .004;
@@ -31,7 +43,24 @@
     for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) for (const q of roadGrid.get(a + ',' + b) || []) best = Math.min(best, Math.hypot(x - q[0], z - q[1]) - q[2]);
     return best;
   }
-  const inTown = (x, z, m = 0) => x > TOWN.x0 - m && x < TOWN.x1 + m && z > TOWN.z0 - m && z < TOWN.z1 + m;
+  const inTown = (x, z, m = 0) => x * x + z * z < (TOWN.r + m) * (TOWN.r + m);
+  const inBox = (x, z, b) => Math.abs(x - b[0]) < b[2] && Math.abs(z - b[1]) < b[3];
+  const LOTS = [[SHOP[0], 73.5, 10, 7.6], [FUEL[0] + 1, FUEL[1] + 6, 9, 14.5], [6, -.2, 66, 2.3], [6, 20.4, 66, 2.3]];
+  // Hard ground in the city: streets with pavements, the square, car parks and the river walk.
+  const paved = (x, z) => roadGap(x, z) < 1 || inTown(x, z) && (roadGap(x, z) < 2.4 || Math.hypot(x - PLAZA[0], z - PLAZA[1]) < 13.3 || Math.hypot(x - PLAY[0], z - PLAY[1]) < 9.3 || LOTS.some(b => inBox(x, z, b))) || TURNS.some(q => Math.hypot(x - q[0], z - q[1]) < 8.8);
+  // Garden trees, in the gaps that homes, streets, the river and the squares leave.
+  const TOWN_TREES = (() => {
+    const list = [], R = rng(77), homes = [...HOMES, [SHOP[0], SHOP[1], 2]];
+    for (let x = -124; x <= 124; x += 11) for (let z = -124; z <= 124; z += 11) {
+      const px = x + (R() - .5) * 6, pz = z + (R() - .5) * 6;
+      if (!inTown(px, pz, -6) || roadGap(px, pz) < 3.4 || paved(px, pz) || Math.abs(pz - RIVER) < 13 || HILLS.some(q => Math.hypot(px - q.x, pz - q.z) < q.r + 2) || Math.hypot(px - PLAZA[0], pz - PLAZA[1]) < 17 || Math.hypot(px - PLAY[0], pz - PLAY[1]) < 12) continue;
+      if (homes.some(([hx, hz, r]) => { const f = [[0, 1], [1, 0], [0, -1], [-1, 0]][r], ahead = (px - hx) * f[0] + (pz - hz) * f[1], side = Math.abs((px - hx) * f[1]) + Math.abs((pz - hz) * f[0]); return side < 11 && ahead > -8 && ahead < 12; })) continue;
+      list.push([px, pz]);
+    }
+    for (const x of [-46, -32, -18, 28, 42, 56]) list.push([x, -4.6]);
+    for (const x of [-32, -18, 30, 44]) list.push([x, 25.4]);
+    return list;
+  })();
   // True where nature may not grow. m is the size of the thing being placed.
   const taken = (x, z, m = 2) => inTown(x, z, m) || roadGap(x, z) < m || HILLS.some(q => Math.hypot(x - q.x, z - q.z) < q.r + m * .5);
 
@@ -121,29 +150,38 @@
     if (parts.length) mesh(merge(parts), M.trim);
     // Plain asphalt where roads meet, so lane lines do not run across each other.
     for (const [x, z, s] of [[138, 55, 6.2], [105, -105, 5.6], [-105, -105, 5.6], [-100, 98, 5.6], [100, 100, 5.6]]) { const g = new T3.CircleGeometry(s, 24); g.rotateX(-PI / 2); mesh(g, plain).position.set(x, .062, z); }
-    { const g = uvScale(new T3.PlaneGeometry(8.1, 8.1), 1, 1); g.rotateX(-PI / 2); mesh(g, plain).position.set(432, .062, 10); }
-    // The three streets end in turning circles with a kerb.
+    for (const [x, z] of JOINTS) { const g = uvScale(new T3.PlaneGeometry(8.1, 8.1), 1, 1); g.rotateX(-PI / 2); mesh(g, plain).position.set(x, .076, z); }
+    // Every street meets the ring road on a patch of plain asphalt.
+    for (const r of ROADS) if (r.town) for (const p of [r.line[0], r.line[r.line.length - 1]]) if (!JOINTS.some(q => Math.hypot(p.x - q[0], p.z - q[1]) < 5)) { const g = new T3.CircleGeometry(5, 24); g.rotateX(-PI / 2); mesh(g, plain).position.set(p.x, .076, p.z); }
+    // The beach road ends in a turning circle with a kerb.
     for (const [x, z] of TURNS) { const g = new T3.CircleGeometry(6.6, 36), k = new T3.RingGeometry(6.5, 6.85, 40), e = new T3.RingGeometry(6.85, 8.6, 40); for (const q of [g, k, e]) q.rotateX(-PI / 2); uvScale(g, 2, 2); uvScale(e, 8, 8); mesh(g, plain).position.set(x, .058, z); mesh(k, new T3.MeshLambertMaterial({ color: lin(0xc6c4bd), polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 })).position.set(x, .07, z); mesh(e, M.ground(paving, -3)).position.set(x, .04, z); }
-    // Zebra crossings around the town junction.
-    const zebra = []; for (let i = 0; i < 7; i++) for (const s of [-1, 1]) { zebra.push(part(box(.6, .012, 2.4), 0xeceae2, [432 - 3.3 + i * 1.1, .062, 10 + s * 5.8])); zebra.push(part(box(2.4, .012, .6), 0xeceae2, [432 + s * 5.8, .062, 10 - 3.3 + i * 1.1])); }
+    // Zebra crossings around the city junctions.
+    const zebra = [], open = (x, z) => roadGap(x, z) < -.4;
+    for (const [jx, jz] of JOINTS) for (let i = 0; i < 7; i++) for (const s of [-1, 1]) {
+      if (open(jx, jz + s * 9)) zebra.push(part(box(.6, .012, 2.4), 0xeceae2, [jx - 3.3 + i * 1.1, .08, jz + s * 5.8]));
+      if (open(jx + s * 9, jz)) zebra.push(part(box(2.4, .012, .6), 0xeceae2, [jx + s * 5.8, .08, jz - 3.3 + i * 1.1]));
+    }
     mesh(merge(zebra), M.trim);
     // Signs and street lamps along the way.
     const signs = [], posts = [], heads = [], stops = [];
     const lamp = (x, z, tx, tz) => { const a = Math.atan2(tx - x, tz - z), dx = Math.sin(a), dz = Math.cos(a);
       posts.push(part(cyl(.07, .11, 5.4, 8), 0x3c474f, [x, 2.7, z]), part(cyl(.2, .24, .35, 10), 0x3c474f, [x, .17, z]), part(box(.09, .09, 1.7), 0x3c474f, [x + dx * .8, 5.36, z + dz * .8], [0, a, 0]), part(box(.34, .13, .7), 0x3c474f, [x + dx * 1.55, 5.32, z + dz * 1.55], [0, a, 0]));
       const h = box(.26, .04, .58); h.rotateY(a); h.translate(x + dx * 1.55, 5.24, z + dz * 1.55); heads.push(part(h, 0xffffff)); solid({ type: 'pole', x, z, r: .14, y1: 5.4 }); };
-    for (let z = -64; z <= 86; z += 15) if (Math.abs(z - 10) > 8) { const s = Math.round((z + 64) / 15) % 2 ? 1 : -1; lamp(432 + s * 4.75, z, 432, z); }
-    for (const x of [392, 412, 452, 472]) lamp(x, 10 + (x % 40 === 12 ? 4.75 : -4.75), x, 10);
+    for (const r of ROADS) if (r.town) for (let i = 5, n = 0; i < r.line.length - 4; i += 7, n++) {
+      const p = r.line[i], s = n % 2 ? 1 : -1, x = r.x === undefined ? p.x : r.x + s * 4.75, z = r.x === undefined ? r.z + s * 4.75 : p.z;
+      if (JOINTS.some(q => Math.hypot(p.x - q[0], p.z - q[1]) < 9) || Math.abs(z - RIVER) < 10 || roadGap(x, z) < .4) continue; lamp(x, z, p.x, p.z);
+    }
+    for (const x of [-40, -20, 20, 40, 58]) { lamp(x, -2.2, x, 4); lamp(x - 6, 22.4, x - 6, 16); }
     for (const r of ROADS.slice(0, 2)) for (let i = 14; i < r.line.length - 34; i += 30) { const p = r.line[i], q = r.line[i + 1], L = Math.hypot(q.x - p.x, q.z - p.z) || 1, s = i % 60 < 30 ? 1 : -1, x = p.x - (q.z - p.z) / L * 5 * s, z = p.z + (q.x - p.x) / L * 5 * s; if (G.bed(x, z) > -.1 && roadGap(x, z) > .3) lamp(x, z, p.x, p.z); }
     const sign = (x, z, a, kind) => { const f = (g, c, y, o) => signs.push(part(g, c, [x + Math.sin(a) * o, y, z + Math.cos(a) * o], [kind === 1 ? PI / 2 : 0, a, 0]));
       signs.push(part(cyl(.05, .05, 2.6, 8), 0x9aa3a8, [x, 1.3, z]));
       if (kind === 0) { const o = cyl(.46, .46, .05, 8); o.rotateY(PI / 8); o.rotateX(PI / 2); f(o, 0xf4f4f4, 2.4, .04); const q = cyl(.4, .4, .05, 8); q.rotateY(PI / 8); q.rotateX(PI / 2); f(q, 0xc62f33, 2.4, .06); stops.push([x + Math.sin(a) * .1, 2.4, z + Math.cos(a) * .1, a]); }
       else if (kind === 2) { f(box(2.5, .8, .06), 0xf4f4f4, 2.6, .04); f(box(2.38, .68, .06), 0x1f6f4a, 2.6, .06); }
       solid({ type: 'pole', x, z, r: .12, y1: 2.6 }); };
-    sign(426.6, 4.6, PI, 0); sign(437.4, 15.4, 0, 0); sign(426.6, 15.4, -PI / 2, 0); sign(437.4, 4.6, PI / 2, 0); sign(128, 47, -2.4, 0);
+    for (const [x, z] of JOINTS) { if (open(x - 9, z)) sign(x - 5.6, z + 5.6, -PI / 2, 0); if (open(x + 9, z)) sign(x + 5.6, z - 5.6, PI / 2, 0); }
     mesh(merge(signs), M.trim); mesh(merge(posts), M.trim); mesh(merge(heads), M.lamp);
     { const t = tex(128, 64, (x, w, h) => { x.fillStyle = '#c62f33'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '800 46px Rubik, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('STOP', w / 2, h / 2 + 3, w - 8); }, true), m = new T3.MeshLambertMaterial({ map: t }); for (const [x, y, z, a] of stops) { const q = mesh(new T3.PlaneGeometry(.66, .3), m); q.position.set(x, y, z); q.rotation.y = a; } }
-    board('SEASIDE TOWN', 361, 22.6, -PI / 2 - .35, 0x1f6f4a, 2.3);
+    board(TOWN.name, 158, 57.5, PI / 2, 0x1f6f4a, 2.3); board('THE BEACH', 468, 16.6, -PI / 2, 0x1f6f4a, 2.3); board('HILL PARK', -30, -12, 0, 0x2f6b4f, 2.1);
   }
   // A readable sign board on two posts.
   function board(text, x, z, a, color, y = 2.4, w = 3.6, h = .9, parent = root, posts = true) {
@@ -345,42 +383,66 @@
     return carCache[kind] = { C, paint: merge(paint), rest: merge(rest), glass: merge(glass) };
   }
   const paints = new Map(), PAINT = [0xb3282d, 0x2c5f9e, 0xe8e9e6, 0x2e3438, 0x7d8b94, 0x2f6b4f, 0xd59a2b, 0x8fa9b8];
+  // One car as a movable group. Driving and collision live in drive.js.
   function car(kind, x, z, a, color) {
     const q = carGeometry(kind), g = new T3.Group(); g.position.set(x, .05, z); g.rotation.y = a; root.add(g);
     if (!paints.has(color)) paints.set(color, new T3.MeshPhongMaterial({ color: lin(color), specular: 0x9aa4aa, shininess: 95 }));
-    const ref = { type: 'car' }; mesh(q.paint, paints.get(color), g, ref); mesh(q.glass, M.carGlass, g, { type: 'car' }); mesh(q.rest, M.chrome, g); near.push({ m: g, x, z, far: 'car' });
-    const alongX = Math.abs(Math.sin(a)) > .7, L = q.C.L / 2, W = q.C.W / 2, top = q.C.body[1][1], c = q.C.roof, mid = (c[0] + c[1]) / 2, half = (c[0] - c[1]) / 2 + .1, sx = Math.round(Math.sin(a)), sz = Math.round(Math.cos(a));
-    solid({ type: 'car', x, z, hx: alongX ? L : W, hz: alongX ? W : L, y0: 0, y1: top + .05 }); solid({ type: 'car', x: x + sx * mid, z: z + sz * mid, hx: alongX ? half : W - .15, hz: alongX ? W - .15 : half, y0: top, y1: c[2] + .12 });
+    const ref = { type: 'car' }, body = [mesh(q.paint, paints.get(color), g, ref), mesh(q.rest, M.chrome, g, { type: 'car' })]; mesh(q.glass, M.carGlass, g);
+    const show = { m: g, x, z, far: 'car' }; near.push(show);
+    return { kind, m: g, body, shape: q.C, show };
   }
 
   // ---------- the town ----------
   function buildTown() {
     const pave = M.ground(paving, -3), flat = (x, z, w, d, y, mat, s = 2) => { const g = uvScale(new T3.PlaneGeometry(w, d), w / s, d / s); g.rotateX(-PI / 2); return mesh(g, mat).position.set(x, y, z); };
-    // pavements on both sides of the two streets, with kerbs
-    const kerb = [];
-    for (const s of [-1, 1]) {
-      for (const [z0, z1] of [[-70, 5.4], [14.6, 90]]) { flat(432 + s * 5.1, (z0 + z1) / 2, 2, z1 - z0, .075, pave); kerb.push(part(box(.16, .1, z1 - z0), 0xc6c4bd, [432 + s * 4.08, .04, (z0 + z1) / 2])); }
-      for (const [x0, x1] of [[384, 425.9], [438.1, 484]]) { flat((x0 + x1) / 2, 10 + s * 5.1, x1 - x0, 2, .075, pave); kerb.push(part(box(x1 - x0, .1, .16), 0xc6c4bd, [(x0 + x1) / 2, .04, 10 + s * 4.08])); }
+    // Pavements with kerbs along every city street, open at the junctions and at the river.
+    const kerb = [], strips = [], slab = (x, z, w, d) => { const g = uvScale(new T3.PlaneGeometry(w, d), w / 2, d / 2); g.rotateX(-PI / 2); strips.push(part(g, 0xffffff, [x, .075, z])); };
+    for (const r of ROADS) if (r.town) for (const s of [-1, 1]) {
+      const up = r.x !== undefined, a = r.pts[0][up ? 1 : 0], b = r.pts[r.pts.length - 1][up ? 1 : 0], cuts = [];
+      let from = null; const step = .5, free = v => { const x = up ? r.x + s * 5.1 : v, z = up ? v : r.z + s * 5.1; return roadGap(x, z) > 1.05 && Math.abs(z - RIVER) > 8.6; };
+      for (let v = a; v <= b + step; v += step) { const ok = v <= b && free(v); if (ok && from === null) from = v; if (!ok && from !== null) { if (v - from > 2) cuts.push([from, v - step]); from = null; } }
+      for (const [v0, v1] of cuts) { const m = (v0 + v1) / 2, L = v1 - v0; if (up) { slab(r.x + s * 5.1, m, 2, L); kerb.push(part(box(.16, .1, L), 0xc6c4bd, [r.x + s * 4.08, .04, m])); } else { slab(m, r.z + s * 5.1, L, 2); kerb.push(part(box(L, .1, .16), 0xc6c4bd, [m, .04, r.z + s * 4.08])); } }
     }
-    mesh(merge(kerb), M.trim);
-    // sixteen homes on two streets, facing the road
-    const homes = [
-      [417, -57, 1, 2, 0, 1], [417, -34, 1, 1, 1, 0], [417, -11, 1, 2, 2, 0], [417, 33, 1, 1, 3, 0], [417, 55, 1, 2, 4, -1], [417, 77, 1, 1, 0, 0],
-      [447, -57, 3, 1, 3, 0], [447, -34, 3, 2, 4, -1], [447, -11, 3, 1, 0, 0], [447, 33, 3, 2, 1, 0], [447, 55, 3, 1, 2, 1], [447, 77, 3, 2, 3, 0],
-      [393, -5, 0, 1, 4, 0], [393, 25, 2, 2, 1, 0], [471, -5, 0, 2, 2, 0], [471, 25, 2, 1, 4, 0]
-    ];
-    homes.forEach(([x, z, rot, floors, look, garage], i) => house({ x, z, rot, floors, look, garage, w: 10 + (i % 3) * .5, d: 8.4, yard: rot % 2 ? 4.4 : 4.3 }));
-    house({ x: 372, z: 33, rot: 2, w: 11, d: 8.5, look: 1, shop: true, sign: 'ISLAND MARKET' });
-    flat(372, 22, 14, 13, .026, pave);
-    fuelStation(371, -10); plaza(475, -42); playground(473, 62);
-    // parked cars: drives, kerbs, the market, the fuel station and the open road
-    const list = [
-      ['family', 428.9, -44, 0], ['offroad', 435.1, -24, PI], ['pickup', 428.9, 24, 0], ['family', 435.1, 44, PI], ['van', 428.9, 66, 0], ['offroad', 435.1, 68, PI], ['family', 435.1, -48, PI],
-      ['family', 403, 13.1, PI / 2], ['van', 456, 6.9, -PI / 2], ['pickup', 463, 13.1, PI / 2], ['offroad', 404, 6.9, -PI / 2],
-      ['family', 367, 25.4, 0], ['pickup', 371.2, 25.4, 0], ['family', 375.4, 25.4, PI], ['van', 369.2, -10, 0], ['offroad', 373.7, -13.4, PI],
-      ['pickup', 224, 71.6, PI / 2], ['family', 156.2, -12, 0], ['offroad', -158.4, -4, 0], ['van', 6, 154.4, PI / 2], ['family', -6, -156.2, PI / 2]
-    ];
-    list.forEach(([k, x, z, a], i) => car(k, x, z, a, PAINT[(i * 3) % PAINT.length]));
+    for (const [x, z] of JOINTS) for (const a of [-5.1, 5.1]) for (const b of [-5.1, 5.1]) slab(x + a, z + b, 2, 2);
+    mesh(merge(kerb), M.trim); mesh(merge(strips), pave);
+    HOMES.forEach(([x, z, rot, floors, look, garage], i) => house({ x, z, rot, floors, look, garage, w: 10 + (i % 3) * .5, d: 8.4, yard: rot % 2 ? 4.4 : 4.3 }));
+    house({ x: SHOP[0], z: SHOP[1], rot: 2, w: 11, d: 8.5, look: 1, shop: true, sign: 'ISLAND MARKET' });
+    flat(SHOP[0], 74.5, 18, 15.5, .026, pave);
+    fuelStation(...FUEL); plaza(...PLAZA); playground(...PLAY); riverWalk(flat, pave); beach();
+    G.cars = CWCARS.CARS.map((q, i) => car(q.kind, q.x, q.z, q.a, PAINT[(i * 3) % PAINT.length]));
+  }
+  const bench = (p, x, y, z, a) => { const t = (lx, h, lz) => [x + Math.cos(a) * lx + Math.sin(a) * lz, y + h, z - Math.sin(a) * lx + Math.cos(a) * lz]; for (const k of [-.18, 0, .18]) p.push(part(box(1.9, .05, .15), 0x9a6c42, t(0, .47, k), [0, a, 0])); for (const k of [.68, .88]) p.push(part(box(1.9, .13, .05), 0x9a6c42, t(0, k, -.3), [0, a, 0])); for (const s of [-1, 1]) p.push(part(box(.07, .9, .5), 0x3c474f, t(s * .75, .45, -.08), [0, a, 0])); solid({ type: 'townWall', x, z, r: .55, y0: y, y1: y + .5 }); };
+  // The walk on both banks of the river: paving, a railing with openings, benches.
+  function riverWalk(flat, pave) {
+    const p = [];
+    for (const [z, s] of [[-.2, 1], [20.4, -1]]) {
+      flat(6, z, 130, 4, .035, pave); const e = z + s * 2.25;
+      for (let x = -55; x < 66; x += 14) {
+        for (let i = 0; i <= 5; i++) p.push(part(box(.09, 1, .09), 0x3c474f, [x + i * 2, .5, e]));
+        for (const y of [.35, .68, 1]) p.push(part(box(10, y > .9 ? .1 : .05, y > .9 ? .12 : .05), 0x3c474f, [x + 5, y, e]));
+        wallBox(x + 5, e, 5, .07, 0, 1); bench(p, x + 5, 0, z - s * 1.3, s > 0 ? 0 : PI);
+      }
+    }
+    for (const [x, z, a] of [[1, -58, PI / 2], [11, -66, -PI / 2]]) bench(p, x, hill(x, z) - .04, z, a);
+    mesh(merge(p), M.trim, root, { type: 'townWall' });
+  }
+  // The end of the beach road: a wooden pier, sunshades and beach chairs.
+  function beach() {
+    const p = [], x0 = 497, x1 = 532, z = 10, L = x1 - x0;
+    for (let i = 0; i < L / .5; i++) p.push(part(box(.46, .12, 5), [0x9a744c, 0x8d6843, 0xa57e54][i % 3], [x0 + .25 + i * .5, .52, z]));
+    for (const s of [-1, 1]) {
+      p.push(part(box(L, .2, .2), 0x6b4d32, [(x0 + x1) / 2, .36, z + s * 2.2])); p.push(part(box(L, .08, .12), 0x7a5a3b, [(x0 + x1) / 2, 1.5, z + s * 2.4]));
+      for (let x = x0; x <= x1; x += 3.5) { p.push(part(cyl(.13, .15, 4, 8), 0x6b4d32, [x, -.46, z + s * 2.4])); }
+      wallBox((x0 + x1) / 2, z + s * 2.45, L / 2, .1, 0, 1.55);
+    }
+    solid({ type: 'townRoof', x: (x0 + x1) / 2, z, hx: L / 2, hz: 2.4, y0: .4, y1: .58, nc: true });
+    solid({ type: 'townStairs', x: x0 - 1, z, hx: 1, hz: 2.4, y0: 0, y1: .58, ramp: [1, 0], half: 1, nc: true }); p.push(part(box(2.1, .1, 4.8), 0x8d6843, [x0 - 1, .27, z], [0, 0, .28]));
+    for (let i = 0; i < 10; i++) {
+      const a = (i < 5 ? -.17 + i * .025 : .075 + (i - 5) * .025), r = 506 + (i % 2) * 5, x = Math.cos(a) * r, zz = Math.sin(a) * r, c = [0xd9534a, 0x2f7d8c, 0xe5b53c][i % 3];
+      p.push(part(cyl(.05, .05, 2.4, 6), 0xe9e6dc, [x, 1.2, zz])); p.push(part(new T3.ConeGeometry(1.7, .6, 10), c, [x, 2.4, zz])); p.push(part(box(.7, .12, 1.8), 0xf1eee4, [x + 1.4, .32, zz], [.0, .3, 0])); p.push(part(box(.7, .7, .1), 0xf1eee4, [x + 1.15, .6, zz - .85], [-.5, .3, 0]));
+      solid({ type: 'pole', x, z: zz, r: .1, y1: 2.2 });
+    }
+    mesh(merge(p), M.trim, root, { type: 'townWall' });
   }
   function fuelStation(x, z) {
     const p = [], q = M.ground(roadTex(false), -3), g = uvScale(new T3.PlaneGeometry(17, 24), 2, 3); g.rotateX(-PI / 2); mesh(g, q).position.set(x + 1, .024, z + 8.6);
@@ -450,7 +512,7 @@
   }
 
   function build(hooks) { G = hooks; G.scene.add(root); buildRoads(); buildTown(); }
-  const REACH = { low: { detail: 60, inside: 32, car: 170, small: 110, large: 230 }, balanced: { detail: 95, inside: 42, car: 240, small: 160, large: 300 }, high: { detail: 170, inside: 60, car: 400, small: 260, large: 460 } };
+  const REACH = { low: { detail: 60, inside: 32, car: 150, small: 110, large: 230 }, balanced: { detail: 85, inside: 38, car: 210, small: 160, large: 300 }, high: { detail: 135, inside: 50, car: 280, small: 260, large: 460 } };
   // Village props, bushes, rocks and huts are drawn only within a distance that suits the quality setting.
   function watch(scene, skip, far) {
     const b = new T3.Box3(), size = new T3.Vector3(), mid = new T3.Vector3();
@@ -464,5 +526,5 @@
   let lastX = 1e9, lastZ = 0, lastQ = '';
   function update(p, quality) { if (Math.hypot(p.x - lastX, p.z - lastZ) < 3 && quality === lastQ) return; lastX = p.x; lastZ = p.z; lastQ = quality; const q = REACH[quality] || REACH.balanced; for (const n of near) n.m.visible = Math.hypot(p.x - n.x, p.z - n.z) < q[n.far]; }
 
-  window.CI = { TURNS, LAND, EDGE, HILLS, TOWN, TOWN_TREES, ROADS, hill, taken, inTown, roadGap, build, update, watch, refresh: () => { lastX = 1e9; }, makeFlood, root };
+  window.CI = { LAND, EDGE, HILLS, TOWN, TOWN_TREES, HOMES, SHOP, FUEL, PLAZA, PLAY, JOINTS, ROADS, hill, taken, inTown, paved, roadGap, near, carReach: () => (REACH[lastQ] || REACH.balanced).car, build, update, watch, refresh: () => { lastX = 1e9; }, makeFlood, root };
 })();

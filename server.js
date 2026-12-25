@@ -126,14 +126,40 @@ function emitLootDrop(room, source, ownerId, position, inventory) {
     source, ownerId, x, y, z, items
   });
 }
+// Damage from cars, shared by crashes, explosions and being run over.
+const carRooms = require('./car-rooms')({
+  io, roomFor,
+  hurtPlayer(room, player, amount, from, by) {
+    const damage = amount * rules().playerDamage;
+    if (player.god || player.alive === false || player.hp <= 0 || damage <= 0) return;
+    player.hp = Math.max(0, player.hp - damage);
+    io.to(player.id).emit('playerDamaged', { id: player.id, hp: player.hp, damage, from });
+    if (player.hp > 0) return;
+    player.alive = false;
+    dropPlayerLoot(room, player);
+    io.to(room.code).emit('playerEliminated', { id: player.id, by: by || from, team: player.team });
+  },
+  hurtBot(room, bot, damage, by) {
+    if (bot.alive === false || bot.hp <= 0) return;
+    bot.hp = Math.max(0, bot.hp - damage);
+    io.to(room.code).emit('botHealthUpdate', { id: bot.id, hp: bot.hp, maxHp: 100, damage, by, team: bot.team });
+    if (bot.hp > 0) return;
+    bot.alive = false;
+    if (Number.isFinite(bot.liveX)) { bot.x = bot.liveX; bot.z = bot.liveZ; }
+    dropBotLoot(room, bot);
+    io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by });
+  }
+});
 function dropPlayerLoot(room, player) {
   if (!player || player.lootDropped) return;
   player.lootDropped = true;
+  carRooms.leave(room, player.id);
   emitLootDrop(room, 'player', player.id, player, player.inventory);
 }
 function dropBotLoot(room, bot) {
   if (!bot || bot.lootDropped) return;
   bot.lootDropped = true;
+  carRooms.leave(room, bot.id);
   emitLootDrop(room, 'bot', bot.id, bot, bot.inventory);
 }
 function modeConfig(mode) { return MODE_CONFIG[Number(mode)] || null; }
@@ -168,6 +194,7 @@ function removeRemoteRoomPlayer(socket) {
   if (!room) return;
   const leaving = room.players.get(socket.id);
   room.players.delete(socket.id);
+  carRooms.leave(room, socket.id);
   socket.leave(room.code);
   socket.data.roomCode = null;
   io.to(room.code).emit('playerLeft', { id: socket.id });
@@ -740,7 +767,9 @@ io.on('connection', socket => {
     const room = roomFor(socket);
     if (!room || !room.started) return;
     socket.emit('playerRoster', { matchId: room.code, players: publicPlayers(room) });
+    carRooms.sync(room, socket);
   });
+  carRooms.attach(socket);
 
   socket.on('playerState', data => {
     const room = roomFor(socket), player = room && room.players.get(socket.id);
@@ -775,7 +804,7 @@ io.on('connection', socket => {
     player.walking = !!data.walking;
     const moveSpeed = Number(data.moveSpeed);
     player.moveSpeed = Number.isFinite(moveSpeed) ? Math.max(0, Math.min(1.5, moveSpeed)) : (player.walking ? 1 : 0);
-    const phases = new Set(['ground','swim','fall','glide','jump']);
+    const phases = new Set(['ground','swim','fall','glide','jump','sit']);
     player.phase = phases.has(data.phase) ? data.phase : 'ground';
     player.aiming = !!data.aiming;
     player.dance = /^[a-z]{1,16}$/.test(data.dance || '') ? data.dance : '';
