@@ -15,6 +15,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
 const { mountAccounts } = require('./accounts');
+const { waveAt, surface, hill } = require('./waves');
 
 const app = express();
 const server = http.createServer(app);
@@ -370,7 +371,7 @@ function createBotRoster(config, humanAssignments) {
       x = indexInTeam % 2 === 0 ? -7 : 7;
     } else {
       const a = (i + 1) * 2.399963229728653;
-      const radius = 65 + (i % 4) * 27;
+      const radius = 70 + (i % 5) * 62;
       x = Math.cos(a) * radius;
       z = Math.sin(a) * radius;
     }
@@ -400,7 +401,7 @@ function buildMatch(mode, tickets) {
       slot: assignment.slot, teamSlot: assignment.teamSlot || 0,
       appearance: cleanAppearance(assignment.member.appearance), weaponId: 0, weaponTier: 0,
       hp: 100, alive: true, lastBotDamage: 0, walking: false, moveSpeed: 0, phase: 'ground', aiming: false,
-      x: config.duel ? duelX : (mode === 2 ? seatX : -230 + seatX),
+      x: config.duel ? duelX : (mode === 2 ? seatX : -400 + seatX),
       y: config.duel || mode === 2 ? 0 : 117,
       z: config.duel ? (assignment.team === 0 ? 24 : -24) : (mode === 2 ? seatZ : -10 + seatZ),
       yaw: config.duel ? (assignment.team === 0 ? 0 : Math.PI) : 0,
@@ -749,7 +750,7 @@ io.on('connection', socket => {
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const nx = n(data.x), ny = n(data.y), nz = n(data.z), yaw = n(data.yaw), pitch = n(data.pitch);
     if (![nx, ny, nz, yaw, pitch].every(Number.isFinite)) return;
-    const bound = room.duel ? 36 : 380;
+    const bound = room.duel ? 36 : 560;
     const maxY = room.duel ? 25 : 180;
     if (nx < -bound || nx > bound || nz < -bound || nz > bound || ny < -20 || ny > maxY) return;
     // The first position from a client is a synchronization point. Its local
@@ -935,7 +936,7 @@ io.on('connection', socket => {
     const cap = melee ? 35 : caps[weaponId];
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(cap, raw)) : (melee ? 25 : 1);
     // Bot movement is simulated on clients, so use the confirmed hit location for its loot drop.
-    const mapBound = room.duel ? 36 : 380;
+    const mapBound = room.duel ? 36 : 560;
     const hitX = Number(data && data.x), hitY = Number(data && data.y), hitZ = Number(data && data.z);
     if (Number.isFinite(hitX) && Number.isFinite(hitZ) && Math.abs(hitX) <= mapBound && Math.abs(hitZ) <= mapBound) {
       bot.x = hitX;
@@ -956,24 +957,49 @@ io.on('connection', socket => {
     }
   });
 
-  // The storm hurts bots too. Any living player may report a bot outside the zone;
-  // the per-bot cooldown keeps the damage rate the same however many report it.
-  socket.on('botStorm', data => {
+  // The waves: the server knows when they come and how much they hurt; players report what they touch.
+  const waveOver = (room, x, z) => {
+    if (room.duel || room.mode === 2) return null;
+    const state = waveAt((now() - room.startedAt) / 1000 * (room.storm == null ? 1 : Math.max(.0001, room.storm)));
+    if (!state.on) return null;
+    // A little slack for network delay: water within a few metres counts.
+    const r = Math.hypot(x, z) || 1, k = (r + 12) / r;
+    const top = Math.max(surface(state, x, z), surface(state, x * k, z * k));
+    return top > -90 ? { top, damage: state.damage } : null;
+  };
+  socket.on('waveHit', () => {
+    const room = roomFor(socket), player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || player.hp <= 0) return;
+    const t = now(), wave = waveOver(room, player.x, player.z);
+    if (!wave || player.y > wave.top + 1.5 || t - (player.lastWave || 0) < 900) return;
+    player.lastWave = t;
+    if (player.god) return;
+    player.hp = Math.max(0, player.hp - wave.damage);
+    socket.emit('playerDamaged', { id: player.id, hp: player.hp, damage: wave.damage, from: 'WAVE' });
+    if (player.hp <= 0) {
+      player.alive = false;
+      dropPlayerLoot(room, player);
+      io.to(room.code).emit('playerEliminated', { id: player.id, by: 'WAVE', team: player.team });
+    }
+  });
+  socket.on('botWave', data => {
     const room = roomFor(socket);
     const player = room && room.players.get(socket.id);
     const bot = room && room.bots.find(candidate => candidate.id === String(data && data.id || ''));
     if (!room || !room.started || room.duel || !player || player.alive === false || player.hp <= 0 ||
         !bot || bot.alive === false) return;
-    const t = now();
-    if (t - (bot.lastStorm || 0) < 450) return;
-    bot.lastStorm = t;
-    bot.hp = Math.max(0, bot.hp - 1.5);
-    io.to(room.code).emit('botHealthUpdate', { id: bot.id, hp: bot.hp, maxHp: 100, damage: 1.5, by: 'STORM', team: bot.team });
+    const t = now(), live = Number.isFinite(bot.liveX);
+    const wave = waveOver(room, live ? bot.liveX : bot.x, live ? bot.liveZ : bot.z);
+    // Bots standing on a hill above the water are safe, whatever a page reports.
+    if (!wave || wave.top <= hill(live ? bot.liveX : bot.x, live ? bot.liveZ : bot.z) - .04 || t - (bot.lastWave || 0) < 900) return;
+    bot.lastWave = t;
+    bot.hp = Math.max(0, bot.hp - wave.damage);
+    io.to(room.code).emit('botHealthUpdate', { id: bot.id, hp: bot.hp, maxHp: 100, damage: wave.damage, by: 'WAVE', team: bot.team });
     if (bot.hp <= 0) {
       bot.alive = false;
-      if (Number.isFinite(bot.liveX)) { bot.x = bot.liveX; bot.z = bot.liveZ; }
+      if (live) { bot.x = bot.liveX; bot.z = bot.liveZ; }
       dropBotLoot(room, bot);
-      io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by: 'STORM' });
+      io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by: 'WAVE' });
     }
   });
 

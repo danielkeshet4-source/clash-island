@@ -1,0 +1,468 @@
+// The bigger island: hills, roads with bridges, the seaside town and its parked cars.
+(() => {
+  'use strict';
+  const T3 = THREE, { merge, part, rng, lin } = CW, PI = Math.PI;
+  const LAND = 520, EDGE = 533;
+  const box = (w, h, d) => new T3.BoxGeometry(w, h, d), cyl = (a, b, h, s = 12) => new T3.CylinderGeometry(a, b, h, s);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ---------- layout: everything that trees, rocks and grass must stay away from ----------
+  const { HILLS, hill } = CWAVE;
+  const TURNS = [[432, -72], [432, 92], [486, 10]];
+  const TOWN = { x0: 366, x1: 497, z0: -80, z1: 100, x: 432, z: 10, name: 'SEASIDE TOWN' };
+  // Trees behind the houses, along the promenade and around the square.
+  const TOWN_TREES = [[405, -66], [404, -46], [406, -24], [404, 44], [405, 66], [406, 87], [460, -68], [459, -46], [458, -22], [460, 44], [459, 67], [460, 88], [383, -26], [382, -46], [384, 50], [380, 70], [386, 86], [486, -14], [488, 22], [487, 36], [462, -57], [488, -58], [486, 78], [462, 76], [390, -62]];
+  const ROADS = [
+    { w: 8, closed: true, pts: [[150, 0], [138, 55], [100, 100], [50, 138], [0, 148], [-50, 136], [-100, 98], [-140, 50], [-152, 0], [-140, -55], [-105, -105], [-55, -138], [0, -150], [55, -138], [105, -105], [140, -55]] },
+    { w: 8, pts: [[138, 55], [160, 64], [200, 66], [250, 62], [310, 45], [350, 20], [385, 10], [430, 10], [482, 10]] },
+    { w: 7, pts: [[105, -105], [122, -122], [138, -138]] }, { w: 7, pts: [[-105, -105], [-120, -116], [-134, -140]] },
+    { w: 7, pts: [[-100, 98], [-118, 119], [-134, 140]] }, { w: 7, pts: [[100, 100], [120, 103], [139, 124]] },
+    { w: 8, town: true, pts: [[432, -70], [432, 10], [432, 90]] }
+  ];
+  ROADS.forEach((r, i) => {
+    const c = new T3.CatmullRomCurve3(r.pts.map(p => new T3.Vector3(p[0], 0, p[1])), !!r.closed, 'centripetal');
+    r.line = c.getSpacedPoints(Math.ceil(c.getLength() / 2.5)); r.y = .03 + i * .004;
+  });
+  const roadGrid = new Map(), cell = 12, key = (x, z) => Math.floor(x / cell) + ',' + Math.floor(z / cell);
+  for (const r of ROADS) for (const p of r.line) { const k = key(p.x, p.z); if (!roadGrid.has(k)) roadGrid.set(k, []); roadGrid.get(k).push([p.x, p.z, r.w / 2]); }
+  // Distance from a point to the edge of the nearest road (large when none is near).
+  function roadGap(x, z) {
+    let best = 99; const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+    for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) for (const q of roadGrid.get(a + ',' + b) || []) best = Math.min(best, Math.hypot(x - q[0], z - q[1]) - q[2]);
+    return best;
+  }
+  const inTown = (x, z, m = 0) => x > TOWN.x0 - m && x < TOWN.x1 + m && z > TOWN.z0 - m && z < TOWN.z1 + m;
+  // True where nature may not grow. m is the size of the thing being placed.
+  const taken = (x, z, m = 2) => inTown(x, z, m) || roadGap(x, z) < m || HILLS.some(q => Math.hypot(x - q.x, z - q.z) < q.r + m * .5);
+
+  // ---------- textures and materials ----------
+  function tex(w, h, draw, srgb = false) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, rng(w * 31 + h));
+    const t = new T3.CanvasTexture(c); t.wrapS = t.wrapT = T3.RepeatWrapping; t.anisotropy = 8; if (srgb) t.encoding = T3.sRGBEncoding; return t;
+  }
+  const noise = (x, w, h, R, n, lo, hi, a, s = 2) => { for (let i = 0; i < n; i++) { const v = lo + R() * (hi - lo) | 0; x.fillStyle = `rgba(${v},${v},${v},${a})`; x.fillRect(R() * w, R() * h, 1 + R() * s, 1 + R() * s); } };
+  const roadTex = lines => tex(256, 256, (x, w, h, R) => {
+    x.fillStyle = '#4c4e52'; x.fillRect(0, 0, w, h); noise(x, w, h, R, 5200, 40, 135, .3, 1.6);
+    for (const u of [.27, .73]) { const g = x.createLinearGradient(w * (u - .1), 0, w * (u + .1), 0); g.addColorStop(0, 'rgba(20,20,22,0)'); g.addColorStop(.5, 'rgba(20,20,22,.22)'); g.addColorStop(1, 'rgba(20,20,22,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    x.strokeStyle = 'rgba(22,22,24,.5)'; x.lineWidth = 1; for (let i = 0; i < 3; i++) { let px = R() * w, py = 0; x.beginPath(); x.moveTo(px, py); while (py < h * R()) { px += (R() - .5) * 16; py += 9; x.lineTo(px, py); } x.stroke(); }
+    if (lines) { x.fillStyle = '#e4e3dc'; x.fillRect(w * .045, 0, 5, h); x.fillRect(w * .955 - 5, 0, 5, h); x.fillStyle = '#efc552'; x.fillRect(w / 2 - 3, h * .1, 6, h * .5); }
+  }, true);
+  const siding = tex(128, 128, (x, w, h, R) => {
+    x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, w, h); noise(x, w, h, R, 700, 205, 255, .5, 3);
+    for (let y = 0; y < h; y += 32) { const g = x.createLinearGradient(0, y, 0, y + 32); g.addColorStop(0, 'rgba(0,0,0,.42)'); g.addColorStop(.12, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(255,255,255,.1)'); x.fillStyle = g; x.fillRect(0, y, w, 32); }
+  });
+  const brick = tex(128, 128, (x, w, h, R) => {
+    x.fillStyle = '#cfcac2'; x.fillRect(0, 0, w, h);
+    for (let r = 0; r < 8; r++) for (let i = -1; i < 4; i++) { const v = 150 + R() * 85 | 0; x.fillStyle = `rgb(${v},${v - 8},${v - 12})`; x.fillRect(i * 32 + (r % 2) * 16 + 1.5, r * 16 + 1.5, 29, 13); }
+    noise(x, w, h, R, 900, 90, 200, .18, 2);
+  });
+  const tiles = tex(128, 128, (x, w, h, R) => {
+    x.fillStyle = '#777'; x.fillRect(0, 0, w, h);
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 8; i++) {
+      const v = 178 + R() * 70 | 0, px = i * 16, py = r * 32, g = x.createLinearGradient(px, 0, px + 16, 0);
+      g.addColorStop(0, `rgb(${v * .55 | 0},${v * .55 | 0},${v * .55 | 0})`); g.addColorStop(.45, `rgb(${v},${v},${v})`); g.addColorStop(1, `rgb(${v * .62 | 0},${v * .62 | 0},${v * .62 | 0})`);
+      x.fillStyle = g; x.beginPath(); x.moveTo(px, py - 6); x.lineTo(px, py + 23); x.quadraticCurveTo(px + 8, py + 34, px + 16, py + 23); x.lineTo(px + 16, py - 6); x.fill();
+      x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(px, py + 27, 16, 5);
+    }
+  });
+  const paving = tex(128, 128, (x, w, h, R) => { x.fillStyle = '#8f8d88'; x.fillRect(0, 0, w, h); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const v = 176 + R() * 40 | 0; x.fillStyle = `rgb(${v},${v - 3},${v - 9})`; x.fillRect(a * 32 + 1, b * 32 + 1, 30, 30); } noise(x, w, h, R, 1200, 100, 230, .2); }, true);
+  const vc = (map, extra) => new T3.MeshLambertMaterial(Object.assign({ vertexColors: true, map: map || null }, extra));
+  const M = {
+    trim: vc(), siding: vc(siding), brick: vc(brick), tiles: vc(tiles), inside: vc(null, { side: T3.DoubleSide }),
+    glass: new T3.MeshPhongMaterial({ color: 0x86b4c8, specular: 0xffffff, shininess: 130, transparent: true, opacity: .34, depthWrite: false, side: T3.DoubleSide }),
+    carGlass: new T3.MeshPhongMaterial({ color: 0x141e27, specular: 0xb9d9ee, shininess: 150 }),
+    lamp: new T3.MeshBasicMaterial({ color: 0xfff0c4 }), chrome: new T3.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 70 }),
+    ground: (map, o = -2) => new T3.MeshLambertMaterial({ map, polygonOffset: true, polygonOffsetFactor: o, polygonOffsetUnits: o * 2 })
+  };
+  const uvScale = (g, u, v) => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v); return g; };
+
+  let G = null; // game hooks: scene, O (colliders), T (things bullets hit), houses, bed(x, z)
+  const root = new T3.Group(); root.name = 'BiggerIsland';
+  const near = []; // { m, x, z, far: 'detail' | 'inside' | 'car' } shown only close to the player
+  const mesh = (geo, mat, parent = root, ref = null) => { const m = new T3.Mesh(geo, mat); m.userData.noPlatform = true; m.receiveShadow = true; parent.add(m); if (ref) { m.userData.ref = ref; ref.m = m; G.T.push(m); } return m; };
+  const solid = o => { G.O.push(o); return o; };
+  const wallBox = (x, z, hx, hz, y0, y1, extra) => solid(Object.assign({ type: 'townWall', x, z, hx, hz, y0, y1 }, extra));
+
+  // ---------- roads, shoulders and bridges ----------
+  function ribbon(line, w, y, closed, vScale) {
+    const v = [], u = [], ix = []; let len = 0;
+    const n = line.length;
+    for (let i = 0; i < n; i++) {
+      const a = line[closed ? (i - 1 + n - 1) % (n - 1) : Math.max(0, i - 1)], b = line[closed ? (i + 1) % (n - 1) : Math.min(n - 1, i + 1)], p = line[i], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L;
+      if (i) len += Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z);
+      for (const s of [-1, 1]) { v.push(p.x + nx * w / 2 * s, y, p.z + nz * w / 2 * s); u.push(s < 0 ? 0 : 1, len * vScale); }
+      if (i) { const k = i * 2; ix.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+    }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new T3.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  }
+  function buildRoads() {
+    const asphalt = M.ground(roadTex(true), -4), plain = M.ground(roadTex(false), -6), gravel = new T3.MeshLambertMaterial({ color: lin(0x9a8a6c), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const parts = [];
+    for (const r of ROADS) {
+      if (!r.town) mesh(ribbon(r.line, r.w + 2.6, .008, r.closed, .1), gravel);
+      mesh(ribbon(r.line, r.w, r.y, r.closed, 1 / 8), asphalt);
+      // A bridge wherever there is water below the road: a thick deck, a kerb, rails and piers.
+      r.line.forEach((p, i) => {
+        const q = r.line[Math.min(i + 1, r.line.length - 1)], o = r.line[Math.max(0, i - 1)], dx = q.x - o.x, dz = q.z - o.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, a = Math.atan2(dx, dz);
+        let wet = false; for (const s of [-1, -.5, 0, .5, 1]) for (const f of [-2.5, 0, 2.5]) if (G.bed(p.x + nx * s * (r.w / 2 + 1) + dx / L * f, p.z + nz * s * (r.w / 2 + 1) + dz / L * f) < -.2) wet = true;
+        if (!wet) return;
+        parts.push(part(box(r.w + 1.5, .5, 2.75), 0x8d8f8e, [p.x, -.24, p.z], [0, a, 0]));
+        for (const s of [-1, 1]) {
+          const ex = p.x + nx * s * (r.w / 2 + .55), ez = p.z + nz * s * (r.w / 2 + .55);
+          parts.push(part(box(.42, .22, 2.75), 0xc9cac6, [ex, .1, ez], [0, a, 0]), part(box(.12, 1, .12), 0x5c666d, [ex, .62, ez], [0, a, 0]));
+          for (const y of [.55, .82, 1.09]) parts.push(part(box(.08, .07, 2.75), y > 1 ? 0xe9ecec : 0x77828a, [ex, y, ez], [0, a, 0]));
+          solid({ type: 'bridgeRail', x: ex, z: ez, r: .16, y1: 1.1 });
+          if (i % 3 === 0) parts.push(part(cyl(.42, .5, 3, 10), 0x7d807f, [p.x + nx * s * r.w * .32, -1.8, p.z + nz * s * r.w * .32]));
+        }
+        // Small squares follow the curve, so the deck carries you at any angle.
+        for (let s = -(r.w / 2 + .6); s <= r.w / 2 + .6; s += 1.5) for (const f of [-.7, .7]) solid({ type: 'bridgeDeck', x: p.x + nx * s + dx / L * f, z: p.z + nz * s + dz / L * f, hx: 1.05, hz: 1.05, y0: -.5, y1: .04, nc: true });
+      });
+    }
+    if (parts.length) mesh(merge(parts), M.trim);
+    // Plain asphalt where roads meet, so lane lines do not run across each other.
+    for (const [x, z, s] of [[138, 55, 6.2], [105, -105, 5.6], [-105, -105, 5.6], [-100, 98, 5.6], [100, 100, 5.6]]) { const g = new T3.CircleGeometry(s, 24); g.rotateX(-PI / 2); mesh(g, plain).position.set(x, .062, z); }
+    { const g = uvScale(new T3.PlaneGeometry(8.1, 8.1), 1, 1); g.rotateX(-PI / 2); mesh(g, plain).position.set(432, .062, 10); }
+    // The three streets end in turning circles with a kerb.
+    for (const [x, z] of TURNS) { const g = new T3.CircleGeometry(6.6, 36), k = new T3.RingGeometry(6.5, 6.85, 40), e = new T3.RingGeometry(6.85, 8.6, 40); for (const q of [g, k, e]) q.rotateX(-PI / 2); uvScale(g, 2, 2); uvScale(e, 8, 8); mesh(g, plain).position.set(x, .058, z); mesh(k, new T3.MeshLambertMaterial({ color: lin(0xc6c4bd), polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 })).position.set(x, .07, z); mesh(e, M.ground(paving, -3)).position.set(x, .04, z); }
+    // Zebra crossings around the town junction.
+    const zebra = []; for (let i = 0; i < 7; i++) for (const s of [-1, 1]) { zebra.push(part(box(.6, .012, 2.4), 0xeceae2, [432 - 3.3 + i * 1.1, .062, 10 + s * 5.8])); zebra.push(part(box(2.4, .012, .6), 0xeceae2, [432 + s * 5.8, .062, 10 - 3.3 + i * 1.1])); }
+    mesh(merge(zebra), M.trim);
+    // Signs and street lamps along the way.
+    const signs = [], posts = [], heads = [], stops = [];
+    const lamp = (x, z, tx, tz) => { const a = Math.atan2(tx - x, tz - z), dx = Math.sin(a), dz = Math.cos(a);
+      posts.push(part(cyl(.07, .11, 5.4, 8), 0x3c474f, [x, 2.7, z]), part(cyl(.2, .24, .35, 10), 0x3c474f, [x, .17, z]), part(box(.09, .09, 1.7), 0x3c474f, [x + dx * .8, 5.36, z + dz * .8], [0, a, 0]), part(box(.34, .13, .7), 0x3c474f, [x + dx * 1.55, 5.32, z + dz * 1.55], [0, a, 0]));
+      const h = box(.26, .04, .58); h.rotateY(a); h.translate(x + dx * 1.55, 5.24, z + dz * 1.55); heads.push(part(h, 0xffffff)); solid({ type: 'pole', x, z, r: .14, y1: 5.4 }); };
+    for (let z = -64; z <= 86; z += 15) if (Math.abs(z - 10) > 8) { const s = Math.round((z + 64) / 15) % 2 ? 1 : -1; lamp(432 + s * 4.75, z, 432, z); }
+    for (const x of [392, 412, 452, 472]) lamp(x, 10 + (x % 40 === 12 ? 4.75 : -4.75), x, 10);
+    for (const r of ROADS.slice(0, 2)) for (let i = 14; i < r.line.length - 34; i += 30) { const p = r.line[i], q = r.line[i + 1], L = Math.hypot(q.x - p.x, q.z - p.z) || 1, s = i % 60 < 30 ? 1 : -1, x = p.x - (q.z - p.z) / L * 5 * s, z = p.z + (q.x - p.x) / L * 5 * s; if (G.bed(x, z) > -.1 && roadGap(x, z) > .3) lamp(x, z, p.x, p.z); }
+    const sign = (x, z, a, kind) => { const f = (g, c, y, o) => signs.push(part(g, c, [x + Math.sin(a) * o, y, z + Math.cos(a) * o], [kind === 1 ? PI / 2 : 0, a, 0]));
+      signs.push(part(cyl(.05, .05, 2.6, 8), 0x9aa3a8, [x, 1.3, z]));
+      if (kind === 0) { const o = cyl(.46, .46, .05, 8); o.rotateY(PI / 8); o.rotateX(PI / 2); f(o, 0xf4f4f4, 2.4, .04); const q = cyl(.4, .4, .05, 8); q.rotateY(PI / 8); q.rotateX(PI / 2); f(q, 0xc62f33, 2.4, .06); stops.push([x + Math.sin(a) * .1, 2.4, z + Math.cos(a) * .1, a]); }
+      else if (kind === 2) { f(box(2.5, .8, .06), 0xf4f4f4, 2.6, .04); f(box(2.38, .68, .06), 0x1f6f4a, 2.6, .06); }
+      solid({ type: 'pole', x, z, r: .12, y1: 2.6 }); };
+    sign(426.6, 4.6, PI, 0); sign(437.4, 15.4, 0, 0); sign(426.6, 15.4, -PI / 2, 0); sign(437.4, 4.6, PI / 2, 0); sign(128, 47, -2.4, 0);
+    mesh(merge(signs), M.trim); mesh(merge(posts), M.trim); mesh(merge(heads), M.lamp);
+    { const t = tex(128, 64, (x, w, h) => { x.fillStyle = '#c62f33'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '800 46px Rubik, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('STOP', w / 2, h / 2 + 3, w - 8); }, true), m = new T3.MeshLambertMaterial({ map: t }); for (const [x, y, z, a] of stops) { const q = mesh(new T3.PlaneGeometry(.66, .3), m); q.position.set(x, y, z); q.rotation.y = a; } }
+    board('SEASIDE TOWN', 361, 22.6, -PI / 2 - .35, 0x1f6f4a, 2.3);
+  }
+  // A readable sign board on two posts.
+  function board(text, x, z, a, color, y = 2.4, w = 3.6, h = .9, parent = root, posts = true) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const q = c.getContext('2d');
+    q.fillStyle = '#' + color.toString(16).padStart(6, '0'); q.fillRect(0, 0, 512, 128); q.strokeStyle = '#fff'; q.lineWidth = 6; q.strokeRect(8, 8, 496, 112);
+    q.fillStyle = '#fff'; q.font = '800 58px Rubik, Arial, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(text, 256, 68, 470);
+    const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; t.anisotropy = 4;
+    const g = new T3.Group(); g.position.set(x, 0, z); g.rotation.y = a; parent.add(g);
+    mesh(box(w, h, .1), new T3.MeshLambertMaterial({ color: lin(0xe9e9e6) }), g).position.y = y; const f = mesh(new T3.PlaneGeometry(w - .08, h - .08), new T3.MeshLambertMaterial({ map: t }), g); f.position.set(0, y, .056);
+    if (posts) for (const s of [-1, 1]) { mesh(cyl(.06, .06, y + h / 2, 8), M.lampPost || (M.lampPost = new T3.MeshLambertMaterial({ color: lin(0x6c767c) })), g).position.set(s * w * .4, (y + h / 2) / 2, -.09); solid({ type: 'pole', x: x + Math.cos(a) * s * w * .4, z: z - Math.sin(a) * s * w * .4, r: .12, y1: y }); }
+    return g;
+  }
+
+  // ---------- houses ----------
+  const FLOOR = .25, STOREY = 3.05, T = .22, DOOR_W = 1.7, DOOR_H = 2.4;
+  const LOOKS = [
+    { wall: 0xe9e2d0, map: 'siding', trim: 0xffffff, roof: 0xa9513a, door: 0x2f5d73, shut: 0x3d6b80 },
+    { wall: 0x9fb8c4, map: 'siding', trim: 0xfafafa, roof: 0x5a646e, door: 0xa8392f, shut: 0x2f4756 },
+    { wall: 0xb4654c, map: 'brick', trim: 0xf3ecdf, roof: 0x4c4a4c, door: 0x2c4a3a, shut: 0x2f3b3a },
+    { wall: 0xe6cf93, map: 'siding', trim: 0xffffff, roof: 0x8a5038, door: 0x6b4a2f, shut: 0x5f7a4a },
+    { wall: 0xc2cdb2, map: 'siding', trim: 0xfdfcf6, roof: 0x6b5a4c, door: 0x7a3d2c, shut: 0x5c6f56 }
+  ];
+  // One wall panel with real holes for windows and doors.
+  function panel(L, H, holes, depth, y0 = 0) {
+    const s = new T3.Shape(); s.moveTo(-L / 2, y0); s.lineTo(L / 2, y0); s.lineTo(L / 2, H); s.lineTo(-L / 2, H); s.lineTo(-L / 2, y0);
+    for (const h of holes) { const p = new T3.Path(), a = h.x - h.w / 2, b = h.x + h.w / 2, c = h.y, d = h.y + h.h; p.moveTo(a, c); p.lineTo(a, d); p.lineTo(b, d); p.lineTo(b, c); p.lineTo(a, c); s.holes.push(p); }
+    return new T3.ExtrudeGeometry(s, { depth, bevelEnabled: false });
+  }
+  function house(o) {
+    const { x, z, rot = 0, w = 10.5, d = 8.6, floors = 1, look = 0, shop = false, garage = 0, yard = 7 } = o, S = LOOKS[look], a = rot * PI / 2, ca = Math.round(Math.cos(a)), sa = Math.round(Math.sin(a));
+    const g = new T3.Group(); g.position.set(x, 0, z); g.rotation.y = a; root.add(g);
+    const at = (lx, lz) => [x + lx * ca + lz * sa, z - lx * sa + lz * ca], dir = (lx, lz) => [lx * ca + lz * sa, -lx * sa + lz * ca];
+    const block = (lx, lz, hx, hz, y0, y1, extra) => { const [px, pz] = at(lx, lz); return wallBox(px, pz, ca ? hx : hz, ca ? hz : hx, y0, y1, extra); };
+    const H = FLOOR + STOREY * floors, W2 = w / 2, D2 = d / 2, R = rng(Math.round(x * 13 + z * 7) + 1);
+    const walls = [], trim = [], glass = [], inner = [], roof = [], room = [];
+    const doorX = shop ? 0 : -w * .14;
+    // openings on the four sides: 0 front, 1 back, 2 left, 3 right
+    const sides = [[], [], [], []], ww = shop ? 2.6 : 1.25, wh = shop ? 1.9 : 1.35, sill = shop ? .7 : FLOOR + .95;
+    sides[0].push({ x: doorX, y: FLOOR, w: DOOR_W, h: DOOR_H, door: true });
+    for (const fx of shop ? [-w * .33, w * .33] : [w * .25, -w * .39 + .35]) sides[0].push({ x: fx, y: sill, w: fx < 0 && !shop ? .8 : ww, h: wh });
+    for (const fx of [-w * .27, w * .24]) sides[1].push({ x: fx, y: FLOOR + (fx > 0 && floors > 1 ? 1.5 : .95), w: fx > 0 && floors > 1 ? .8 : 1.25, h: fx > 0 && floors > 1 ? .8 : 1.35 });
+    if (garage !== -1) sides[2].push({ x: 0, y: FLOOR + .95, w: 1.25, h: 1.35 }); if (garage !== 1) sides[3].push({ x: 0, y: FLOOR + .95, w: 1.25, h: 1.35 });
+    if (floors > 1) { const y = FLOOR + STOREY + .85; for (const fx of [-w * .3, 0, w * .3]) sides[0].push({ x: fx, y, w: 1.15, h: 1.35 }); for (const fx of [-w * .28, w * .28]) sides[1].push({ x: fx, y, w: 1.15, h: 1.35 }); sides[2].push({ x: 0, y, w: 1.15, h: 1.35 }); sides[3].push({ x: 0, y, w: 1.15, h: 1.35 }); }
+    const place = [{ L: w, p: [0, 0, D2 - T], r: 0 }, { L: w, p: [0, 0, -D2 + T], r: PI }, { L: d, p: [-W2 + T, 0, 0], r: -PI / 2 }, { L: d, p: [W2 - T, 0, 0], r: PI / 2 }];
+    const rise = shop ? 0 : (D2 + .55) * .62, roofY = H - .02;
+    sides.forEach((holes, k) => {
+      const q = place[k], rotated = [0, q.r, 0];
+      const out = panel(q.L, H, holes, T); uvScale(out, S.map === 'brick' ? .5 : .5, S.map === 'brick' ? .5 : .85); walls.push(part(out, S.wall, q.p, rotated));
+      // plaster on the inside face
+      inner.push(part(panel(q.L - T * 2, H - .02, holes, .015, FLOOR), k % 2 ? 0xe9e3d6 : 0xefe9dc, [q.p[0] - Math.sin(q.r) * .02, 0, q.p[2] - Math.cos(q.r) * .02], rotated));
+      const on = (u, y, f) => [q.p[0] + Math.cos(q.r) * u + Math.sin(q.r) * (T + f), y, q.p[2] - Math.sin(q.r) * u + Math.cos(q.r) * (T + f)];
+      const bit = (bw, bh, bd, c, u, y, f, tilt = 0) => trim.push(part(box(bw, bh, bd), c, on(u, y, f), [0, q.r, tilt]));
+      for (const h of holes) {
+        const cy = h.y + h.h / 2;
+        for (const s of [-1, 1]) bit(.13, h.h + .26, .12, S.trim, h.x + s * (h.w / 2 + .055), cy, .03);
+        bit(h.w + .38, .16, .15, S.trim, h.x, h.y + h.h + .08, .04);
+        if (h.door) continue;
+        bit(h.w + .4, .09, .24, S.trim, h.x, h.y - .05, .08); bit(.055, h.h, .06, S.trim, h.x, cy, -.09); bit(h.w, .055, .06, S.trim, h.x, cy, -.09);
+        const pane = new T3.PlaneGeometry(h.w, h.h); glass.push(part(pane, 0xffffff, on(h.x, cy, -.11), rotated));
+        if (!shop && h.w > 1 && k < 2) for (const s of [-1, 1]) { const u = h.x + s * (h.w / 2 + .34); bit(.42, h.h + .06, .06, S.shut, u, cy, .04); for (let i = 0; i < 6; i++) bit(.34, .05, .04, 0xffffff & (S.shut + 0x101010), u, h.y + .14 + i * (h.h - .2) / 5, .08); }
+        if (!shop && k === 0 && h.y < 2 && h.w > 1) { bit(h.w + .1, .24, .3, 0x7a5236, h.x, h.y - .24, .2); for (let i = 0; i < 9; i++) trim.push(part(new T3.IcosahedronGeometry(.12, 0), [0xd9486a, 0xf0c23f, 0x4f9440, 0x5fa64a][i % 4], on(h.x - h.w / 2 + .08 + i * h.w / 8.6, h.y - .06 + (i % 2) * .05, .2), [R(), R(), R()])); }
+      }
+      // corner boards, foundation and the band between the storeys
+      for (const s of [-1, 1]) bit(.16, H, .05, S.trim, s * (q.L / 2 - .08), H / 2, .025);
+      for (const f of holes.filter(h => h.door).length ? [[-q.L / 2, holes[0].x - DOOR_W / 2], [holes[0].x + DOOR_W / 2, q.L / 2]] : [[-q.L / 2, q.L / 2]]) bit(f[1] - f[0], FLOOR + .08, .07, 0x8f8b84, (f[0] + f[1]) / 2, (FLOOR + .08) / 2, .035);
+      if (floors > 1) bit(q.L, .18, .05, S.trim, 0, FLOOR + STOREY, .025);
+      // solid colliders (windows cannot be walked through, only shot through)
+      const flip = k === 0 ? 1 : -1;
+      if (k < 2) { const lz = (D2 - T / 2) * (k ? -1 : 1);
+        if (k) block(0, lz, W2, T / 2, 0, H); else { const l = doorX - DOOR_W / 2, r = doorX + DOOR_W / 2; block((-W2 + l) / 2, lz, (l + W2) / 2, T / 2, 0, H); block((W2 + r) / 2, lz, (W2 - r) / 2, T / 2, 0, H); block(doorX, lz, DOOR_W / 2, T / 2, FLOOR + DOOR_H, H); }
+      } else block((W2 - T / 2) * (k === 2 ? -1 : 1), 0, T / 2, D2, 0, H);
+    });
+    // roof
+    if (shop) {
+      roof.push(part(uvScale(box(w, .16, d), 1, 1), 0x6f7376, [0, H + .06, 0]));
+      for (const q of place) trim.push(part(box(q.L + .16, .75, .2), S.trim, [q.p[0] + Math.sin(q.r) * (T - .06), H + .3, q.p[2] + Math.cos(q.r) * (T - .06)], [0, q.r, 0]));
+      block(0, 0, W2, D2, H - .1, H + .14);
+      for (let i = 0; i < 12; i++) trim.push(part(box(w / 12, .06, 1.5), i % 2 ? 0xf5f1e6 : 0xc7463c, [-W2 + w / 24 + i * w / 12, 2.95, D2 + .7], [.32, 0, 0]));
+      const sg = board(o.sign || 'ISLAND MARKET', 0, 0, 0, 0x234a63, 0, 5.6, .95, g, false); sg.position.set(0, H - .1 + .4, D2 + .12);
+    } else {
+      const run = D2 + .55, slope = Math.hypot(run, rise), tilt = Math.atan2(rise, run), over = w + 1.1;
+      for (const s of [-1, 1]) {
+        roof.push(part(uvScale(box(over, .15, slope + .06), over / 2.1, slope / 2.1), S.roof, [0, roofY + rise / 2 - .34 + .09, s * run / 2], [s * tilt, 0, 0]));
+        trim.push(part(box(over, .2, .07), S.trim, [0, roofY - .36, s * run]), part(cyl(.08, .08, over, 8), 0xdfe2e2, [0, roofY - .3, s * (run + .09)], [0, 0, PI / 2]));
+        for (const e of [-1, 1]) trim.push(part(box(.09, .24, slope + .04), S.trim, [e * over / 2, roofY + rise / 2 - .33, s * run / 2], [s * tilt, 0, 0]));
+        // gable triangles
+        const t = new T3.Shape(); t.moveTo(-D2, 0); t.lineTo(D2, 0); t.lineTo(0, rise * D2 / run); t.lineTo(-D2, 0);
+        const tri = new T3.ExtrudeGeometry(t, { depth: T, bevelEnabled: false }); uvScale(tri, .5, S.map === 'brick' ? .5 : .85); walls.push(part(tri, S.wall, [s * (W2 - T), H - .06, 0], [0, s * PI / 2, 0]));
+        trim.push(part(cyl(.32, .32, .08, 16), S.trim, [s * (W2 + .02), H + rise * .42, 0], [0, 0, PI / 2]), part(cyl(.23, .23, .1, 16), 0x44525c, [s * (W2 + .03), H + rise * .42, 0], [0, 0, PI / 2]));
+        const [px, pz] = at(0, s * run / 2), [sx, sz] = dir(0, -s);
+        solid({ type: 'townRoof', x: px, z: pz, hx: ca ? over / 2 : run / 2, hz: ca ? run / 2 : over / 2, y0: roofY - .18, y1: roofY + rise - .1, ramp: [sx, sz], half: run / 2, nc: true });
+      }
+      trim.push(part(cyl(.13, .13, over, 8), S.roof, [0, roofY + rise - .22, 0], [0, 0, PI / 2]));
+      const cx = w * .27, cz = -D2 * .42, top = H + rise + .55; walls.push(part(uvScale(box(.95, top - H, .8), .5, 1), 0xa8584a, [cx, (top + H) / 2, cz])); trim.push(part(box(1.12, .14, .97), 0xb9b4aa, [cx, top, cz]));
+      for (const s of [-.2, .2]) trim.push(part(cyl(.13, .15, .35, 8), 0xa35a3c, [cx + s, top + .22, cz]));
+      // porch: deck, step, posts, a small roof and a lamp
+      const pw = 3.7; trim.push(part(box(pw, FLOOR - .02, 1.9), 0x9b7a57, [doorX, (FLOOR - .02) / 2, D2 + .95]), part(box(2, .13, .55), 0xa9a69e, [doorX, .065, D2 + 2.15]));
+      for (let i = 0; i < 9; i++) trim.push(part(box(pw, .015, .02), 0x6e543a, [doorX, FLOOR - .008, D2 + .15 + i * .2]));
+      for (const s of [-1, 1]) { trim.push(part(box(.17, 2.6, .17), S.trim, [doorX + s * (pw / 2 - .14), FLOOR + 1.3, D2 + 1.76]), part(box(.06, .07, 1.6), S.trim, [doorX + s * (pw / 2 - .14), FLOOR + .92, D2 + .9])); for (let i = 0; i < 6; i++) trim.push(part(box(.045, .85, .045), S.trim, [doorX + s * (pw / 2 - .14), FLOOR + .46, D2 + .2 + i * .27])); const [px, pz] = at(doorX + s * (pw / 2 - .14), D2 + .95); wallBox(px, pz, ca ? .08 : .95, ca ? .95 : .08, 0, FLOOR + .95); }
+      roof.push(part(uvScale(box(pw + .5, .12, 2.4), 2, 1), S.roof, [doorX, FLOOR + 2.86, D2 + 1.05], [.2, 0, 0])); trim.push(part(box(pw + .5, .17, .09), S.trim, [doorX, FLOOR + 2.58, D2 + 2.2]));
+      block(doorX, D2 + .95, pw / 2, .95, 0, FLOOR, { nc: true });
+    }
+    block(0, 0, W2 - T, D2 - T, H - .08, H - .04, { nc: true, ng: true, lid: true });
+    // ground floor, stairs and the upper floor with a stairwell
+    block(0, 0, W2, D2, 0, FLOOR, { nc: true }); const plank = 0xb08357;
+    for (let i = 0; i < Math.floor(d / .5); i++) inner.push(part(box(w - T * 2, .05, .485), i % 3 ? plank : 0xa67a50, [0, FLOOR - .02, -D2 + T + .25 + i * .5]));
+    inner.push(part(box(w - T * 2, .04, d - T * 2), 0xf1ece2, [0, H - .04, 0]), part(box(w - T * 2, .03, d - T * 2), 0x5a4028, [0, FLOOR - .055, 0]));
+    if (floors > 1) {
+      const run = 2.2, sw = .7, scx = W2 - T - .75 - run, scz = -D2 + T + sw + .02, F2 = FLOOR + STOREY, hz0 = scz + sw + .05;
+      const slab = (x0, x1, z0, z1) => { block((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, F2 - .2, F2, { nc: true, lid: true }); inner.push(part(box(x1 - x0, .2, z1 - z0), 0xa98058, [(x0 + x1) / 2, F2 - .1, (z0 + z1) / 2])); };
+      slab(-W2 + T, W2 - T, hz0, D2 - T); slab(-W2 + T, scx - run, -D2 + T, hz0); slab(scx + run, W2 - T, -D2 + T, hz0);
+      for (let i = 0; i < 13; i++) { const h = (i + 1) * STOREY / 13; inner.push(part(box(run * 2 / 13 + .02, .07, sw * 2), 0x8e6440, [scx + run - (i + .5) * run * 2 / 13, FLOOR + h - .035, scz]), part(box(.03, STOREY / 13, sw * 2), 0xe8e1d2, [scx + run - i * run * 2 / 13, FLOOR + h - STOREY / 26, scz])); }
+      const [px, pz] = at(scx, scz), [sx, sz] = dir(-1, 0); solid({ type: 'townStairs', x: px, z: pz, hx: ca ? run : sw, hz: ca ? sw : run, y0: FLOOR, y1: F2, ramp: [sx, sz], half: run, nc: true });
+      for (let i = 0; i < 12; i++) inner.push(part(box(.045, .9, .045), S.trim, [scx - run + .1 + i * .39, F2 + .45, hz0])); inner.push(part(box(run * 2, .07, .08), 0x8e6440, [scx, F2 + .92, hz0]));
+      // bedroom
+      furniture('bed', -W2 + 1.6, D2 - 1.6, F2); furniture('wardrobe', W2 - .6, D2 - 1.6, F2); room.push(part(cyl(1.25, 1.25, .02, 24), 0x6e8fa3, [0, F2 + .012, 1]));
+      furniture('desk', -W2 + .75, -D2 + 2.6, F2); furniture('lamp', -W2 + 2.9, D2 - .7, F2); furniture('bookcase', -.4, D2 - .52, F2); furniture('pictures', 0, 0, F2);
+    }
+    function furniture(kind, lx, lz, y) {
+      const p = (geo, c, px, py, pz, r = [0, 0, 0]) => room.push(part(geo, c, [lx + px, y + py, lz + pz], r));
+      if (kind === 'sofa') { p(box(2.1, .42, .9), 0x55707f, 0, .3, 0); p(box(2.1, .6, .22), 0x4b6473, 0, .68, -.36); for (const s of [-1, 1]) { p(box(.22, .62, .9), 0x4b6473, s * 1.03, .4, 0); p(box(.85, .16, .62), 0x64818f, s * .45, .56, .08); } block(lx, lz, 1.1, .45, y, y + .6); }
+      if (kind === 'table') { p(box(1.5, .07, .95), 0x9a6c42, 0, .76, 0); for (const a of [-1, 1]) for (const b of [-1, 1]) p(box(.07, .74, .07), 0x7e5532, a * .66, .37, b * .4); for (const s of [-1, 1]) { p(box(.42, .06, .42), 0xb58a5e, 0, .47, s * .8); p(box(.42, .55, .05), 0xb58a5e, 0, .76, s * 1.0); for (const a of [-1, 1]) for (const b of [-1, 1]) p(box(.04, .46, .04), 0x7e5532, a * .17, .23, s * .8 + b * .17); } p(cyl(.13, .09, .1, 12), 0xf0efe9, .2, .85, 0); block(lx, lz, .75, .48, y, y + .8); }
+      if (kind === 'kitchen') { p(box(2.8, .86, .62), 0xf2efe6, 0, .45, 0); p(box(2.86, .06, .68), 0x565b5e, 0, .91, .02); for (let i = 0; i < 4; i++) { p(box(.62, .62, .03), 0xdcd6c6, -1.03 + i * .69, .5, .32); p(box(.2, .03, .04), 0x8d9396, -1.03 + i * .69, .75, .35); } p(box(.62, .02, .44), 0x23282b, .7, .95, 0); p(box(.7, 1.85, .66), 0xe2e6e7, -1.85, .93, .02); p(box(.03, .8, .05), 0x8d9396, -1.58, 1.15, .37); p(box(2.6, .62, .34), 0xf2efe6, .1, 1.95, -.14); block(lx - .2, lz, 1.95, .34, y, y + .95); }
+      if (kind === 'bed') { p(box(1.7, .32, 2.2), 0x8a6040, 0, .24, 0); p(box(1.6, .24, 2.1), 0xf4f1ea, 0, .5, 0); p(box(1.64, .1, 1.4), 0x7c93ad, 0, .62, .33); for (const s of [-1, 1]) p(box(.62, .14, .4), 0xffffff, s * .38, .67, -.78); p(box(1.75, 1, .09), 0x7b5437, 0, .6, -1.12); block(lx, lz, .85, 1.1, y, y + .62); }
+      if (kind === 'wardrobe') { p(box(.62, 2.1, 1.5), 0x93694a, 0, 1.05, 0); for (const s of [-1, 1]) { p(box(.03, 1.9, .68), 0xa87b58, -.32, 1.08, s * .36); p(box(.04, .22, .03), 0xd2c3a0, -.35, 1.05, s * .07); } block(lx, lz, .31, .75, y, y + 2.1); }
+      if (kind === 'shelf') { for (const h of [.1, .6, 1.1, 1.6]) { p(box(2.6, .05, .7), 0xd8dadb, 0, h, 0); if (h < 1.6) for (let i = 0; i < 11; i++) p(box(.17, .3, .24), [0xc8483c, 0xe0b040, 0x3f7f6c, 0x4b72a5, 0xe8e2d2][(i + h * 10 | 0) % 5], -1.18 + i * .235, h + .18, (i % 2 ? 1 : -1) * .17); } for (const s of [-1, 1]) p(box(.05, 1.75, .7), 0x9da3a6, s * 1.32, .87, 0); block(lx, lz, 1.32, .35, y, y + 1.7); }
+      if (kind === 'counter') { p(box(2.4, 1, .7), 0xa47a52, 0, .5, 0); p(box(2.5, .06, .8), 0xe9e6de, 0, 1.03, 0); p(box(.45, .3, .35), 0x33393d, .5, 1.2, 0); block(lx, lz, 1.2, .35, y, y + 1.05); }
+      if (kind === 'desk') { p(box(.7, .06, 1.5), 0x9a6c42, 0, .75, 0); for (const b of [-1, 1]) p(box(.62, .74, .05), 0x7e5532, 0, .37, b * .7); p(box(.06, .34, .54), 0x23282b, -.12, 1.02, .1); p(box(.16, .02, .42), 0x3b4043, .12, .79, .1); p(box(.44, .06, .44), 0x3f5a6b, .75, .48, 0); p(box(.05, .55, .44), 0x3f5a6b, .97, .78, 0); p(cyl(.035, .035, .45, 8), 0x3b4043, .75, .23, 0); block(lx, lz, .35, .75, y, y + .78); }
+      if (kind === 'bookcase') { p(box(1.3, 1.0, .05), 0x7b5437, 0, .5, .15); for (const h of [.03, .36, .69, 1.0]) p(box(1.3, .04, .32), 0x93694a, 0, h, 0); for (const b of [-1, 1]) p(box(.04, 1.02, .32), 0x93694a, b * .64, .51, 0); for (let i = 0; i < 24; i++) p(box(.06, .2 + (i * 7 % 4) * .02, .2), [0xa8392f, 0x2f5d73, 0xd2a640, 0x4a7a55, 0x6d5a86, 0xe4dcc8][i * 5 % 6], -.52 + (i % 8) * .13, .17 + (i >> 3) * .33, .02); block(lx, lz, .65, .16, y, y + 1.05); }
+      if (kind === 'pictures') for (const [px, pz, r, c] of [[-W2 + T + .04, .4, PI / 2, 0x4f86a8], [W2 - T - .04, -.9, -PI / 2, 0xc98a4b], [-w * .02, -D2 + T + .04, 0, 0x6c9a62]]) { const n = Math.sin(r) * .02, m = Math.cos(r) * .02; if (Math.abs(px) > 1 && Math.abs(pz) < .72) continue; p(box(1, .74, .04), 0x4a3524, px, 1.6, pz, [0, r, 0]); p(box(.86, .6, .045), 0xf3efe4, px + n, 1.6, pz + m, [0, r, 0]); p(box(.7, .22, .05), c, px + n * 1.4, 1.48, pz + m * 1.4, [0, r, 0]); p(box(.7, .2, .05), 0xbfd9e6, px + n * 1.4, 1.69, pz + m * 1.4, [0, r, 0]); }
+      if (kind === 'lamp') { p(cyl(.16, .2, .05, 12), 0x3b4043, 0, .03, 0); p(cyl(.025, .025, 1.4, 6), 0x3b4043, 0, .72, 0); p(cyl(.17, .27, .32, 14), 0xffe6ad, 0, 1.5, 0); }
+    }
+    if (shop) { furniture('shelf', -2.6, -1.4, FLOOR); furniture('shelf', 1.6, -1.4, FLOOR); furniture('counter', w * .3, 1.4, FLOOR); }
+    else { furniture('sofa', -W2 + 1.7, -D2 + (floors > 1 ? 1.2 : .9), FLOOR); furniture('table', W2 - 1.9, .9, FLOOR); if (floors < 2) { furniture('kitchen', W2 - 2.7, -D2 + .6, FLOOR); furniture('bed', -W2 + 1.25, D2 - 1.5, FLOOR); } furniture('lamp', -W2 + .55, -D2 + .6, FLOOR); room.push(part(box(2.6, .02, 1.7), 0x9c4a40, [-W2 + 2, FLOOR + .012, .2]), part(box(2.3, .025, 1.4), 0xd9c39a, [-W2 + 2, FLOOR + .012, .2])); }
+    // garage with a drive
+    if (garage) {
+      const gx = garage * (W2 + 1.95), gz = .3, gw = 3.9, gd = d - 1.6, gh = 2.75; walls.push(part(uvScale(box(gw, gh, gd), 2, 2), S.wall, [gx, gh / 2, gz])); roof.push(part(uvScale(box(gw + .5, .14, gd + .5), 2, 3), S.roof, [gx, gh + .16, gz], [0, 0, -garage * .07]));
+      trim.push(part(box(3.2, 2.2, .06), 0xf1efe8, [gx, 1.14, gz + gd / 2 + .02]), part(box(3.4, .14, .1), S.trim, [gx, 2.32, gz + gd / 2 + .03])); for (let i = 1; i < 4; i++) trim.push(part(box(3.2, .03, .075), 0xc9c6bb, [gx, i * .55, gz + gd / 2 + .025])); for (const s of [-1.17, -.39, .39, 1.17]) trim.push(part(box(.58, .3, .075), 0x7f98a4, [gx + s, 1.93, gz + gd / 2 + .025]));
+      block(gx, gz, gw / 2, gd / 2, 0, gh + .2);
+    }
+    // front garden: path, fence, hedge, letter box and bins
+    const yardParts = [], fz = D2 + yard, fw = W2 + (garage ? 1 : .8), slabC = 0xb9b4a8, wood = look % 2 ? 0xf2f0ea : 0xa27a52;
+    if (!shop) {
+      for (let i = 0; i < Math.floor((yard - 2.3) / .8) + 1; i++) yardParts.push(part(box(1.35, .05, .68), slabC, [doorX, .03, D2 + 2.75 + i * .8]));
+      if (garage) yardParts.push(part(box(3.3, .04, fz - (d - 1.6) / 2 - .3), 0xaaa79f, [garage * (W2 + 1.95), .025, (fz + (d - 1.6) / 2 + .3) / 2]));
+      const fence = (x0, x1, z0, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / .24), r = Math.atan2(-(z1 - z0), x1 - x0); for (let i = 0; i <= n; i++) { const k = i / n; yardParts.push(part(box(.1, .85, .035), wood, [x0 + (x1 - x0) * k, .47, z0 + (z1 - z0) * k], [0, r, 0])); } for (const y of [.28, .7]) yardParts.push(part(box(L, .07, .05), wood, [(x0 + x1) / 2, y, (z0 + z1) / 2], [0, r, 0])); block((x0 + x1) / 2, (z0 + z1) / 2, Math.max(.06, Math.abs(x1 - x0) / 2), Math.max(.06, Math.abs(z1 - z0) / 2), 0, .9); };
+      const lx = garage < 0 ? -W2 + .1 : -fw, rx = garage > 0 ? W2 - .1 : fw; fence(lx, doorX - .95, fz, fz); fence(doorX + .95, rx, fz, fz); fence(lx, lx, D2 + .3, fz); fence(rx, rx, D2 + .3, fz);
+      for (let i = 0; i < 7; i++) yardParts.push(part(CW.lump(.42, 1, .16, i + look * 9), i % 2 ? 0x4c8a3a : 0x5c9b42, [W2 * .2 + i * .52 - .2, .38, D2 + .5], [R(), R(), R()], [1, .95, .8], .3));
+      for (let i = 0; i < 10; i++) yardParts.push(part(new T3.IcosahedronGeometry(.13, 0), [0xe2557a, 0xf0c23f, 0xffffff, 0x8f6bd0][i % 4], [doorX + (i % 2 ? 1 : -1) * .98, .22, D2 + 2.7 + (i >> 1) * .7], [R(), R(), 0]), part(new T3.ConeGeometry(.1, .22, 5), 0x4c8a3a, [doorX + (i % 2 ? 1 : -1) * .98, .1, D2 + 2.7 + (i >> 1) * .7]));
+      yardParts.push(part(box(.07, 1.05, .07), 0x8a6040, [doorX + 1.35, .52, fz + .32]), part(box(.24, .24, .42), look % 2 ? 0x2f5d73 : 0xa8392f, [doorX + 1.35, 1.12, fz + .32]), part(cyl(.27, .22, .85, 10), 0x3f5a4a, [W2 * .82, .43, D2 + .5]), part(cyl(.3, .3, .07, 10), 0x34493d, [W2 * .82, .88, D2 + .5]));
+    } else for (let i = 0; i < 2; i++) yardParts.push(part(box(1, .5, .6), 0x96693f, [(i ? 1 : -1) * w * .38, .25, D2 + .6]), ...[0, 1, 2, 3, 4, 5].map(k => part(new T3.IcosahedronGeometry(.14, 0), [0xd8453b, 0xe8a63a, 0x6fae44][(k + i) % 3], [(i ? 1 : -1) * w * .38 - .35 + (k % 3) * .32, .55, D2 + .45 + (k > 2 ? .28 : 0)])));
+    // hinged front door (the game's own door system opens, blocks and breaks it)
+    const door = new T3.Group(); door.position.set(doorX - DOOR_W / 2, FLOOR, D2 - T / 2); door.userData.dyn = 1; g.add(door);
+    const ref = { type: 'door', hp: 120, house: null, m: door }; door.userData.ref = ref; G.T.push(door);
+    { const q = [part(box(DOOR_W - .04, DOOR_H - .03, .09), S.door, [DOOR_W / 2, DOOR_H / 2, 0])]; for (const s of [-1, 1]) for (const [y, h] of [[.62, .8], [1.72, 1.0]]) q.push(part(box(.58, h, .115), S.door, [DOOR_W / 2 + s * .38, y, 0], [0, 0, 0], [1, 1, 1], .25)); q.push(part(new T3.SphereGeometry(.055, 10, 8), 0xd8b25a, [DOOR_W - .16, 1.1, .09]), part(new T3.SphereGeometry(.055, 10, 8), 0xd8b25a, [DOOR_W - .16, 1.1, -.09])); const m = new T3.Mesh(merge(q), M.trim); m.userData.noPlatform = true; door.add(m); }
+    const [dx, dz] = at(doorX, D2 - T / 2), [chx, chz] = shop ? at(-w * .33, 2) : floors > 1 ? at(W2 - 1.7, 2.2) : at(.2, -1.2);
+    const h = { x, z, g, index: G.houses.length, scale: 1, door, doorOpen: false, elev: 0, doorX: dx, doorZ: dz, town: true, floorY: FLOOR, chest: { x: chx, z: chz, y: floors > 1 ? FLOOR + STOREY : FLOOR }, w: ca ? w : d, d: ca ? d : w }; ref.house = h; G.houses.push(h);
+    h.doorCollider = { type: 'houseDoor', x: dx, z: dz, hx: ca ? DOOR_W / 2 : .1, hz: ca ? .1 : DOOR_W / 2, y0: 0, y1: FLOOR + DOOR_H, house: h }; G.O.push(h.doorCollider);
+    // Everything becomes a handful of meshes; the small stuff is hidden far away.
+    const shot = { type: 'townWall' };
+    mesh(merge(walls), M[S.map], g, { ...shot }); mesh(merge(roof), shop ? M.trim : M.tiles, g, { ...shot }); mesh(merge(trim), M.trim, g);
+    const pane = mesh(merge(glass), M.glass, g); pane.renderOrder = 3; pane.raycast = () => {};
+    const inn = mesh(merge([...inner, ...room]), M.inside, g); near.push({ m: inn, x, z, far: 'inside' }); near.push({ m: mesh(merge(yardParts), M.trim, g), x, z, far: 'detail' });
+    return h;
+  }
+
+  // ---------- parked cars: our own designs, no real brand or model ----------
+  const CARS = {
+    family: { L: 4.5, W: 1.8, wheel: .33, axle: [-1.36, 1.38], body: [[-2.24, .5], [-2.2, .9], [-1.55, .99], [1.02, .95], [2.02, .8], [2.24, .6], [2.22, .32]], cabin: [[1.05, .93], [.3, 1.42], [-.92, 1.44], [-1.72, .97]], roof: [.34, -.96, 1.43] },
+    offroad: { L: 4.6, W: 1.95, wheel: .42, axle: [-1.42, 1.44], body: [[-2.28, .6], [-2.26, 1.12], [-2.1, 1.2], [.95, 1.18], [2.1, 1.08], [2.28, .85], [2.26, .46]], cabin: [[1.0, 1.16], [.52, 1.8], [-2.02, 1.84], [-2.2, 1.18]], roof: [.56, -2.06, 1.83] },
+    pickup: { L: 5.1, W: 1.95, wheel: .42, axle: [-1.62, 1.62], body: [[-2.54, .6], [-2.52, 1.14], [-.62, 1.14], [1.12, 1.12], [2.36, 1.02], [2.54, .8], [2.52, .46]], cabin: [[1.12, 1.1], [.6, 1.74], [-.5, 1.77], [-.72, 1.12]], roof: [.64, -.54, 1.76], bed: [-2.45, -.76] },
+    van: { L: 4.9, W: 1.95, wheel: .36, axle: [-1.55, 1.62], body: [[-2.44, .5], [-2.44, 1.2], [1.2, 1.18], [2.2, 1.0], [2.44, .75], [2.42, .36]], cabin: [[1.62, 1.12], [.98, 1.92], [-2.3, 1.97], [-2.42, 1.18]], roof: [1.02, -2.32, 1.96], cargo: true }
+  };
+  const carCache = {};
+  function carGeometry(kind) {
+    if (carCache[kind]) return carCache[kind];
+    const C = CARS[kind], W = C.W, r = C.wheel, base = C.body[C.body.length - 1][1], paint = [], rest = [], glass = [];
+    const shape = new T3.Shape(); shape.moveTo(C.body[0][0], base);
+    for (const a of C.axle) { shape.lineTo(a - r - .07, base); shape.absarc(a, r, r + .07, PI, 0, true); shape.lineTo(a + r + .07, base); }
+    for (let i = C.body.length - 1; i >= 0; i--) shape.lineTo(...C.body[i]); shape.lineTo(C.body[0][0], base);
+    const side = (s, width, bevel) => { const g = new T3.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * .7, bevelSegments: 3, curveSegments: 14 }); g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(-PI / 2); return g; }; // length runs along z
+    paint.push(part(side(shape, W, .1), 0xffffff));
+    const cab = new T3.Shape(); C.cabin.forEach((p, i) => i ? cab.lineTo(...p) : cab.moveTo(...p)); cab.lineTo(...C.cabin[0]);
+    glass.push(part(side(cab, W - .26, .07), 0xffffff));
+    const [f, b, top] = C.roof, bar = (z0, y0, z1, y1, x, w, c = 0xffffff, t = .06) => { const L = Math.hypot(z1 - z0, y1 - y0); paint.push(part(box(w, t, L), c, [x, (y0 + y1) / 2, (z0 + z1) / 2], [-Math.atan2(y1 - y0, z1 - z0), 0, 0])); };
+    paint.push(part(box(W - .3, .075, f - b + .1), 0xffffff, [0, top + .035, (f + b) / 2]));
+    const cb = C.cabin, hx = W / 2 - .15;
+    for (const s of [-1, 1]) { bar(cb[0][0], cb[0][1], cb[1][0], cb[1][1], s * hx, .09); bar(cb[3][0], cb[3][1], cb[2][0], cb[2][1], s * hx, .11, 0xffffff, .1); const mz = (cb[1][0] + cb[2][0]) / 2; if (kind !== 'pickup') paint.push(part(box(.05, top - cb[0][1], .1), 0xffffff, [s * (hx + .015), (top + cb[0][1]) / 2, mz])); if (C.cargo) paint.push(part(box(.05, top - 1.1, 2.4), 0xffffff, [s * (hx + .02), (top + 1.14) / 2, -1.12])); if (kind === 'offroad') paint.push(part(box(.05, .06, 2.3), 0x3a4146, [s * (hx - .1), top + .12, (f + b) / 2])); }
+    const e = C.L / 2, seam = 0x22272a, front = C.body[C.body.length - 2], hoodY = front[1];
+    for (const s of [-1, 1]) {
+      for (const a of C.axle) { const wx = s * (W / 2 - .12); rest.push(part(cyl(r, r, .23, 22), 0x1b1d1f, [wx, r, a], [0, 0, PI / 2]), part(cyl(r * .64, r * .64, .24, 18), 0xb9c0c5, [wx, r, a], [0, 0, PI / 2]), part(cyl(r * .5, r * .5, .25, 18), 0x4a5054, [wx, r, a], [0, 0, PI / 2])); for (let i = 0; i < 5; i++) { const q = i * PI * .4; rest.push(part(box(.26, r * .56, .06), 0xc9d0d4, [wx, r + Math.cos(q) * r * .3, a + Math.sin(q) * r * .3], [q, 0, 0])); } }
+      rest.push(part(box(.44, .17, .12), 0x20262a, [s * (W / 2 - .36), hoodY + .02, e + .03]), part(box(.38, .12, .13), 0xfdfbee, [s * (W / 2 - .36), hoodY + .025, e + .035]), part(box(.12, .1, .13), 0xf0a02c, [s * (W / 2 - .1), hoodY + .01, e - .01]), part(box(.34, .19, .1), 0xc91f27, [s * (W / 2 - .29), C.body[1][1] - .2, -e - .035]), part(box(.12, .19, .105), 0xf3efe6, [s * (W / 2 - .52), C.body[1][1] - .2, -e - .035]));
+      rest.push(part(box(.2, .15, .1), 0x2a2f33, [s * (W / 2 + .06), cb[0][1] + .12, cb[0][0] - .22]));
+      const doors = kind === 'family' || kind === 'offroad' ? [.78, -.14, -1.02] : [.98, -.42]; for (const q of doors) rest.push(part(box(.012, cb[0][1] - base - .14, .018), seam, [s * (W / 2 + .003), (cb[0][1] + base) / 2, q])); for (const q of doors.slice(1)) rest.push(part(box(.03, .035, .17), 0xaab1b5, [s * (W / 2 + .012), cb[0][1] - .14, q + .17]));
+      rest.push(part(box(.05, .07, C.axle[1] - C.axle[0] - r * 2.4), 0x24282b, [s * (W / 2 - .01), base + .03, (C.axle[0] + C.axle[1]) / 2]));
+    }
+    rest.push(part(box(W - .14, .2, .16), 0x2b3034, [0, base + .13, e + .03]), part(box(W - .14, .2, .16), 0x2b3034, [0, base + .13, -e - .03]), part(box(.8, .15, .08), 0x181b1d, [0, hoodY + .01, e + .045]), ...[-.05, 0, .05].map(y => part(box(.76, .012, .085), 0x8f979c, [0, hoodY + .01 + y, e + .05])), part(box(.48, .12, .03), 0xf2f2ec, [0, base + .15, e + .12]), part(box(.48, .12, .03), 0xf2f2ec, [0, base + .15, -e - .12]), part(cyl(.035, .035, .18, 8), 0x8b9195, [W * .28, base - .02, -e], [PI / 2, 0, 0]));
+    if (C.bed) { const [z0, z1] = C.bed; rest.push(part(box(W - .3, .02, z1 - z0), 0x1f2325, [0, C.body[1][1] + .075, (z0 + z1) / 2])); for (const s of [-1, 1]) paint.push(part(box(.12, .16, z1 - z0 + .1), 0xffffff, [s * (W / 2 - .1), C.body[1][1] + .1, (z0 + z1) / 2])); paint.push(part(box(W - .1, .16, .1), 0xffffff, [0, C.body[1][1] + .1, z0])); }
+    return carCache[kind] = { C, paint: merge(paint), rest: merge(rest), glass: merge(glass) };
+  }
+  const paints = new Map(), PAINT = [0xb3282d, 0x2c5f9e, 0xe8e9e6, 0x2e3438, 0x7d8b94, 0x2f6b4f, 0xd59a2b, 0x8fa9b8];
+  function car(kind, x, z, a, color) {
+    const q = carGeometry(kind), g = new T3.Group(); g.position.set(x, .05, z); g.rotation.y = a; root.add(g);
+    if (!paints.has(color)) paints.set(color, new T3.MeshPhongMaterial({ color: lin(color), specular: 0x9aa4aa, shininess: 95 }));
+    const ref = { type: 'car' }; mesh(q.paint, paints.get(color), g, ref); mesh(q.glass, M.carGlass, g, { type: 'car' }); mesh(q.rest, M.chrome, g); near.push({ m: g, x, z, far: 'car' });
+    const alongX = Math.abs(Math.sin(a)) > .7, L = q.C.L / 2, W = q.C.W / 2, top = q.C.body[1][1], c = q.C.roof, mid = (c[0] + c[1]) / 2, half = (c[0] - c[1]) / 2 + .1, sx = Math.round(Math.sin(a)), sz = Math.round(Math.cos(a));
+    solid({ type: 'car', x, z, hx: alongX ? L : W, hz: alongX ? W : L, y0: 0, y1: top + .05 }); solid({ type: 'car', x: x + sx * mid, z: z + sz * mid, hx: alongX ? half : W - .15, hz: alongX ? W - .15 : half, y0: top, y1: c[2] + .12 });
+  }
+
+  // ---------- the town ----------
+  function buildTown() {
+    const pave = M.ground(paving, -3), flat = (x, z, w, d, y, mat, s = 2) => { const g = uvScale(new T3.PlaneGeometry(w, d), w / s, d / s); g.rotateX(-PI / 2); return mesh(g, mat).position.set(x, y, z); };
+    // pavements on both sides of the two streets, with kerbs
+    const kerb = [];
+    for (const s of [-1, 1]) {
+      for (const [z0, z1] of [[-70, 5.4], [14.6, 90]]) { flat(432 + s * 5.1, (z0 + z1) / 2, 2, z1 - z0, .075, pave); kerb.push(part(box(.16, .1, z1 - z0), 0xc6c4bd, [432 + s * 4.08, .04, (z0 + z1) / 2])); }
+      for (const [x0, x1] of [[384, 425.9], [438.1, 484]]) { flat((x0 + x1) / 2, 10 + s * 5.1, x1 - x0, 2, .075, pave); kerb.push(part(box(x1 - x0, .1, .16), 0xc6c4bd, [(x0 + x1) / 2, .04, 10 + s * 4.08])); }
+    }
+    mesh(merge(kerb), M.trim);
+    // sixteen homes on two streets, facing the road
+    const homes = [
+      [417, -57, 1, 2, 0, 1], [417, -34, 1, 1, 1, 0], [417, -11, 1, 2, 2, 0], [417, 33, 1, 1, 3, 0], [417, 55, 1, 2, 4, -1], [417, 77, 1, 1, 0, 0],
+      [447, -57, 3, 1, 3, 0], [447, -34, 3, 2, 4, -1], [447, -11, 3, 1, 0, 0], [447, 33, 3, 2, 1, 0], [447, 55, 3, 1, 2, 1], [447, 77, 3, 2, 3, 0],
+      [393, -5, 0, 1, 4, 0], [393, 25, 2, 2, 1, 0], [471, -5, 0, 2, 2, 0], [471, 25, 2, 1, 4, 0]
+    ];
+    homes.forEach(([x, z, rot, floors, look, garage], i) => house({ x, z, rot, floors, look, garage, w: 10 + (i % 3) * .5, d: 8.4, yard: rot % 2 ? 4.4 : 4.3 }));
+    house({ x: 372, z: 33, rot: 2, w: 11, d: 8.5, look: 1, shop: true, sign: 'ISLAND MARKET' });
+    flat(372, 22, 14, 13, .026, pave);
+    fuelStation(371, -10); plaza(475, -42); playground(473, 62);
+    // parked cars: drives, kerbs, the market, the fuel station and the open road
+    const list = [
+      ['family', 428.9, -44, 0], ['offroad', 435.1, -24, PI], ['pickup', 428.9, 24, 0], ['family', 435.1, 44, PI], ['van', 428.9, 66, 0], ['offroad', 435.1, 68, PI], ['family', 435.1, -48, PI],
+      ['family', 403, 13.1, PI / 2], ['van', 456, 6.9, -PI / 2], ['pickup', 463, 13.1, PI / 2], ['offroad', 404, 6.9, -PI / 2],
+      ['family', 367, 25.4, 0], ['pickup', 371.2, 25.4, 0], ['family', 375.4, 25.4, PI], ['van', 369.2, -10, 0], ['offroad', 373.7, -13.4, PI],
+      ['pickup', 224, 71.6, PI / 2], ['family', 156.2, -12, 0], ['offroad', -158.4, -4, 0], ['van', 6, 154.4, PI / 2], ['family', -6, -156.2, PI / 2]
+    ];
+    list.forEach(([k, x, z, a], i) => car(k, x, z, a, PAINT[(i * 3) % PAINT.length]));
+  }
+  function fuelStation(x, z) {
+    const p = [], q = M.ground(roadTex(false), -3), g = uvScale(new T3.PlaneGeometry(17, 24), 2, 3); g.rotateX(-PI / 2); mesh(g, q).position.set(x + 1, .024, z + 8.6);
+    p.push(part(box(12, .5, 7.5), 0xf3f3ef, [x, 4.75, z]), part(box(12.1, .22, 7.6), 0x1f7a8c, [x, 4.62, z]));
+    for (const a of [-1, 1]) { for (const b of [-1, 1]) { p.push(part(box(.32, 4.5, .32), 0xd9dcdc, [x + a * 4.6, 2.25, z + b * 2.6])); wallBox(x + a * 4.6, z + b * 2.6, .16, .16, 0, 4.5); }
+      p.push(part(box(.8, .16, 3), 0xb9b7ae, [x + a * 2.6 * 0 + (a > 0 ? 0 : -5.1 + 5.1), .08, z])); }
+    for (const s of [-1, 1]) { const px = x + .55, pz = z + s * .95; p.push(part(box(.62, 1.65, .5), 0xf0f0ec, [px - .2, .98, pz]), part(box(.64, .42, .52), 0x1f7a8c, [px - .2, 1.68, pz]), part(box(.04, .28, .3), 0x20282c, [px + .13, 1.32, pz]), part(box(.05, .3, .1), 0x2b2f31, [px + .14, .95, pz + .16]), part(new T3.TorusGeometry(.22, .025, 6, 14, PI), 0x23272a, [px + .14, .82, pz], [PI, PI / 2, 0])); wallBox(px - .2, pz, .31, .25, 0, 1.8); }
+    solid({ type: 'townRoof', x, z, hx: 6, hz: 3.75, y0: 4.5, y1: 5, nc: true });
+    p.push(part(box(3.6, 2.7, 2.8), 0xe7e3d8, [x - 3.4, 1.35, z - 6.2]), part(box(3.9, .2, 3.1), 0x1f7a8c, [x - 3.4, 2.8, z - 6.2]), part(box(.95, 2.05, .06), 0x2f4756, [x - 4.2, 1.03, z - 4.78]), part(box(1.4, 1, .06), 0x86a7b5, [x - 2.7, 1.5, z - 4.78])); wallBox(x - 3.4, z - 6.2, 1.8, 1.4, 0, 2.9);
+    mesh(merge(p), M.trim, root, { type: 'townWall' }); board('FUEL', x + 8.6, z + 10.4, PI / 2 - PI, 0x1f7a8c, 4.2, 2.4, 1.1);
+  }
+  function plaza(x, z) {
+    const g = new T3.CircleGeometry(13, 40); uvScale(g, 13, 13); g.rotateX(-PI / 2); mesh(g, M.ground(paving, -3)).position.set(x, .03, z);
+    const p = [part(cyl(3.2, 3.4, .6, 32), 0xb8b2a4, [x, .3, z]), part(cyl(2.85, 2.85, .1, 32), 0x4fa3bd, [x, .56, z]), part(cyl(.35, .5, 1.7, 14), 0xc6c0b2, [x, 1.1, z]), part(cyl(1.25, .4, .35, 24), 0xc6c0b2, [x, 1.95, z]), part(cyl(1.1, 1.1, .06, 24), 0x6fbdd2, [x, 2.13, z]), part(cyl(.14, .2, .7, 10), 0xc6c0b2, [x, 2.4, z]), part(new T3.SphereGeometry(.24, 14, 10), 0xd7b765, [x, 2.85, z])];
+    solid({ type: 'townWall', x, z, r: 3.3, y1: .6 });
+    for (let i = 0; i < 6; i++) { const a = i * PI / 3 + .4, bx = x + Math.sin(a) * 7, bz = z + Math.cos(a) * 7; const t = (lx, y, lz) => [bx + Math.cos(a) * lx + Math.sin(a) * lz, y, bz - Math.sin(a) * lx + Math.cos(a) * lz]; for (const k of [-.18, 0, .18]) p.push(part(box(1.9, .05, .15), 0x9a6c42, t(0, .47, k), [0, a, 0])); for (const k of [.68, .88]) p.push(part(box(1.9, .13, .05), 0x9a6c42, t(0, k, .3), [0, a, 0])); for (const s of [-1, 1]) p.push(part(box(.07, .9, .5), 0x3c474f, t(s * .75, .45, .08), [0, a, 0])); solid({ type: 'townWall', x: bx, z: bz, r: .55, y1: .5 }); }
+    for (let i = 0; i < 6; i++) { const a = i * PI / 3 + .92, bx = x + Math.sin(a) * 10, bz = z + Math.cos(a) * 10; p.push(part(cyl(1.2, 1.05, .6, 12), 0x8f6a48, [bx, .3, bz])); for (let k = 0; k < 7; k++) p.push(part(CW.lump(.36, 1, .15, k + i * 5), k % 3 ? 0x4f9440 : [0xe2557a, 0xf0c23f, 0x8f6bd0][i % 3], [bx + Math.sin(k * .9) * .62 * (k ? 1 : 0), .72, bz + Math.cos(k * .9) * .62 * (k ? 1 : 0)], [k, k, 0], [1, 1, 1], .25)); solid({ type: 'townWall', x: bx, z: bz, r: 1.15, y1: .75 }); }
+    mesh(merge(p), M.trim, root, { type: 'townWall' });
+  }
+  function playground(x, z) {
+    const p = [], sand = new T3.CircleGeometry(9, 32); sand.rotateX(-PI / 2); mesh(sand, new T3.MeshLambertMaterial({ color: lin(0xe2c98f), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })).position.set(x, .02, z);
+    // tower with a slide
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { p.push(part(box(.14, 3.1, .14), 0x2f7d8c, [x - 4 + a * .8, 1.55, z - 2 + b * .8])); solid({ type: 'pole', x: x - 4 + a * .8, z: z - 2 + b * .8, r: .12, y1: 3.1 }); }
+    p.push(part(box(1.8, .12, 1.8), 0xd9a441, [x - 4, 1.6, z - 2]), part(new T3.ConeGeometry(1.55, .9, 4), 0xc8483c, [x - 4, 3.5, z - 2], [0, PI / 4, 0])); solid({ type: 'townRoof', x: x - 4, z: z - 2, hx: .9, hz: .9, y0: 1.5, y1: 1.66, nc: true });
+    p.push(part(box(.75, .06, 3.3), 0xf0c23f, [x - 4, .88, z + .35], [.5, 0, 0])); for (const s of [-1, 1]) p.push(part(box(.06, .22, 3.3), 0xe2a92e, [x - 4 + s * .38, .97, z + .35], [.5, 0, 0])); solid({ type: 'townStairs', x: x - 4, z: z + .35, hx: .38, hz: 1.5, y0: .1, y1: 1.66, ramp: [0, -1], half: 1.5, nc: true });
+    for (let i = 0; i < 5; i++) p.push(part(box(.9, .06, .1), 0x2f7d8c, [x - 4, .3 + i * .3, z - 2.95]));
+    // swings
+    for (const s of [-1, 1]) for (const k of [-1, 1]) p.push(part(cyl(.06, .06, 2.9, 8), 0xc8483c, [x + 3 + s * 1.9, 1.38, z - 3 + k * .55], [-k * .38, 0, 0])); p.push(part(cyl(.06, .06, 3.9, 8), 0xc8483c, [x + 3, 2.72, z - 3], [0, 0, PI / 2]));
+    for (const s of [-1, 1]) { p.push(part(box(.5, .05, .22), 0x333a3e, [x + 3 + s * .9, .62, z - 3])); for (const k of [-1, 1]) p.push(part(cyl(.014, .014, 2.1, 5), 0x8b9195, [x + 3 + s * .9 + k * .22, 1.68, z - 3])); solid({ type: 'pole', x: x + 3 + s * 1.9, z: z - 3, r: .2, y1: 2.6 }); }
+    // seesaw and a climbing dome
+    p.push(part(box(.32, .09, 3), 0x4b72a5, [x + 3.6, .55, z + 3.4], [.16, 0, 0]), part(new T3.ConeGeometry(.3, .55, 4), 0x333a3e, [x + 3.6, .28, z + 3.4]));
+    for (let i = 0; i < 6; i++) p.push(part(new T3.TorusGeometry(1.5, .04, 6, 20, PI), i % 2 ? 0xf0c23f : 0x2f7d8c, [x - 2.6, .02, z + 5], [0, i * PI / 6, 0])); for (const h of [.6, 1.1]) p.push(part(new T3.TorusGeometry(Math.sqrt(2.25 - h * h), .035, 6, 24), 0xc8483c, [x - 2.6, h, z + 5], [PI / 2, 0, 0]));
+    mesh(merge(p), M.trim); 
+  }
+
+  // ---------- the flood: one mesh whose inner edge follows the wave ----------
+  function makeFlood() {
+    const rings = [0, .5, 1.1, 1.8, 2.6, 3.4, 4.2, 5, 6.2, 7.8, 9.4, 11.5, 14, 17, 21, 27, 36, 50, 70, 100, 140, 190, 260, 360, 480, 700, 1700], N = 220, pos = [], ix = [];
+    for (const q of rings) for (let i = 0; i <= N; i++) pos.push(i / N * PI * 2, q, 0);
+    for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < N; i++) { const a = r * (N + 1) + i, b = a + N + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); g.setIndex(ix);
+    const u = { time: { value: 0 }, front: { value: CWAVE.SEA }, height: { value: 0 }, rise: { value: 0 }, crest: { value: 0 }, wall: { value: 0 } };
+    const mat = new T3.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true, side: T3.DoubleSide,
+      vertexShader: `uniform float time,front,height,rise,crest,wall;varying vec3 vW;varying float vQ;varying float vTop;
+        void main(){float a=position.x,q=position.y,edge=front+sin(a*7.+time*.35)*3.+sin(a*17.-time*.5)*1.6,r=max(0.,edge+q);q=r-edge;
+         vec2 p=vec2(cos(a),sin(a))*r;float k=clamp(q/16.,0.,1.);k=k*k*(3.-2.*k);
+         float y=-.04+height*(.18+.82*k)+rise+crest*height*.75*exp(-pow((q-7.)/4.5,2.));
+         float jag=.82+.18*sin(a*41.+time*1.1)+.12*sin(a*97.-time*1.7);vTop=wall*jag*(q<4.2?smoothstep(-.2,4.2,q):exp(-pow((q-4.2)/6.5,2.)));y+=vTop*2.5;
+         y+=(sin(p.x*.21+time*1.5)*.09+sin(p.y*.27-time*1.9)*.07)*clamp(q/12.,0.,1.)*clamp(height*2.,0.,1.);
+         vec4 w=vec4(p.x,y,p.y,1.);vW=w.xyz;vQ=q;gl_Position=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader: `uniform float time,crest,wall;varying vec3 vW;varying float vQ;varying float vTop;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+        float h(vec2 p){return noise(p*.35+time*.4)*.6+noise(p*.9-time*.55)*.3+noise(p*2.3+time*.8)*.1;}
+        void main(){vec2 p=vW.xz;float e=.2,c=h(p);vec3 n=normalize(vec3((c-h(p+vec2(e,0.)))*1.8,.5,(c-h(p+vec2(0.,e)))*1.8)),v=normalize(cameraPosition-vW),s=normalize(vec3(-.45,.75,.35));
+         vec3 col=mix(vec3(.16,.60,.66),vec3(.02,.24,.42),smoothstep(2.,60.,vQ));col=mix(col,vec3(.70,.86,.98),pow(1.-clamp(dot(n,v),0.,1.),3.)*.6);
+         col+=vec3(1.,.96,.85)*pow(max(dot(reflect(-s,n),v),0.),70.)*.9;col+=(c-.45)*.14;
+         float face=wall*smoothstep(8.,1.5,vQ);col=mix(col,mix(vec3(.012,.10,.17),vec3(.05,.36,.42),clamp(vTop*.8,0.,1.))+(noise(vec2(atan(p.y,p.x)*170.,vW.y*1.1-time*2.6))-.5)*.16,face*.94);
+         float lip=wall*smoothstep(.70,.93,vTop+(noise(p*1.3-time*1.2)-.5)*.34);
+         float f=smoothstep(mix(3.6,1.1,wall),.1,vQ+noise(p*1.1+time*.9)*mix(2.2,1.2,wall)-mix(1.,.35,wall))+crest*(1.-wall)*smoothstep(4.,1.,abs(vQ-7.)+noise(p*.8-time)*2.4)*.75+smoothstep(.74,.9,noise(p*.55+vec2(time*.25,-time*.2)))*.16*smoothstep(70.,8.,vQ);
+         col=mix(col,vec3(.95,.985,1.),clamp(max(f,lip),0.,1.));float d=length(cameraPosition-vW);col=mix(col,vec3(.855,.957,1.),smoothstep(500.,1450.,d));
+         gl_FragColor=vec4(col,max(mix(.86,.95,smoothstep(0.,40.,vQ)),wall*.985)*smoothstep(-.05,mix(.6,.12,wall),vQ));
+        }` });
+    const m = new T3.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 4; m.visible = false; m.userData.dyn = 1; m.userData.noPlatform = true; m.raycast = () => {};
+    m.show = s => { m.visible = s.on; if (!s.on) return; u.time.value = s.time; u.front.value = s.front; u.height.value = s.height; u.rise.value = s.rise; u.crest.value = s.crest; u.wall.value = s.phase === 'in' ? s.crest * Math.min(1, .45 + s.height * .4) : s.phase === 'hold' || s.phase === 'rise' ? s.crest * .8 : 0; };
+    return m;
+  }
+
+  function build(hooks) { G = hooks; G.scene.add(root); buildRoads(); buildTown(); }
+  const REACH = { low: { detail: 60, inside: 32, car: 170, small: 110, large: 230 }, balanced: { detail: 95, inside: 42, car: 240, small: 160, large: 300 }, high: { detail: 170, inside: 60, car: 400, small: 260, large: 460 } };
+  // Village props, bushes, rocks and huts are drawn only within a distance that suits the quality setting.
+  function watch(scene, skip, far) {
+    const b = new T3.Box3(), size = new T3.Vector3(), mid = new T3.Vector3();
+    for (const o of scene.children) {
+      if (skip.has(o) || far.has(o) || o === root || o.isLight || o.isInstancedMesh || o.isPoints || !o.visible || o.renderOrder) continue;
+      b.setFromObject(o); if (b.isEmpty()) continue; b.getSize(size); b.getCenter(mid);
+      if (Math.max(size.x, size.z) > 40 || Math.hypot(mid.x, mid.z) > EDGE + 20) continue;
+      near.push({ m: o, x: mid.x, z: mid.z, far: Math.max(size.x, size.y, size.z) > 5 ? 'large' : 'small' });
+    }
+  }
+  let lastX = 1e9, lastZ = 0, lastQ = '';
+  function update(p, quality) { if (Math.hypot(p.x - lastX, p.z - lastZ) < 3 && quality === lastQ) return; lastX = p.x; lastZ = p.z; lastQ = quality; const q = REACH[quality] || REACH.balanced; for (const n of near) n.m.visible = Math.hypot(p.x - n.x, p.z - n.z) < q[n.far]; }
+
+  window.CI = { TURNS, LAND, EDGE, HILLS, TOWN, TOWN_TREES, ROADS, hill, taken, inTown, roadGap, build, update, watch, refresh: () => { lastX = 1e9; }, makeFlood, root };
+})();

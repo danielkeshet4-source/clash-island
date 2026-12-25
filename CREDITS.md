@@ -4,7 +4,7 @@ Clash Island is an independent game. It is not connected to or approved by any o
 
 | Part | Source | Licence |
 | --- | --- | --- |
-| Game code, world, weapons, sky turtle, dances | Made for this game | Own work |
+| Game code, world, town, houses, cars, waves, weapons, sky turtle, dances | Made for this game | Own work |
 | Dance music and sounds | Synthesised in the browser by the game code | Own work |
 | `art/lobby.svg` | Drawn for this game | Own work |
 | `public/models/street_rebel.glb` | Built by `tools/build_rebel_skin.py` | Own work. Reference image, if any: **not recorded** |
