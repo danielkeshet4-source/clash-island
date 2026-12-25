@@ -33,6 +33,9 @@ app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-on
 const WAIT_MS = 20000;
 const PARTY_LIMIT = 4;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const WIN_ROUNDS = 25;
+// Minimum milliseconds between shots per weapon (a bit under the client fire rate to allow jitter).
+const SHOT_INTERVALS = { 1: 70, 2: 500, 3: 45, 4: 700, 5: 120, 6: 450, 7: 20 };
 const WEAPON_RANGES = { 1: 200, 2: 55, 3: 140, 4: 360, 5: 150, 6: 260, 7: 180 };
 const rooms = new Map();
 const parties = new Map();
@@ -156,6 +159,7 @@ function emitRoom(room) {
 function removeRemoteRoomPlayer(socket) {
   const room = roomFor(socket);
   if (!room) return;
+  const leaving = room.players.get(socket.id);
   room.players.delete(socket.id);
   socket.leave(room.code);
   socket.data.roomCode = null;
@@ -166,8 +170,18 @@ function removeRemoteRoomPlayer(socket) {
     rooms.delete(room.code);
     return;
   }
-  if (room.hostId === socket.id) room.hostId = room.players.keys().next().value;
-  emitRoom(room);
+  if (room.hostId === socket.id) {
+    room.hostId = room.players.keys().next().value;
+    io.to(room.code).emit('hostChanged', { hostId: room.hostId });
+  }
+  if (!room.started) return emitRoom(room);
+  // Arena matches end when a whole team is gone, so nobody is left waiting alone.
+  if (room.duel && leaving) {
+    const humansLeft = [...room.players.values()].some(p => p.team === leaving.team);
+    const botsOnTeam = room.bots.some(b => b.team === leaving.team);
+    if (!humansLeft && !botsOnTeam) endMatch(room, leaving.team === 0 ? 1 : 0, 'forfeit');
+    else if (!room.resetTimer && !teamHasLivingCombatants(room, leaving.team)) finishDuelRound(room, leaving.team === 0 ? 1 : 0);
+  }
 }
 function removeFromParty(socket, notify = true) {
   const code = socket.data.partyCode;
@@ -401,7 +415,7 @@ function buildMatch(mode, tickets) {
   };
   rooms.set(roomCode, room);
   const payload = {
-    mode, matchId: roomCode, roomCode, capacity: config.capacity,
+    mode, matchId: roomCode, roomCode, capacity: config.capacity, hostId: room.hostId,
     teamSize: config.teamSize, players: matchPlayers, bots,
     humanCount: matchPlayers.length, botCount: bots.length,
     filledWithBots: bots.length > 0
@@ -546,12 +560,17 @@ function finishDuelRound(room, winnerTeam) {
     scores: room.scores,
     round: room.round
   });
+  if (room.scores[winnerTeam] >= WIN_ROUNDS) {
+    endMatch(room, winnerTeam, 'score');
+    return;
+  }
   room.resetTimer = setTimeout(() => {
     room.resetTimer = null;
     room.round++;
     for (const player of room.players.values()) {
       player.hp = 100;
       player.alive = true;
+      player.hasSyncedState = false;
       player.x = room.teamSize === 1 ? 0 : ((player.teamSlot || 0) % 2 === 0 ? -9 : 9);
       player.y = 0;
       player.z = player.team === 0 ? 24 : -24;
@@ -573,6 +592,12 @@ function finishDuelRound(room, winnerTeam) {
     }
     io.to(room.code).emit('roundStarted', { round: room.round, scores: room.scores, players: publicPlayers(room) });
   }, 2800);
+}
+function endMatch(room, winnerTeam, reason) {
+  clearTimeout(room.resetTimer);
+  room.resetTimer = null;
+  room.started = false;
+  io.to(room.code).emit('matchEnded', { winnerTeam, reason, scores: room.scores });
 }
 function teamHasLivingCombatants(room, team) {
   const livingPlayers = [...room.players.values()].some(player => player.team === team && player.hp > 0);
@@ -677,7 +702,7 @@ io.on('connection', socket => {
     room.started = true;
     const assignments = [...room.players.values()].map((p, i) => ({ ...p, slot: i, team: room.mode === 5 ? i : Math.floor(i / room.teamSize) }));
     assignments.forEach(p => Object.assign(room.players.get(p.id), p));
-    io.to(room.code).emit('matchStarted', { mode: room.mode, players: assignments, bots: [], capacity: room.capacity, teamSize: room.teamSize });
+    io.to(room.code).emit('matchStarted', { mode: room.mode, hostId: room.hostId, players: assignments, bots: [], capacity: room.capacity, teamSize: room.teamSize });
   });
 
   socket.on('requestRoster', () => {
@@ -690,7 +715,7 @@ io.on('connection', socket => {
     const room = roomFor(socket), player = room && room.players.get(socket.id);
     if (!room || !room.started || !player || !data) return;
     const t = now();
-    if (t - player.lastState < 40) return;
+    if (t - player.lastState < 25) return;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const nx = n(data.x), ny = n(data.y), nz = n(data.z), yaw = n(data.yaw), pitch = n(data.pitch);
     if (![nx, ny, nz, yaw, pitch].every(Number.isFinite)) return;
@@ -726,7 +751,7 @@ io.on('connection', socket => {
       id: player.id, name: player.name, team: player.team, slot: player.slot, teamSlot: player.teamSlot || 0,
       x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch,
       walking: player.walking, moveSpeed: player.moveSpeed, phase: player.phase, aiming: player.aiming,
-      appearance: player.appearance, weaponId: player.weaponId, weaponTier: player.weaponTier
+      appearance: player.appearance, weaponId: player.weaponId, weaponTier: player.weaponTier, dead: player.hp <= 0
     });
   });
 
@@ -735,7 +760,7 @@ io.on('connection', socket => {
     if (!room || !room.started || !player || !data) return;
     const t = now();
     const requestedWeapon = Number(data.weaponId);
-    const shotInterval = requestedWeapon === 3 ? 155 : 110;
+    const shotInterval = SHOT_INTERVALS[requestedWeapon] || 100;
     if (t - player.lastShot < shotInterval || player.hp <= 0) return;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const suppliedDx = n(data.dx), suppliedDy = n(data.dy), suppliedDz = n(data.dz);
@@ -787,7 +812,7 @@ io.on('connection', socket => {
     shot.hitTargets.add(target.id);
     attacker.lastHit = t;
     const raw = Number(data.damage);
-    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(70, raw)) : 1;
+    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(100, raw)) : 1;
     target.hp = Math.max(0, target.hp - damage);
     io.to(target.id).emit('playerDamaged', { id: target.id, hp: target.hp, damage, from: attacker.name });
     if (target.hp <= 0) {
@@ -890,6 +915,18 @@ io.on('connection', socket => {
       io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by: player.id });
       if (room.duel && !teamHasLivingCombatants(room, bot.team)) finishDuelRound(room, player.team);
     }
+  });
+
+  // Bot positions come from the room host so every player sees the same movement.
+  socket.on('botState', data => {
+    const room = roomFor(socket);
+    if (!room || !room.started || room.hostId !== socket.id || !data || !Array.isArray(data.bots)) return;
+    const t = now();
+    if (t - (room.lastBotState || 0) < 60) return;
+    room.lastBotState = t;
+    const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+    const list = data.bots.slice(0, 16).map(b => ({ id: String(b && b.id || '').slice(0, 80), x: n(b && b.x), z: n(b && b.z), yaw: n(b && b.yaw) }));
+    socket.to(room.code).emit('botStates', { bots: list });
   });
 
   socket.on('leaveRoom', () => removeRemoteRoomPlayer(socket));
