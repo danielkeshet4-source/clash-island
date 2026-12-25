@@ -3494,12 +3494,12 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
       pitch:Number.isFinite(Number(d.pitch))?Number(d.pitch):0,
       moveSpeed:Number.isFinite(Number(d.moveSpeed))?cl(Number(d.moveSpeed),0,1.5):(d.walking?1:0),
       phase:['ground','swim','fall','glide','jump'].includes(d.phase)?d.phase:'ground',
-      aiming:!!d.aiming,dance:String(d.dance||''),weaponId:Number(d.weaponId),weaponTier:Number(d.weaponTier)||0
+      aiming:!!d.aiming,size:cl(Number(d.size)||1,.3,4),hidden:!!d.hidden,dance:String(d.dance||''),weaponId:Number(d.weaponId),weaponTier:Number(d.weaponTier)||0
     };
     if(!Array.isArray(p.snapshots))p.snapshots=[];
     const last=p.snapshots[p.snapshots.length-1];
     if(!last||receivedAt>last.time){p.snapshots.push(snap);if(p.snapshots.length>8)p.snapshots.shift()}
-    p.target=snap;p.lastSeen=Date.now();p.mesh.visible=true;
+    p.target=snap;p.lastSeen=Date.now();p.mesh.visible=!snap.hidden;
   };
   const applyRemoteRoster=d=>{
     if(!started||!d||!Array.isArray(d.players))return;
@@ -3513,11 +3513,12 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     sock=window.io({transports:['websocket','polling'],reconnection:true});
     sock.on('connect',()=>status('Connected to CLASH ISLAND server.'));
     sock.on('connect_error',()=>status('Cannot reach the game server. Check the published game URL.',true));
+    if(window.icControl)window.icControl(sock);
     sock.on('disconnect',()=>{
-      if(started&&mode==='play')setTimeout(()=>$('quickExit').onclick(),0);
+      const wasOnline=started||!!partyCode;if(started&&mode==='play')setTimeout(()=>$('quickExit').onclick(),0);
       started=false;window.icNetActive=false;hideWait();aliveHumans.clear();window.icNetAliveHumanCount=1;window.icNetAliveHumanTeams=[];
       clearParty('Connection lost. Reconnect and create or join your group again.');
-      status('Connection lost. Reconnecting…',true);toast('CONNECTION LOST · RECONNECTING');
+      status('Connection lost. Reconnecting…',true);if(wasOnline)toast('CONNECTION LOST · RECONNECTING');
     });
     sock.on('partyCreated',renderParty);
     sock.on('partyJoined',renderParty);
@@ -3656,6 +3657,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     const run=()=>c.emit('quickMatch',{mode:Number(modeIndex),name:playerName(),appearance:playerAppearance(),partyCode:partyCode||undefined});
     if(c.connected)run();else c.once('connect',run);
   };
+  window.icConnect=connect;
   window.icQueueSelectedMode=()=>queueMode(MD.indexOf(M));
   window.icPartyConnect=()=>{const c=connect();if(c&&c.connected&&!partyCode)status('Connected. Create a group or enter a friend’s code.')};
   window.icNetBotDamage=damage=>{
@@ -3699,7 +3701,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
       const lerp=(x,y)=>x+(y-x)*alpha;
       let x=lerp(a.x,b.x),y=lerp(a.y,b.y),z=lerp(a.z,b.z);
       if(extrap>0){const span=Math.max(.001,(b.time-a.time)/1000);const factor=extrap/span;x+=(b.x-a.x)*factor;y+=(b.y-a.y)*factor;z+=(b.z-a.z)*factor}
-      p.mesh.position.set(x,y,z);
+      p.mesh.position.set(x,y,z);p.mesh.scale.setScalar((b.size||1)*(window.icRules?window.icRules.size:1));
       const yawDelta=Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw));
       p.mesh.rotation.y=a.yaw+yawDelta*alpha;
       const q=alpha<.5?a:b;
@@ -3812,6 +3814,7 @@ $('emo').onclick=playShopDance;
 $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()};
 
 </script>
+<script src="/control.js"></script>
 
 <style>
 /* Real 3D Chicken bundle previews in the shop and locker. */

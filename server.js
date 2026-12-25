@@ -33,10 +33,8 @@ const accounts = mountAccounts(app, express);
 app.get('/api/storage', (_req, res) => res.json({ kind: accounts.kind }));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-online', accounts: accounts.kind }));
 
-const WAIT_MS = 20000;
 const PARTY_LIMIT = 4;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const WIN_ROUNDS = 25;
 // Minimum milliseconds between shots per weapon (a bit under the client fire rate to allow jitter).
 const SHOT_INTERVALS = { 1: 70, 2: 500, 3: 45, 4: 700, 5: 120, 6: 450, 7: 20 };
 const WEAPON_RANGES = { 1: 200, 2: 55, 3: 140, 4: 360, 5: 150, 6: 260, 7: 180 };
@@ -44,6 +42,10 @@ const rooms = new Map();
 const parties = new Map();
 const queues = new Map();
 const now = () => Date.now();
+const createControl = require('./control-server');
+let control = null; // owner's control room, created at the end of this file
+const rules = () => (control ? control.settings : createControl.DEFAULTS);
+const waitMs = () => rules().waitSec * 1000;
 
 // Mode IDs match the game mode picker in index.html.
 const MODE_CONFIG = {
@@ -146,7 +148,8 @@ function publicPlayers(room) {
     x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch,
     walking: !!p.walking, moveSpeed: Number.isFinite(p.moveSpeed) ? p.moveSpeed : 0,
     phase: p.phase || 'ground', aiming: !!p.aiming,
-    appearance: p.appearance || cleanAppearance(null), weaponId: Number.isInteger(p.weaponId) ? p.weaponId : 0, weaponTier: Number.isInteger(p.weaponTier) ? p.weaponTier : 0, alive: p.alive !== false
+    appearance: p.appearance || cleanAppearance(null), weaponId: Number.isInteger(p.weaponId) ? p.weaponId : 0, weaponTier: Number.isInteger(p.weaponTier) ? p.weaponTier : 0, alive: p.alive !== false,
+    size: p.size || 1, hidden: !!p.hidden
   }));
 }
 function socketById(id) { return io.sockets.sockets.get(id); }
@@ -226,8 +229,8 @@ function emitQueueStatus(mode, queue) {
   const payload = {
     mode,
     modeName: config.name,
-    waitMs: WAIT_MS,
-    deadline: queue.deadline || (now() + WAIT_MS),
+    waitMs: waitMs(),
+    deadline: queue.deadline || (now() + waitMs()),
     queueSize: queuedMemberCount(queue),
     capacity: config.capacity
   };
@@ -243,8 +246,8 @@ function emitQueueStatus(mode, queue) {
 function armQueueTimer(mode, queue) {
   clearQueueTimer(queue);
   queue.startedAt = now();
-  queue.deadline = queue.startedAt + WAIT_MS;
-  queue.timer = setTimeout(() => flushQueue(mode, true), WAIT_MS);
+  queue.deadline = queue.startedAt + waitMs();
+  queue.timer = setTimeout(() => flushQueue(mode, true), waitMs());
   emitQueueStatus(mode, queue);
 }
 function removeTicket(ticket, reason) {
@@ -413,7 +416,7 @@ function buildMatch(mode, tickets) {
   }
   const room = {
     code: roomCode, mode, capacity: config.capacity, teamSize: config.teamSize,
-    duel: config.duel, hostId: matchPlayers[0] && matchPlayers[0].id,
+    duel: config.duel, startedAt: now(), storm: rules().storm, hostId: matchPlayers[0] && matchPlayers[0].id,
     started: true, round: 1, scores: [0, 0], players, bots, resetTimer: null
   };
   rooms.set(roomCode, room);
@@ -537,7 +540,7 @@ function enqueueMatch(socket, data) {
   const joinedPayload = {
     mode,
     modeName: config.name,
-    waitMs: WAIT_MS,
+    waitMs: waitMs(),
     deadline: queue.deadline,
     queueSize: queuedMemberCount(queue),
     capacity: config.capacity,
@@ -563,7 +566,7 @@ function finishDuelRound(room, winnerTeam) {
     scores: room.scores,
     round: room.round
   });
-  if (room.scores[winnerTeam] >= WIN_ROUNDS) {
+  if (room.scores[winnerTeam] >= rules().winRounds) {
     endMatch(room, winnerTeam, 'score');
     return;
   }
@@ -716,7 +719,7 @@ io.on('connection', socket => {
 
   socket.on('playerState', data => {
     const room = roomFor(socket), player = room && room.players.get(socket.id);
-    if (!room || !room.started || !player || !data) return;
+    if (!room || !room.started || !player || !data || player.frozen) return;
     const t = now();
     if (t - player.lastState < 25) return;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
@@ -727,7 +730,8 @@ io.on('connection', socket => {
     if (nx < -bound || nx > bound || nz < -bound || nz > bound || ny < -20 || ny > maxY) return;
     // The first position from a client is a synchronization point. Its local
     // spawn animation can already have advanced, so don't reject that first sync.
-    if (player.hasSyncedState) {
+    // The control room can also move a player far on purpose (teleport, launch).
+    if (player.hasSyncedState && t > (player.syncUntil || 0)) {
       const elapsed = Math.max(0.05, Math.min(0.5, (t - (player.stateAt || t)) / 1000));
       const maxMove = (room.duel ? 42 : 105) * elapsed + (room.duel ? 5 : 12);
       if (Math.hypot(nx - player.x, ny - player.y, nz - player.z) > maxMove) return;
@@ -755,7 +759,8 @@ io.on('connection', socket => {
       id: player.id, name: player.name, team: player.team, slot: player.slot, teamSlot: player.teamSlot || 0,
       x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch,
       walking: player.walking, moveSpeed: player.moveSpeed, phase: player.phase, aiming: player.aiming, dance: player.dance,
-      appearance: player.appearance, weaponId: player.weaponId, weaponTier: player.weaponTier, dead: player.hp <= 0
+      appearance: player.appearance, weaponId: player.weaponId, weaponTier: player.weaponTier, dead: player.hp <= 0,
+      size: player.size || 1, hidden: !!player.hidden
     });
   });
 
@@ -820,7 +825,8 @@ io.on('connection', socket => {
     shot.hitTargets.add(target.id);
     attacker.lastHit = t;
     const raw = Number(data.damage);
-    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(100, raw)) : 1;
+    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(100, raw)) * rules().playerDamage : rules().playerDamage;
+    if (target.god || damage <= 0) return;
     target.hp = Math.max(0, target.hp - damage);
     io.to(target.id).emit('playerDamaged', { id: target.id, hp: target.hp, damage, from: attacker.name });
     if (target.hp <= 0) {
@@ -859,7 +865,8 @@ io.on('connection', socket => {
     if (t - (player.lastBotDamage || 0) < 300) return;
     player.lastBotDamage = t;
     const raw = Number(data && data.damage);
-    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(7, Math.round(raw))) : 1;
+    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(7, Math.round(raw))) * rules().botDamage : rules().botDamage;
+    if (player.god || damage <= 0) return;
     player.hp = Math.max(0, player.hp - damage);
     socket.emit('playerDamaged', { id: player.id, hp: player.hp, damage, from: 'BOT / ENVIRONMENT' });
     if (player.hp <= 0) {
@@ -934,6 +941,7 @@ io.on('connection', socket => {
     room.lastBotState = t;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const list = data.bots.slice(0, 16).map(b => ({ id: String(b && b.id || '').slice(0, 80), x: n(b && b.x), z: n(b && b.z), yaw: n(b && b.yaw) }));
+    for (const item of list) { const bot = room.bots.find(b => b.id === item.id); if (bot) { bot.liveX = item.x; bot.liveZ = item.z; } }
     socket.to(room.code).emit('botStates', { bots: list });
   });
 
@@ -945,66 +953,32 @@ io.on('connection', socket => {
   });
 });
 
+// Admin eliminations follow the same path as a normal elimination.
+function eliminate(room, player) {
+  player.hp = 0;
+  player.alive = false;
+  io.to(player.id).emit('playerDamaged', { id: player.id, hp: 0, damage: 100, from: 'ADMIN' });
+  dropPlayerLoot(room, player);
+  io.to(room.code).emit('playerEliminated', { id: player.id, by: 'ADMIN', team: player.team });
+  if (room.duel && !teamHasLivingCombatants(room, player.team)) finishDuelRound(room, player.team === 0 ? 1 : 0);
+}
+function eliminateBot(room, bot) {
+  bot.hp = 0;
+  bot.alive = false;
+  if (Number.isFinite(bot.liveX)) { bot.x = bot.liveX; bot.z = bot.liveZ; }
+  dropBotLoot(room, bot);
+  io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by: 'ADMIN' });
+  if (room.duel && !teamHasLivingCombatants(room, bot.team)) finishDuelRound(room, bot.team === 0 ? 1 : 0);
+}
+control = createControl({
+  io, rooms, queues, MODE_CONFIG, safeName, flushQueue, eliminate, eliminateBot,
+  leaveRoom: removeRemoteRoomPlayer, leaveParty: removeFromParty,
+  cancelQueue: socket => cancelQueueForSocket(socket)
+});
+
 const port = Number(process.env.PORT || 3000);
 if (require.main === module) {
   server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
 }
 
 module.exports = { app, server, io, MODE_CONFIG, assignHumanTeams, createBotRoster };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
