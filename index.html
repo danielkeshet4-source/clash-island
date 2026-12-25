@@ -583,7 +583,7 @@ body{color:#fff}
 <div class="ui game-ui" id="hb"><div id="sprintMeter"><div id="sprintLabel">SPRINT 13s</div><div id="sprintTrack"><i id="sprintFill"></i></div></div><div id="slots"></div><div class="bar"><i id="hpb"></i><span id="hpt">100</span></div></div>
 <div class="ui game-ui" id="bl"><div class="row2"><div class="chip" id="m0">WOOD<b id="wd">0</b></div><div class="chip" id="m1">STONE<b id="sd">0</b></div><div class="chip" id="m2">METAL<b id="mt">0</b></div></div><div class="chip">AMMO<b id="amt">-</b></div><div id="bp"></div></div>
 <div class="ui game-ui" id="kb"><span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span></div>
-<div class="ui game-ui" id="cross"></div><div class="ui game-ui" id="scope"></div><div class="ui game-ui" id="scope2"></div><div class="ui game-ui" id="toast"></div><div class="ui game-ui" id="vig"></div><div class="ui game-ui" id="dmg"></div><div class="ui game-ui" id="hint"></div><div class="ui game-ui" id="cbar"><i></i></div><div class="ui game-ui" id="healv"></div>
+<div class="ui game-ui" id="cross"></div><div class="ui game-ui" id="scope"></div><div class="ui game-ui" id="scope2"></div><div class="ui" id="toast"></div><div class="ui game-ui" id="vig"></div><div class="ui game-ui" id="dmg"></div><div class="ui game-ui" id="hint"></div><div class="ui game-ui" id="cbar"><i></i></div><div class="ui game-ui" id="healv"></div>
 <div class="lobby">
 <div id="skinRotate"><span>DRAG</span> TO ROTATE YOUR SKIN</div>
 <section class="home-hero" aria-label="Clash Island welcome">
@@ -2464,7 +2464,7 @@ $('gl').addEventListener('pointerdown',e=>{if(mode!=='lobby')return;lobbyDrag=tr
 $('gl').addEventListener('pointermove',e=>{if(!lobbyDrag||mode!=='lobby')return;const dx=e.clientX-lobbyLastX;lobbyLastX=e.clientX;lobbyYaw+=dx*.012;});
 const stopLobbyDrag=()=>{lobbyDrag=false;if(mode==='lobby')$('skinRotate').innerHTML='<span>DRAG</span> TO ROTATE YOUR SKIN'};
 $('gl').addEventListener('pointerup',stopLobbyDrag);$('gl').addEventListener('pointercancel',stopLobbyDrag);$('gl').addEventListener('lostpointercapture',stopLobbyDrag);
-const rc=new THREE.Raycaster(),cameraRay=new THREE.Raycaster(),cameraRayDir=new THREE.Vector3(),cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),toast=s=>{const e=$('toast');e.textContent=s;e.style.color='';toastT=1.8;e.style.animation='none';e.offsetWidth;e.style.animation='pop .3s cubic-bezier(.2,1.6,.4,1)'};
+const rc=new THREE.Raycaster(),cameraRay=new THREE.Raycaster(),cameraRayDir=new THREE.Vector3(),cameraTarget=new THREE.Vector3(),cameraDesired=new THREE.Vector3(),toast=s=>{const e=$('toast');e.textContent=s;clearTimeout(e.hideTimer);e.hideTimer=setTimeout(()=>{if(mode!=='play')e.textContent=''},3500);e.style.color='';toastT=1.8;e.style.animation='none';e.offsetWidth;e.style.animation='pop .3s cubic-bezier(.2,1.6,.4,1)'};
 const fpv=()=>mode==='play'&&ph==='ground'&&!tp&&!(danceUntil>performance.now()/1000);
 let shake=0,lean=0,bank=0,dip=0,dmgT=0,pi=0,own=[1,0,0,0,0],sid=[0,-1,-1,-1,-1],rar=[0,0,0,0,0],mag=[0,0,0,0,0],res=[0,0,0,0,0],ammoStock=[0,0,0,0,0,0,0,0],mats=[0,0,0],mi=0,rlT=0,rlA=0,sway=0,tot=12,lw=1,eq=0,cr=0;
 const mzl=new THREE.PointLight(0xffb860,0,14);scene.add(mzl);
@@ -3777,10 +3777,10 @@ function renderShop(){const u=shopAccount();if(!u)return;if(!Array.isArray(u.own
  for(const item of SHOP_SKINS){const owned=u.ownedSkins.includes(item.id),worn=owned&&u.skin===item.id,bundle=item.id==='chicken',b=document.createElement('button');b.type='button';b.className='shop-item chicken-bundle-card';b.dataset.skinId=item.id;
   b.innerHTML='<canvas class="shop-mini-preview"></canvas><span>'+item.name+'</span><small>'+(bundle?'WITH DANCE':'CHARACTER SKIN')+'</small><strong>'+(worn?'EQUIPPED':owned?'EQUIP':item.price.toLocaleString('en-US')+' KBucks')+'</strong>';mountSkinPreview(b.querySelector('canvas'),item.id);
   b.onclick=()=>{const U=users(),p=acct?U[acct]:null;if(!p){$('shopMessage').textContent='LOG IN TO BUY';return}if(!Array.isArray(p.ownedSkins))p.ownedSkins=['default'];if(!Array.isArray(p.ownedDances))p.ownedDances=['groove'];
-    if(!p.ownedSkins.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}p.kbucks=(Number(p.kbucks)||0)-item.price;p.ownedSkins.push(item.id)}
+    if(!p.ownedSkins.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';toast('NOT ENOUGH KBUCKS - WIN MATCHES TO EARN MORE');return}p.kbucks=(Number(p.kbucks)||0)-item.price;p.ownedSkins.push(item.id)}
     p.skin=item.id;if(bundle){if(!p.ownedDances.includes('chicken'))p.ownedDances.push('chicken');p.back=6;p.dance='chicken';activeDance='chicken'}saveUsers(U);setSkin(item.id);renderShop();$('shopMessage').textContent=item.name+' EQUIPPED';$('kbucksBalance').textContent=String(p.kbucks||0)};
   skins.append(b)}
- for(const item of SHOP_DANCES){const owned=u.ownedDances.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item';b.innerHTML='<strong>'+CF.icon(item.id)+'</strong><span>'+item.name+'</span><small>'+(owned?'OWNED · SELECT':item.price+' KBucks')+'</small>';b.onclick=()=>{const p=shopAccount();if(!p)return;if(!p.ownedDances.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';return}const U=users(),me_=U[acct];me_.kbucks=(Number(me_.kbucks)||0)-item.price;me_.ownedDances=[...(me_.ownedDances||['groove']),item.id];me_.dance=item.id;saveUsers(U);p.kbucks=me_.kbucks}activeDance=item.id;{const U=users();U[acct].dance=item.id;saveUsers(U)}renderShop();$('shopMessage').textContent=item.name+' READY · PRESS N OR EMOTE';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};dances.append(b)}
+ for(const item of SHOP_DANCES){const owned=u.ownedDances.includes(item.id),b=document.createElement('button');b.type='button';b.className='shop-item';b.innerHTML='<strong>'+CF.icon(item.id)+'</strong><span>'+item.name+'</span><small>'+(owned?'OWNED · SELECT':item.price+' KBucks')+'</small>';b.onclick=()=>{const p=shopAccount();if(!p)return;if(!p.ownedDances.includes(item.id)){if((Number(p.kbucks)||0)<item.price){$('shopMessage').textContent='NOT ENOUGH KBUCKS';toast('NOT ENOUGH KBUCKS - WIN MATCHES TO EARN MORE');return}const U=users(),me_=U[acct];me_.kbucks=(Number(me_.kbucks)||0)-item.price;me_.ownedDances=[...(me_.ownedDances||['groove']),item.id];me_.dance=item.id;saveUsers(U);p.kbucks=me_.kbucks}activeDance=item.id;{const U=users();U[acct].dance=item.id;saveUsers(U)}renderShop();$('shopMessage').textContent=item.name+' READY · PRESS N OR EMOTE';const bal=$('kbucksBalance');if(bal)bal.textContent=String(p.kbucks||0)};dances.append(b)}
 }
 let shopDanceActive=false;
 function playShopDance(){const u=shopAccount();if(!u)return toast('LOG IN TO USE DANCES');const owned=Array.isArray(u.ownedDances)?u.ownedDances:['groove'];if(!owned.includes(activeDance))activeDance=owned[0]||'groove';
@@ -3875,4 +3875,8 @@ $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()}
 #lk-sk{min-height:70px}
 #lk-sk .skin-choice{min-width:120px!important;width:120px!important}
 #lk-sk .skin-choice small{font-size:9px!important}
+#danceChip{pointer-events:auto;cursor:pointer}
+#toast{position:fixed!important;z-index:400!important;pointer-events:none!important}
+@media (max-width:760px){.locker-body>*{flex:0 0 auto!important;max-height:none!important;overflow:visible!important}}
+@media (max-height:520px){#modeMenu{position:fixed!important;top:8px!important;bottom:8px!important;overflow:auto;z-index:130!important;align-content:start}}
 </style>

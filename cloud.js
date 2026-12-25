@@ -34,15 +34,24 @@
     const name = $('an').value.trim().normalize('NFC'), password = $('ap').value, k = nkey(name);
     const local = users()[k], localOk = !!local && !!password && await pwHash(local.salt, password) === local.hash;
     working = true; $('ago').disabled = true;
+    // CREATE PLAYER with a name and password that already exist simply signs that player in.
+    let existing = false;
+    const taken = 'That name already has an account with a different password. Log in, or press the dice for a new name.';
     try {
       if (am === 0) {
-        if (!NAME_RE.test(name) || password.length < 4 || password !== $('ap2').value || local) return await localAuth();
-        const r = await api('POST', '/register', { name, password, profile: { skin: 'default', ownedSkins: ['default'], ownedDances: ['groove'], v: 2, created: Date.now() } });
-        if (r.status === 409) return amsg('That name is taken. Try another, or press the dice.');
-        if (r.status === 429) return amsg('Too many attempts. Wait a minute and try again.');
-        $('ago').disabled = false; await localAuth();
-        if (r.status === 201 && acct === k) remember(k, r.data.token);
-        return;
+        if (!NAME_RE.test(name) || password.length < 4 || password !== $('ap2').value) return await localAuth();
+        if (local) {
+          if (!localOk) return amsg(taken);
+        } else {
+          const r = await api('POST', '/register', { name, password, profile: { skin: 'default', ownedSkins: ['default'], ownedDances: ['groove'], v: 2, created: Date.now() } });
+          if (r.status === 429) return amsg('Too many attempts. Wait a minute and try again.');
+          if (r.status !== 409) {
+            $('ago').disabled = false; await localAuth();
+            if (r.status === 201 && acct === k) remember(k, r.data.token);
+            return;
+          }
+        }
+        existing = true; setAM(1);
       }
       if (!name || !password) return await localAuth();
       let r = await api('POST', '/login', { name, password });
@@ -60,6 +69,7 @@
         if (acct === k) link(k, { token: r.data.token, last: unsent ? '' : synced(k) });
         return;
       }
+      if (existing && !localOk) { setAM(0); return amsg(r.status === 401 ? taken : 'Could not reach the server. Try again in a moment.'); }
       if (r.status === 401 && !localOk) return amsg('Wrong name or password.');
       $('ago').disabled = false; await localAuth();
       if (r.status === 401 && acct === k) toast('NAME TAKEN ONLINE - PROGRESS STAYS ON THIS DEVICE');

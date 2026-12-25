@@ -23,7 +23,7 @@ body.play #partyChatLog p.fresh,body.play #partyChat.typing #partyChatLog p{opac
 body.play #partyChatDance{display:none}
 #partyChatOpen{display:none;pointer-events:auto;align-self:flex-end;border:0;border-radius:8px;padding:7px 12px;background:rgba(8,14,34,.85);color:#fff;font:800 11px Rubik,sans-serif}
 body.play #partyChatOpen{display:block}
-@media (pointer:coarse){body.play #partyChat{left:12px;right:auto;top:64px;bottom:auto}body.play #partyChatOpen{order:-1;align-self:flex-start}#danceChip{display:none}}`;
+@media (pointer:coarse){body.play #partyChat{left:12px;right:auto;top:64px;bottom:auto}body.play #partyChatOpen{order:-1;align-self:flex-start}#danceChip{display:none}}@media (pointer:coarse) and (orientation:portrait){body.play #partyChat{top:96px}}`;
   document.head.append(css);
 
   const box = document.createElement('div');
