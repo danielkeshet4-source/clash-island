@@ -440,6 +440,8 @@
     }
     solid({ type: 'townRoof', x: (x0 + x1) / 2, z, hx: L / 2, hz: 2.4, y0: .4, y1: .58, nc: true });
     solid({ type: 'townStairs', x: x0 - 1, z, hx: 1, hz: 2.4, y0: 0, y1: .58, ramp: [1, 0], half: 1, nc: true }); p.push(part(box(2.1, .1, 4.8), 0x8d6843, [x0 - 1, .27, z], [0, 0, .28]));
+    // Posts at the entrance: people walk between them, cars stop.
+    for (const q of [8.3, 10, 11.7]) { p.push(part(cyl(.13, .15, .95, 10), 0x3c474f, [494.9, .47, q]), part(cyl(.14, .14, .12, 10), 0xe9ecec, [494.9, .82, q])); solid({ type: 'pole', x: 494.9, z: q, r: .15, y1: .95 }); }
     for (let i = 0; i < 10; i++) {
       const a = (i < 5 ? -.17 + i * .025 : .075 + (i - 5) * .025), r = 506 + (i % 2) * 5, x = Math.cos(a) * r, zz = Math.sin(a) * r, c = [0xd9534a, 0x2f7d8c, 0xe5b53c][i % 3];
       p.push(part(cyl(.05, .05, 2.4, 6), 0xe9e6dc, [x, 1.2, zz])); p.push(part(new T3.ConeGeometry(1.7, .6, 10), c, [x, 2.4, zz])); p.push(part(box(.7, .12, 1.8), 0xf1eee4, [x + 1.4, .32, zz], [.0, .3, 0])); p.push(part(box(.7, .7, .1), 0xf1eee4, [x + 1.15, .6, zz - .85], [-.5, .3, 0]));

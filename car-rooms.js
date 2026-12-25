@@ -73,7 +73,7 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
       const t = now(); if (t - car.at < 30) return;
       const x = num(data.x), y = num(data.y), z = num(data.z), v = Math.max(-45, Math.min(45, num(data.v)));
       if (Math.abs(x) > BOUND || Math.abs(z) > BOUND || y < -6 || y > 40) return;
-      if (car.at && Math.hypot(x - car.x, z - car.z) > 48 * Math.min(1.5, (t - car.at) / 1000) + 5 || !car.at && Math.hypot(x - car.x, z - car.z) > 14) return;
+      if (car.at && Math.hypot(x - car.x, z - car.z) > 48 * Math.min(10, (t - car.at) / 1000) + 5 || !car.at && Math.hypot(x - car.x, z - car.z) > 14) return;
       // The speed people are hurt by is measured from where the car really was.
       if (car.at) (car.pace = car.pace || []).push(Math.min(45, Math.hypot(x - car.x, z - car.z) / Math.max(.045, (t - car.at) / 1000))); if (car.pace && car.pace.length > 4) car.pace.shift();
       Object.assign(car, { x, y, z, v, a: num(data.a), at: t, moved: true });

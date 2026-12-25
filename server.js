@@ -791,17 +791,17 @@ io.on('connection', socket => {
     const bound = room.duel ? 36 : 560;
     const maxY = room.duel ? 25 : 180;
     if (nx < -bound || nx > bound || nz < -bound || nz > bound || ny < -20 || ny > maxY) return;
+    if (room.hostId !== player.id && player.hp > 0 && room.bots.some(b => b.alive !== false) && t - (room.lastBotState || room.startedAt || t) > 4000) passHost(room, room.hostId, player);
     // The first position from a client is a synchronization point. Its local
     // spawn animation can already have advanced, so don't reject that first sync.
     // The control room can also move a player far on purpose (teleport, launch).
     if (player.hasSyncedState && t > (player.syncUntil || 0)) {
-      const elapsed = Math.max(0.05, Math.min(0.5, (t - (player.stateAt || t)) / 1000));
+      const elapsed = Math.max(0.05, Math.min(10, (t - (player.stateAt || t)) / 1000));
       const maxMove = (room.duel ? 42 : 105) * elapsed + (room.duel ? 5 : 12);
       if (Math.hypot(nx - player.x, ny - player.y, nz - player.z) > maxMove) return;
     }
     player.hasSyncedState = true;
     player.lastState = t; player.stateAt = t;
-    if (room.hostId !== player.id && player.hp > 0 && room.bots.some(b => b.alive !== false) && t - (room.lastBotState || room.startedAt || t) > 4000) passHost(room, room.hostId, player);
     player.x = nx; player.y = ny; player.z = nz;
     player.yaw = Math.max(-Math.PI * 4, Math.min(Math.PI * 4, yaw));
     player.pitch = Math.max(-1.5, Math.min(1.5, pitch));

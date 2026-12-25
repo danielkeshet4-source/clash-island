@@ -306,7 +306,10 @@
     $('hint').textContent = best.off ? 'THE ENGINE IS UNDER WATER' : best.seats[0] ? 'E  -  RIDE ALONG' : 'E  -  DRIVE THE ' + best.K.name;
     if (jp.e && !eLock && !best.off) { eLock = true; K.e = 0; jp.e = 0; enter(best, myId()); }
   }
+  // The match is over or left: stand up before the lobby shows the character again.
+  function quit() { api.mine = null; api.driving = false; meG.scale.setScalar(1); shins(meG, true); hud.style.display = 'none'; }
   const api = window.DRIVE = {
+    quit,
     cars, mine: null, driving: false, seat: 0, reset, tick, hint, exit, bot, net, roads,
     ride(dt, pad) { padNow = pad; },
     shot: (c, d) => damage(c, d * .6),
