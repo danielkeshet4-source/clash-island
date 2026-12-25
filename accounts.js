@@ -1,0 +1,146 @@
+// Player accounts kept on the server: register, log in, and save progress.
+// With DATABASE_URL set, accounts live in Postgres and survive restarts and deploys.
+// Without it they are written to a local file, which free hosting wipes on every deploy.
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { promisify } = require('util');
+
+const scrypt = promisify(crypto.scrypt);
+const NAME_RE = /^[\p{L}\p{N}_]{3,16}$/u;
+const MAX_TOKENS = 5;
+const keyOf = name => String(name || '').normalize('NFC').trim().toLowerCase();
+const sha = v => crypto.createHash('sha256').update(v).digest('hex');
+
+function fileStore(file) {
+  let data = {};
+  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
+    if (e.code !== 'ENOENT') { console.error('Accounts file is unreadable, keeping a copy:', e.message); fs.copyFileSync(file, file + '.broken-' + Date.now()); }
+  }
+  let writing = Promise.resolve();
+  const flush = () => (writing = writing.then(async () => {
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    await fs.promises.writeFile(file + '.tmp', JSON.stringify(data));
+    await fs.promises.rename(file + '.tmp', file);
+  }).catch(e => console.error('Could not save accounts:', e.message)));
+  return {
+    kind: 'file',
+    async get(key) { return Object.prototype.hasOwnProperty.call(data, key) ? structuredClone(data[key]) : null; },
+    async create(key, record) { if (Object.prototype.hasOwnProperty.call(data, key)) return false; data[key] = record; await flush(); return true; },
+    async put(key, record) { data[key] = record; await flush(); }
+  };
+}
+
+function postgresStore(pool) {
+  const ready = pool.query('CREATE TABLE IF NOT EXISTS accounts (name_key text PRIMARY KEY, record text NOT NULL)');
+  ready.catch(e => console.error('Database is not reachable:', e.message));
+  let table = ready;
+  const init = () => table.catch(() => (table = pool.query('CREATE TABLE IF NOT EXISTS accounts (name_key text PRIMARY KEY, record text NOT NULL)')));
+  return {
+    kind: 'postgres',
+    async get(key) { await init(); const r = await pool.query('SELECT record FROM accounts WHERE name_key = $1', [key]); return r.rows[0] ? JSON.parse(r.rows[0].record) : null; },
+    async create(key, record) { await init(); const r = await pool.query('INSERT INTO accounts (name_key, record) VALUES ($1, $2) ON CONFLICT (name_key) DO NOTHING', [key, JSON.stringify(record)]); return r.rowCount === 1; },
+    async put(key, record) { await init(); await pool.query('UPDATE accounts SET record = $2 WHERE name_key = $1', [key, JSON.stringify(record)]); }
+  };
+}
+
+function createStore() {
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    const { Pool } = require('pg');
+    const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url) || /sslmode=disable/.test(url);
+    return postgresStore(new Pool({ connectionString: url, max: 5, ssl: local ? false : { rejectUnauthorized: false } }));
+  }
+  // The folder name starts with a dot so the static file server never serves it.
+  return fileStore(path.join(process.env.DATA_DIR || path.join(__dirname, '.data'), 'accounts.json'));
+}
+
+// Only known progress fields are stored, each within sane limits.
+function cleanProfile(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {};
+  const num = (v, max) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(max, Math.floor(Number(v)))) : 0;
+  const word = v => typeof v === 'string' && /^[a-z0-9_]{1,24}$/i.test(v) ? v : null;
+  const list = v => [...new Set((Array.isArray(v) ? v : []).map(word).filter(Boolean))].slice(0, 40);
+  const out = {
+    skin: word(p.skin) || 'default',
+    color: typeof p.color === 'string' && /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : (Number.isInteger(p.color) ? num(p.color, 0xffffff) : null),
+    hat: num(p.hat, 20), back: num(p.back, 20), mode: num(p.mode, 20),
+    games: num(p.games, 1e7), wins: num(p.wins, 1e7), elims: num(p.elims, 1e8),
+    kbucks: num(p.kbucks, 1e7), xp: num(p.xp, 1e8), bpClaimed: num(p.bpClaimed, 1000),
+    ownedSkins: list(p.ownedSkins), ownedDances: list(p.ownedDances),
+    v: num(p.v, 100), created: num(p.created, 1e14)
+  };
+  if (word(p.dance)) out.dance = p.dance;
+  return out;
+}
+
+function mountAccounts(app, express, store = createStore()) {
+  const router = express.Router();
+  router.use(express.json({ limit: '16kb' }));
+
+  // Slows down password guessing: a limited number of sign-in attempts per address.
+  const attempts = new Map();
+  const limited = req => {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+    const now = Date.now(), a = attempts.get(ip);
+    if (!a || now - a.since > 60000) { if (attempts.size > 5000) attempts.clear(); attempts.set(ip, { since: now, count: 1 }); return false; }
+    return ++a.count > 30;
+  };
+  const route = handler => async (req, res) => {
+    try { await handler(req, res); }
+    catch (e) { console.error('Account request failed:', e.message); res.status(503).json({ error: 'unavailable' }); }
+  };
+  const issueToken = (key, record) => {
+    const token = crypto.randomBytes(24).toString('hex');
+    record.tokens = [...(record.tokens || []), sha(token)].slice(-MAX_TOKENS);
+    return Buffer.from(key).toString('base64url') + '.' + token;
+  };
+  const reply = (record, token) => ({ name: record.name, token, profile: record.profile });
+  async function authed(req) {
+    const [k, token] = String(req.headers.authorization || '').replace(/^Bearer /, '').split('.');
+    if (!k || !token) return null;
+    const key = Buffer.from(k, 'base64url').toString(), record = await store.get(key);
+    return record && record.tokens.includes(sha(token)) ? { key, record } : null;
+  }
+
+  router.post('/register', route(async (req, res) => {
+    if (limited(req)) return res.status(429).json({ error: 'slow_down' });
+    const name = String(req.body?.name || '').normalize('NFC').trim(), password = String(req.body?.password || '');
+    if (!NAME_RE.test(name) || password.length < 4 || password.length > 200) return res.status(400).json({ error: 'invalid' });
+    const salt = crypto.randomBytes(16).toString('hex');
+    const record = { name, salt, hash: (await scrypt(password, salt, 32)).toString('hex'), tokens: [], profile: cleanProfile(req.body?.profile) };
+    const token = issueToken(keyOf(name), record);
+    if (!await store.create(keyOf(name), record)) return res.status(409).json({ error: 'taken' });
+    res.status(201).json(reply(record, token));
+  }));
+
+  router.post('/login', route(async (req, res) => {
+    if (limited(req)) return res.status(429).json({ error: 'slow_down' });
+    const key = keyOf(req.body?.name), password = String(req.body?.password || '').slice(0, 200), record = await store.get(key);
+    if (!record) return res.status(404).json({ error: 'unknown' });
+    const hash = await scrypt(password, record.salt, 32);
+    if (!crypto.timingSafeEqual(hash, Buffer.from(record.hash, 'hex'))) return res.status(401).json({ error: 'password' });
+    const token = issueToken(key, record);
+    await store.put(key, record);
+    res.json(reply(record, token));
+  }));
+
+  router.get('/me', route(async (req, res) => {
+    const me = await authed(req);
+    if (!me) return res.status(401).json({ error: 'signed_out' });
+    res.json({ name: me.record.name, profile: me.record.profile });
+  }));
+
+  router.put('/profile', route(async (req, res) => {
+    const me = await authed(req);
+    if (!me) return res.status(401).json({ error: 'signed_out' });
+    me.record.profile = cleanProfile(req.body?.profile);
+    await store.put(me.key, me.record);
+    res.json({ ok: true });
+  }));
+
+  app.use('/api', router);
+  return store;
+}
+
+module.exports = { mountAccounts, createStore, fileStore, postgresStore, cleanProfile };

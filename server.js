@@ -14,6 +14,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+const { mountAccounts } = require('./accounts');
 
 const app = express();
 const server = http.createServer(app);
@@ -28,7 +29,9 @@ app.use(express.static(__dirname));
 // Serve uploaded 3D character assets from a stable root URL.
 app.use('/models', express.static(path.join(__dirname, 'public', 'models'), { fallthrough: false }));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-online' }));
+const accounts = mountAccounts(app, express);
+app.get('/api/storage', (_req, res) => res.json({ kind: accounts.kind }));
+app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-online', accounts: accounts.kind }));
 
 const WAIT_MS = 20000;
 const PARTY_LIMIT = 4;
@@ -790,7 +793,11 @@ io.on('connection', socket => {
     player.lastShot = t;
     player.recentShot = { at: t, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, botHitCounts: new Map() };
     const shotColors = {1:0xffd36b,2:0xffa34a,3:0x7be7ff,4:0xff6b6b,5:0xffe08a,6:0x9af0c8,7:0xff9a55};
-    socket.to(room.code).emit('playerShot', { id: player.id, team: player.team, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, weaponTier: player.weaponTier, color: shotColors[weaponId] || 0xffd36b });
+    // Impact points so everyone sees the bullets land where the shooter aimed.
+    const ends = (Array.isArray(data.ends) ? data.ends : []).slice(0, 12)
+      .map(v => Array.isArray(v) ? v.slice(0, 3).map(Number) : [])
+      .filter(v => v.length === 3 && v.every(Number.isFinite) && Math.hypot(v[0] - origin.x, v[1] - origin.y, v[2] - origin.z) <= range + 8);
+    socket.to(room.code).emit('playerShot', { ends, id: player.id, team: player.team, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, weaponTier: player.weaponTier, color: shotColors[weaponId] || 0xffd36b });
   });
 
   socket.on('playerHit', data => {
