@@ -682,7 +682,7 @@ body{color:#fff}
 <small id="anote">Pick a name nobody else uses. It is yours alone, and your outfit, mode and stats are saved with it. Use a nickname, not your real name. Under 13? Ask a parent first. <a href="/privacy.html" target="_blank" rel="noopener" style="color:#ffd23f">Privacy / פרטיות</a></small>
 </div></div>
 <div id="focus">Click the screen to enable the keyboard</div>
-<div id="end"><h1 id="et"></h1><p id="em"></p><div id="bpGain"></div><button id="go2">BACK TO LOBBY</button></div>
+<div id="end"><h1 id="et"></h1><p id="em"></p><div id="bpGain"></div><button id="again" type="button">PLAY AGAIN</button><button id="go2">BACK TO LOBBY</button></div>
 <div id="lobbyImageBackground" aria-hidden="true"></div>
 <canvas id="gl"></canvas>
 <script src="/node_modules/three/build/three.min.js"></script>
@@ -2861,6 +2861,16 @@ function spawnDuelBots(){
 function startDuelRound(){moveVel.x=moveVel.z=0;toggleInventory(false);for(const q of O.slice())if(q.type==='piece'&&q.duelBuild)kill(q);keys.clear();clearDuelBots();resetDuelLoot();down=false;ads=false;fireCd=0;rlT=0;hp=100;hpUiValue=100;medkits=0;healT=0;own=[1,1,1,1,1];sid=[0,8,1,2,4];rar=[0,0,2,2,2];mag=[0,2,WP[1].ms,WP[2].ms,WP[4].ms];res=[0,0,240,180,90];ammoStock=[0,0,0,0,0,0,0,0];wi=2;backpack=Array(15).fill(null);mats=[9999,9999,9999];elims=0;bm=false;ph='ground';vy=0;moveVel.x=moveVel.z=0;me.set(0,0,24);meG.position.copy(me);meG.rotation.set(0,0,0);yaw=0;pitch=.12;bus.visible=false;glider.visible=false;plat.visible=false;spawnDuelBots();$('al').textContent=String((window.icNetActive?Number(window.icNetAliveHumanCount||1):1)+bots.length);$('el').textContent='0';$('tc').textContent=M.n+' · ROUND '+duelRound+' · '+duelWins[0]+' - '+duelWins[1];toast('ROUND '+duelRound+' · LEGENDARY KIT + MEDKIT · EQUAL LOOT');drawInventory();requestGamePointerLock();if(typeof fit==='function')fit();}
 // The learning itself lives in brain.js.
 function updateBotLearning(dt){if(mode==='play'&&ph==='ground'&&window.BB)BB.sample(dt,me.x,me.z,me.y,vy,yaw,meSwam)}
+function nearestEnemyBot(b){
+  if(M.training||ph!=='ground')return null;
+  let best=null,near=55;
+  for(const o of bots){
+    if(o===b||o.dead||(b.team!=null&&o.team!=null&&Number(o.team)===Number(b.team)))continue;
+    const d=Math.hypot(o.m.position.x-b.m.position.x,o.m.position.z-b.m.position.z);
+    if(d<near){near=d;best=o}
+  }
+  return best;
+}
 function predictedPlayerPosition(){return window.BB?BB.predict(me):{x:me.x,z:me.z}}
 const BOT_PLAIN={strafeRate:.7,strafeAmp:.5,jumpsPerSecond:0,near:10,far:22,skill:1,speed:3.8,swimSpeed:2.6,leapsPerSecond:0};
 const botStyle=()=>window.BB?BB.style():BOT_PLAIN;
@@ -2980,7 +2990,7 @@ function fire(){const w=WP[sid[wi]],f=dirF(),F=fpv(),head=new THREE.Vector3(me.x
   for(const [ref,hit] of netHits)hitObj(ref,hit.p,hit.dmg,false);
   fireCd=w.cd*(1-rar[wi]*.04);shake+=w.kick*1.2;if(sid[wi]===3){burst(gun,0xffe27a,1,1.4,.28,0)}else{burst(gun,0xffe27a,3,3,.7,0);burst(gun,0x888888,2,1.2,1.6,-1.5);0}mzl.position.copy(gun);mzl.intensity=sid[wi]===3?1.25:2.5;mzl.color.setHex(rar[wi]>1?RC[rar[wi]]:0xffb860);kick=w.kick;if(mag[wi]<=0&&(res[wi]>0||(ammoStock[sid[wi]]||0)>0))reload();flashT=.07;pitch=cl(pitch+w.rk,-1.48,1.38);yaw+=(R()-.5)*w.rk}
 function hurt(d){if(healT>0){healT=0;toast('MEDKIT CANCELLED')}if(window.icNetActive&&window.icNetBotDamage){window.icNetBotDamage(d);return}hp-=d;if(d>1){shake+=.5;dmgT=.35}if(hp<=0){hp=0;if(duelModeActive){finishDuelRound(false);hp=100;return}end(false)}}
-function end(win){if(mode==='over')return;mode='over';vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;bumpStats(win);document.exitPointerLock&&document.exitPointerLock();$('et').textContent=win?'ISLAND CHAMPION':'ELIMINATED';$('em').textContent=win?'You are the last one standing on the island.':'#'+(bots.length+1)+' of '+tot+'. Eliminations: '+elims;$('end').style.display='flex'}
+function end(win){if(mode==='over')return;mode='over';vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;bumpStats(win);document.exitPointerLock&&document.exitPointerLock();$('et').textContent=win?'YOU WIN!':'YOU DIED';$('em').textContent=win?'ISLAND CHAMPION - you are the last one standing. Eliminations: '+elims:'#'+(bots.length+1)+' of '+tot+'. Eliminations: '+elims;$('end').style.display='flex'}
 // bots
 function botSkin(g,name){let h=2166136261;for(const c of String(name))h=Math.imul(h^c.charCodeAt(0),16777619);setAvatarSkin(g,SK[((h>>>7)%SK.length+SK.length)%SK.length].id)}
 const BOT_LOCAL_A=['Swift','Brave','Lucky','Neon','Shadow','Turbo','Frost','Cosmic','Wild','Silent','Rapid','Mighty','Storm','Clever','Golden','Arctic'];const BOT_LOCAL_B=['Falcon','Panda','Ninja','Comet','Viper','Otter','Rocket','Wolf','Tiger','Pirate','Lynx','Shark','Raven','Fox','Cobra','Ranger'];function randomLocalBotName(i){return BOT_LOCAL_A[Math.floor(R()*BOT_LOCAL_A.length)]+BOT_LOCAL_B[Math.floor(R()*BOT_LOCAL_B.length)]+(10+(i*13+(R()*80|0))%90)}
@@ -3068,7 +3078,7 @@ function worldTick(dt){
 // flow
 function start(){setLobbySceneVisibility(false);toggleInventory(false);hadGamePointerLock=false;showMouseLockPrompt(false);mode='play';lobbyBackdrop.visible=false;worldDome.visible=true;duelModeActive=!!M.duel;duelArena.visible=duelModeActive;setArenaScenery(false);storm.visible=!duelModeActive;for(const q of loot)if(!q.duelLoot)q.g.visible=!duelModeActive;scene.fog=new THREE.Fog(0xdaf4ff,420,1450);scene.background=new THREE.Color(0x9be7ff);cam.fov=75;cam.updateProjectionMatrix();meG.rotation.set(0,0,0);meG.position.set(0,0,0);window.focus();ph='bus';t=0;hp=100;hpUiValue=100;medkits=0;healT=0;mats=[0,0,0];own=[1,0,0,0,0];backpack=Array(15).fill(null);sid=[0,-1,-1,-1,-1];rar=[0,0,0,0,0];mag=[0,0,0,0,0];res=[0,0,0,0,0];ammoStock=[0,0,0,0,0,0,0,0];wi=0;rlT=0;mi=0;elims=0;bm=false;document.body.classList.add('play');plat.visible=false;bus.visible=!M.training&&!M.duel;busT=0;pitch=.15;yaw=-Math.PI/2;if(M.duel){setArenaScenery(true);duelRound=1;duelWins=[0,0];if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}startDuelRound();return}if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;storm.visible=true;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;spawnBots(window.icNetActive?(window.icNetMatchBots||[]).length:(M.training?M.b:11),window.icNetActive?(window.icNetMatchBots||[]):null);if(M.g){wi=giveW(M.g[0],M.g[1])}if(M.training){ph='ground';meG.position.set(0,0,0);toast('TRAINING MODE - 8 BOTS · NO STORM')}
   $('al').textContent=(window.icNetActive?(window.icNetHumanCount||1):1)+bots.length;toast(TOUCH?'TAP JUMP TO LEAVE THE TURTLE':'PRESS SPACE OR W TO JUMP FROM THE TURTLE');if(window.BB){const seen=BB.matchStart(acct);if(seen)setTimeout(()=>{if(mode==='play')toast('THE BOTS STUDIED '+seen+' OF YOUR MATCHES')},3500)}requestGamePointerLock();if(typeof fit==='function')fit();}
-$('play').onclick=()=>{if(acct&&window.icQueueSelectedMode)window.icQueueSelectedMode()};$('go2').onclick=()=>$('quickExit').onclick();$('focus').onclick=()=>{window.focus();try{$('gl').requestPointerLock()}catch(e){}};
+$('play').onclick=()=>{if(acct&&window.icQueueSelectedMode)window.icQueueSelectedMode()};$('go2').onclick=()=>$('quickExit').onclick();$('again').onclick=()=>{$('quickExit').onclick();$('play').onclick()};$('focus').onclick=()=>{window.focus();try{$('gl').requestPointerLock()}catch(e){}};
 addEventListener('pointerlockchange',()=>{
   const locked=document.pointerLockElement===$('gl');
   document.body.classList.toggle('pointer-locked',locked);
@@ -3209,7 +3219,10 @@ function update(dt){
   $('tc').textContent=duelModeActive?(M.n+' · ROUND '+duelRound+' · '+duelWins[0]+' - '+duelWins[1]):M.training?'TRAINING MODE':ph==='bus'?'SKY TURTLE':t<60?'STORM FORMING IN '+Math.ceil(60-t):'SAFE ZONE '+Math.round(Rs)+'m';
   updateDuelScore();if(window.icNetBotSync)window.icNetBotSync(dt);
   if(duelModeActive)updateDuelBots(dt);else for(const b of bots.slice()){if(b.fl>0)b.fl=Math.max(0,b.fl-dt)
-    const learned=predictedPlayerPosition(),p=b.m.position,dx=learned.x-p.x,dz=learned.z-p.z,d=Math.hypot(dx,dz)||1,bo=Math.hypot(p.x,p.z)>Rs-4;
+    if(b.dead)continue;
+    // The closest enemy bot becomes the target when it is nearer than the player (teammates always hunt bots).
+    const foe=nearestEnemyBot(b),mate=!!window.icNetActive&&Number(b.team)===Number(window.icNetTeam),you=predictedPlayerPosition(),fight=!!foe&&(mate||Math.hypot(foe.m.position.x-b.m.position.x,foe.m.position.z-b.m.position.z)<Math.hypot(you.x-b.m.position.x,you.z-b.m.position.z));
+    const learned=fight?foe.m.position:you,p=b.m.position,dx=learned.x-p.x,dz=learned.z-p.z,d=Math.hypot(dx,dz)||1,bo=Math.hypot(p.x,p.z)>Rs-4;
     const friendly=!!window.icNetActive&&Number(b.team)===Number(window.icNetTeam),st=botStyle();
     let vx=0,vz=0;
     if(friendly){if(d>14){vx=dx;vz=dz}else{vx=Math.cos(b.off+t*.4);vz=Math.sin(b.off+t*.4)}}
@@ -3220,18 +3233,22 @@ function update(dt){
       if(!window.icNetActive){b.hp-=3*dt;if(b.hp<=0){botDie(b);continue}}
       else if(ck()>=(b.stormAt||0)){b.stormAt=ck()+.5;if(window.icNetBotStorm)window.icNetBotStorm(b.id)}
     }
-    if(friendly)continue;
+    if(friendly&&!fight)continue;
     b.cd-=dt;
     if(!b.reactAt)b.reactAt=t+.55+R()*.65;
-    if(!friendly&&b.cd<=0&&t>=b.reactAt&&d<58&&me.y<35){
+    if(b.cd<=0&&t>=b.reactAt&&d<58&&ph==='ground'&&(fight||me.y<35)){
       b.cd=(1.75+R()*.65)/Math.sqrt(st.skill);b.reactAt=t+.48+R()*.48;b.shootKick=1;
       const o=new THREE.Vector3(p.x+dx/d*.72,1.42,p.z+dz/d*.72);
-      const tg=new THREE.Vector3(learned.x,me.y+1.05,learned.z);
+      const tg=new THREE.Vector3(learned.x,fight?foe.m.position.y+1.2:me.y+1.05,learned.z);
       const spread=.038+Math.min(.075,d*.00085);
-      const shot=botShotCheck(o,tg,null,spread);
+      const shot=botShotCheck(o,tg,fight?foe:null,spread);
       tracer(o,shot.end,0xff6b6b,.035);burst(o,0xff9a6b,3,3,.7,0);
-      const closeEnough=shot.hit&&R()<cl(.38-d*.0025,.13,.34)*st.skill;
-      if(closeEnough)hurt(3);
+      if(fight){
+        if(shot.hit&&R()<.6){
+          if(window.icNetActive){if(window.icNetBotFight)window.icNetBotFight(b.id,foe.id)}
+          else{foe.hp-=12;burst(shot.end,0xff4d6d,6,3.5,.4,10);if(foe.hp<=0)botDie(foe)}
+        }
+      }else if(shot.hit&&R()<cl(.38-d*.0025,.13,.34)*st.skill)hurt(3);
     }}
   // Safety net: whoever is last standing always gets the victory screen.
   if(mode==='play'&&ph==='ground'&&!duelModeActive&&!M.training){if(window.icNetActive){if(window.icNetCheckVictory)window.icNetCheckVictory()}else if(!bots.length)end(true)}
@@ -3578,7 +3595,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     });
     sock.on('botHealthUpdate',d=>{
       const bot=bots.find(item=>item.id===d.id);
-      if(bot){bot.hp=cl(Number.isFinite(Number(d.hp))?Number(d.hp):bot.hp,0,100);bot.hitFlash=.12;if(bot.hp<=0)botDie(bot,true)}
+      if(bot){const gun=d.from&&bots.find(item=>item.id===d.from);if(gun){const a=gun.m.position.clone().setY(gun.m.position.y+1.42),z=bot.m.position.clone().setY(bot.m.position.y+1.2);tracer(a,z,0xff6b6b,.035);burst(z,0xff4d6d,6,3.5,.4,10)}bot.hp=cl(Number.isFinite(Number(d.hp))?Number(d.hp):bot.hp,0,100);bot.hitFlash=.12;if(bot.hp<=0)botDie(bot,true)}
     });
     sock.on('botEliminated',d=>{
       const bot=bots.find(item=>item.id===d.id);
@@ -3666,6 +3683,9 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
   };
   window.icNetBotStorm=id=>{
     if(started&&sock&&sock.connected&&id)sock.emit('botStorm',{id:String(id)});
+  };
+  window.icNetBotFight=(id,target)=>{
+    if(started&&sock&&sock.connected)sock.emit('botFight',{id:String(id),target:String(target)});
   };
   window.icNetHeal=()=>{
     if(started&&sock&&sock.connected)sock.emit('useMedkit');
@@ -3887,6 +3907,8 @@ $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()}
 #lk-sk .skin-choice{min-width:120px!important;width:120px!important}
 #lk-sk .skin-choice small{font-size:9px!important}
 #danceChip{pointer-events:auto;cursor:pointer}
+#end #go2{background:linear-gradient(180deg,#e8eefb,#b9c6e4);box-shadow:0 4px 0 #66749c}
+#end button{min-width:220px}
 #toast{position:fixed!important;z-index:400!important;pointer-events:none!important}
 @media (max-width:760px){.locker-body>*{flex:0 0 auto!important;max-height:none!important;overflow:visible!important}}
 @media (max-height:520px){#modeMenu{position:fixed!important;top:8px!important;bottom:8px!important;overflow:auto;z-index:130!important;align-content:start}}

@@ -977,6 +977,32 @@ io.on('connection', socket => {
     }
   });
 
+  // Bots shooting each other: a player reports the hit, the server owns the health.
+  // The per-shooter cooldown keeps the fire rate the same however many report it.
+  socket.on('botFight', data => {
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    const find = id => room && room.bots.find(candidate => candidate.id === String(id || ''));
+    const shooter = find(data && data.id), bot = find(data && data.target);
+    if (!room || !room.started || room.duel || !player || player.alive === false || player.hp <= 0 ||
+        !shooter || !bot || shooter === bot || shooter.team === bot.team ||
+        shooter.alive === false || bot.alive === false) return;
+    const t = now();
+    if (t - (shooter.lastShotAt || 0) < 1400) return;
+    const at = b => Number.isFinite(b.liveX) ? [b.liveX, b.liveZ] : [b.x, b.z];
+    const [ax, az] = at(shooter), [bx, bz] = at(bot);
+    if (Math.hypot(ax - bx, az - bz) > 75) return;
+    shooter.lastShotAt = t;
+    bot.hp = Math.max(0, bot.hp - 12);
+    io.to(room.code).emit('botHealthUpdate', { id: bot.id, hp: bot.hp, maxHp: 100, damage: 12, by: shooter.id, from: shooter.id, team: bot.team });
+    if (bot.hp <= 0) {
+      bot.alive = false;
+      bot.x = bx; bot.z = bz;
+      dropBotLoot(room, bot);
+      io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by: shooter.id });
+    }
+  });
+
   // Bot positions come from the room host so every player sees the same movement.
   socket.on('botState', data => {
     const room = roomFor(socket);
