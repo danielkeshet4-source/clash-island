@@ -746,11 +746,12 @@ io.on('connection', socket => {
     const phases = new Set(['ground','swim','fall','glide','jump']);
     player.phase = phases.has(data.phase) ? data.phase : 'ground';
     player.aiming = !!data.aiming;
+    player.dance = /^[a-z]{1,16}$/.test(data.dance || '') ? data.dance : '';
     if (data.inventory && typeof data.inventory === 'object') player.inventory = cleanInventorySnapshot(data.inventory);
     io.to(room.code).emit('playerState', {
       id: player.id, name: player.name, team: player.team, slot: player.slot, teamSlot: player.teamSlot || 0,
       x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch,
-      walking: player.walking, moveSpeed: player.moveSpeed, phase: player.phase, aiming: player.aiming,
+      walking: player.walking, moveSpeed: player.moveSpeed, phase: player.phase, aiming: player.aiming, dance: player.dance,
       appearance: player.appearance, weaponId: player.weaponId, weaponTier: player.weaponTier, dead: player.hp <= 0
     });
   });
