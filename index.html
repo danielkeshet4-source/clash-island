@@ -3803,6 +3803,8 @@ $('emo').onclick=playShopDance;
 $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()};
 
 </script>
+<!-- party.js goes first: control.js opens the connection, and the group chat listens on it. -->
+<script src="/party.js"></script>
 <script src="/control.js"></script>
 
 <style>
@@ -3865,7 +3867,6 @@ $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()}
 
 <script src="/cloud.js"></script>
 <script src="/brain.js"></script>
-<script src="/party.js"></script>
 </body>
 </html>
 
