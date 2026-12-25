@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const KEY = 'ic_cloud_v1';
-  const FIELDS = ['skin', 'color', 'hat', 'back', 'mode', 'games', 'wins', 'elims', 'kbucks', 'xp', 'bpClaimed', 'ownedSkins', 'ownedDances', 'dance', 'v', 'created'];
+  const FIELDS = ['skin', 'color', 'hat', 'back', 'mode', 'games', 'wins', 'elims', 'kbucks', 'xp', 'bpClaimed', 'ownedSkins', 'ownedDances', 'dance', 'v', 'created', 'brain'];
   const links = () => { try { return JSON.parse(ls.g(KEY) || '{}') || {}; } catch (e) { return {}; } };
   const link = (k, value) => { const all = links(); if (value) all[k] = value; else delete all[k]; ls.s(KEY, JSON.stringify(all)); };
   const snapshot = u => { const out = {}; for (const f of FIELDS) if (u && u[f] !== undefined) out[f] = u[f]; return out; };

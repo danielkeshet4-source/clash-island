@@ -71,6 +71,14 @@ function cleanProfile(raw) {
     v: num(p.v, 100), created: num(p.created, 1e14)
   };
   if (word(p.dance)) out.dance = p.dance;
+  if (p.brain && typeof p.brain === 'object') {
+    // What the bots learned about this player.
+    out.brain = {};
+    for (const k of ['matches', 'wins', 'speed', 'turnEvery', 'jumps', 'range', 'accuracy', 'steady', 'swimSpeed', 'swimJumps']) {
+      const v = Number(p.brain[k]);
+      if (Number.isFinite(v)) out.brain[k] = Math.max(0, Math.min(1e6, v));
+    }
+  }
   return out;
 }
 
@@ -134,22 +142,26 @@ function mountAccounts(app, express, store = createStore()) {
   router.put('/profile', route(async (req, res) => {
     const me = await authed(req);
     if (!me) return res.status(401).json({ error: 'signed_out' });
-    me.record.profile = cleanProfile(req.body?.profile);
+    const profile = cleanProfile(req.body?.profile);
+    // A device that has not learned anything yet must not erase the bots' memory.
+    if (!profile.brain && me.record.profile.brain) profile.brain = me.record.profile.brain;
+    me.record.profile = profile;
     await store.put(me.key, me.record);
     res.json({ ok: true });
   }));
 
   // The bots' shared memory: a running average of how all players move and aim.
-  const BRAIN = { speed: [0, 25], turnEvery: [.3, 6], jumps: [0, 40], range: [3, 70], accuracy: [0, 1], steady: [0, 1] };
+  const BRAIN = { speed: [0, 25], turnEvery: [.3, 6], jumps: [0, 40], range: [3, 70], accuracy: [0, 1], steady: [0, 1], swimSpeed: [0, 12], swimJumps: [0, 40] };
   router.get('/brain', route(async (req, res) => res.json((await store.get(':brain')) || { samples: 0 })));
   router.post('/brain', route(async (req, res) => {
     if (limited(req)) return res.status(429).json({ error: 'slow_down' });
-    const values = Object.keys(BRAIN).map(k => [k, Number(req.body?.[k])]);
+    // Older pages do not send the swimming habits.
+    const values = Object.keys(BRAIN).map(k => [k, Number(req.body?.[k] ?? (k === 'swimSpeed' ? 5 : k === 'swimJumps' ? 4 : NaN))]);
     if (values.some(([, v]) => !Number.isFinite(v))) return res.status(400).json({ error: 'invalid' });
     const old = await store.get(':brain'), samples = Math.min(1e7, (old?.samples || 0) + 1), next = { samples };
     for (const [k, v] of values) {
       const value = Math.max(BRAIN[k][0], Math.min(BRAIN[k][1], v));
-      next[k] = old ? old[k] + (value - old[k]) / Math.min(samples, 50) : value;
+      next[k] = old && Number.isFinite(old[k]) ? old[k] + (value - old[k]) / Math.min(samples, 50) : value;
     }
     if (old) await store.put(':brain', next); else await store.create(':brain', next);
     res.json({ ok: true, samples });

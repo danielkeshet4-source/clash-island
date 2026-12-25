@@ -33,6 +33,10 @@ test('accounts: register, log in, save progress and survive a restart', async ()
   assert.equal(back.data.profile.kbucks, 900);
   assert.equal((await api.call('GET', '/me', null, made.data.token)).data.profile.kbucks, 900);
   assert.ok(!fs.readFileSync(file, 'utf8').includes('secret-pass'));
+  // The bots' memory of a player is saved with the account and survives a save without it.
+  await api.call('PUT', '/profile', { profile: { brain: { matches: 3, swimSpeed: 6, junk: 1 } } }, made.data.token);
+  await api.call('PUT', '/profile', { profile: { kbucks: 900 } }, made.data.token);
+  assert.deepEqual((await api.call('GET', '/me', null, made.data.token)).data.profile.brain, { matches: 3, swimSpeed: 6 });
   // The bots' shared memory is averaged, bounded, and cannot collide with an account name.
   const habits = { speed: 999, turnEvery: 1, jumps: 10, range: 20, accuracy: .5, steady: .5 };
   assert.equal((await api.call('POST', '/brain', habits)).status, 200);
