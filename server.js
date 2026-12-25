@@ -956,6 +956,27 @@ io.on('connection', socket => {
     }
   });
 
+  // The storm hurts bots too. Any living player may report a bot outside the zone;
+  // the per-bot cooldown keeps the damage rate the same however many report it.
+  socket.on('botStorm', data => {
+    const room = roomFor(socket);
+    const player = room && room.players.get(socket.id);
+    const bot = room && room.bots.find(candidate => candidate.id === String(data && data.id || ''));
+    if (!room || !room.started || room.duel || !player || player.alive === false || player.hp <= 0 ||
+        !bot || bot.alive === false) return;
+    const t = now();
+    if (t - (bot.lastStorm || 0) < 450) return;
+    bot.lastStorm = t;
+    bot.hp = Math.max(0, bot.hp - 1.5);
+    io.to(room.code).emit('botHealthUpdate', { id: bot.id, hp: bot.hp, maxHp: 100, damage: 1.5, by: 'STORM', team: bot.team });
+    if (bot.hp <= 0) {
+      bot.alive = false;
+      if (Number.isFinite(bot.liveX)) { bot.x = bot.liveX; bot.z = bot.liveZ; }
+      dropBotLoot(room, bot);
+      io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by: 'STORM' });
+    }
+  });
+
   // Bot positions come from the room host so every player sees the same movement.
   socket.on('botState', data => {
     const room = roomFor(socket);

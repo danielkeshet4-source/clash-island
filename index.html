@@ -2796,8 +2796,8 @@ function botDie(b,fromNetwork=false){
   if(!window.icNetActive&&!fromNetwork)dropLocalInventory(b.inventory,b.m.position.x,b.m.position.z);
   updateAlive();
   if(duelModeActive){if(!window.icNetActive&&!bots.some(x=>(x.team==='enemy'||Number(x.team)===1)&&!x.dead))finishDuelRound(true);return;}
-  if(fromNetwork&&window.icNetCheckVictory)window.icNetCheckVictory();
-  else if(!bots.length&&!window.icNetActive)end(true);
+  if(window.icNetActive){if(window.icNetCheckVictory)window.icNetCheckVictory()}
+  else if(!bots.length)end(true);
 }
 
 function finishDuelRound(playerWon){if(!duelModeActive||duelResetTimer)return;down=false;ads=false;K={};jp={};bm=false;duelWins[playerWon?0:1]++;if(duelWins[playerWon?0:1]>=WIN_ROUNDS){endDuelMatch(playerWon);return}duelRound++;toast((playerWon?'ROUND WON':'ROUND LOST')+' · SCORE '+duelWins[0]+' - '+duelWins[1]);duelResetTimer=setTimeout(()=>{duelResetTimer=null;if(mode==='play'&&duelModeActive)startDuelRound()},2300)}
@@ -3173,7 +3173,11 @@ function update(dt){
     if(friendly){if(d>14){vx=dx;vz=dz}else{vx=Math.cos(b.off+t*.4);vz=Math.sin(b.off+t*.4)}}
     else if(bo){vx=-p.x;vz=-p.z}else if(d>st.far){if(d<110){vx=dx;vz=dz}else{vx=Math.cos(b.off+t*.05);vz=Math.sin(b.off+t*.05)}}else if(d<st.near){vx=-dx;vz=-dz}
     const l=Math.hypot(vx,vz)||1,s=d<60?(Math.sin(t*st.strafeRate+b.off)>0?1:-1)*st.strafeAmp:Math.sin(t*.7+b.off)*.62;if(!moveNetBot(b,dt)){const bs=b.wet?st.swimSpeed:st.speed;p.x+=(vx/l+(-dz/d)*s)*bs*dt;p.z+=(vz/l+(dx/d)*s)*bs*dt;push(p,.5,0);b.m.rotation.y=Math.atan2(-dx,-dz)}const pace=botPace(b,dt),wet=!duelModeActive&&riverBedHeight(p.x,p.z)<-1.2;if(wet){if(!b.wet)splash(p.x,p.z,.8);const leap=window.BB?BB.hop(b,dt,pace>0,st.leapsPerSecond):0;if(leap)p.y=SWIM_Y+leap*1.6;else p.y+=(SWIM_Y-p.y)*Math.min(1,dt*6);if(pace&&R()<dt*4)ripple(p.x,p.z,.8)}else p.y=window.BB&&d<60?BB.hop(b,dt,pace>0,st.jumpsPerSecond):0;b.wet=wet;anim(b.m,pace,wet?'swim':p.y>.1?'jump':'ground');b.shootKick=Math.max(0,(b.shootKick||0)-dt*7.5);poseWeaponHolder(b.m,b.weaponId,Math.atan2(-.1,Math.max(1,d)),true,b.shootKick,dt,pace);
-    if(bo&&!friendly){b.hp-=2*dt;if(b.hp<=0){botDie(b);continue}}
+    // Storm damage hits every bot, teammates too. Online the server owns bot health.
+    if(!M.training&&ph==='ground'&&Math.hypot(p.x,p.z)>Rs){
+      if(!window.icNetActive){b.hp-=3*dt;if(b.hp<=0){botDie(b);continue}}
+      else if(ck()>=(b.stormAt||0)){b.stormAt=ck()+.5;if(window.icNetBotStorm)window.icNetBotStorm(b.id)}
+    }
     if(friendly)continue;
     b.cd-=dt;
     if(!b.reactAt)b.reactAt=t+.55+R()*.65;
@@ -3187,6 +3191,8 @@ function update(dt){
       const closeEnough=shot.hit&&R()<cl(.38-d*.0025,.13,.34)*st.skill;
       if(closeEnough)hurt(3);
     }}
+  // Safety net: whoever is last standing always gets the victory screen.
+  if(mode==='play'&&ph==='ground'&&!duelModeActive&&!M.training){if(window.icNetActive){if(window.icNetCheckVictory)window.icNetCheckVictory()}else if(!bots.length)end(true)}
   updateTracers(dt);
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').textContent=''}
   [...$('kb').children].forEach((d,i)=>d.classList.toggle('on',!!K['wasd'[i]]));
@@ -3615,6 +3621,9 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     if(!started||!sock||!sock.connected)return;
     const current=Date.now();if(current-lastNetDamageAt<300)return;lastNetDamageAt=current;
     sock.emit('botDamage',{damage:Math.min(7,Math.max(1,Math.round(Number(damage)||1)))});
+  };
+  window.icNetBotStorm=id=>{
+    if(started&&sock&&sock.connected&&id)sock.emit('botStorm',{id:String(id)});
   };
   window.icNetHeal=()=>{
     if(started&&sock&&sock.connected)sock.emit('useMedkit');
