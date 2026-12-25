@@ -62,7 +62,7 @@
     return list;
   })();
   // True where nature may not grow. m is the size of the thing being placed.
-  const taken = (x, z, m = 2) => inTown(x, z, m) || roadGap(x, z) < m || HILLS.some(q => Math.hypot(x - q.x, z - q.z) < q.r + m * .5);
+  const taken = (x, z, m = 2) => x > 474 && Math.abs(z - 10) < 12 || inTown(x, z, m) || roadGap(x, z) < m || HILLS.some(q => Math.hypot(x - q.x, z - q.z) < q.r + m * .5);
 
   // ---------- textures and materials ----------
   function tex(w, h, draw, srgb = false) {
@@ -100,6 +100,7 @@
     trim: vc(), siding: vc(siding), brick: vc(brick), tiles: vc(tiles), inside: vc(null, { side: T3.DoubleSide }),
     glass: new T3.MeshPhongMaterial({ color: 0x86b4c8, specular: 0xffffff, shininess: 130, transparent: true, opacity: .34, depthWrite: false, side: T3.DoubleSide }),
     carGlass: new T3.MeshPhongMaterial({ color: 0x141e27, specular: 0xb9d9ee, shininess: 150 }),
+    carClear: new T3.MeshPhongMaterial({ color: 0x5d7684, specular: 0xb9d9ee, shininess: 150, transparent: true, opacity: .3, depthWrite: false }),
     lamp: new T3.MeshBasicMaterial({ color: 0xfff0c4 }), chrome: new T3.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 70 }),
     ground: (map, o = -2) => new T3.MeshLambertMaterial({ map, polygonOffset: true, polygonOffsetFactor: o, polygonOffsetUnits: o * 2 })
   };
@@ -387,9 +388,9 @@
   function car(kind, x, z, a, color) {
     const q = carGeometry(kind), g = new T3.Group(); g.position.set(x, .05, z); g.rotation.y = a; root.add(g);
     if (!paints.has(color)) paints.set(color, new T3.MeshPhongMaterial({ color: lin(color), specular: 0x9aa4aa, shininess: 95 }));
-    const ref = { type: 'car' }, body = [mesh(q.paint, paints.get(color), g, ref), mesh(q.rest, M.chrome, g, { type: 'car' })]; mesh(q.glass, M.carGlass, g);
+    const ref = { type: 'car' }, body = [mesh(q.paint, paints.get(color), g, ref), mesh(q.rest, M.chrome, g, { type: 'car' })]; const glass = mesh(q.glass, M.carGlass, g);
     const show = { m: g, x, z, far: 'car' }; near.push(show);
-    return { kind, m: g, body, shape: q.C, show };
+    return { kind, m: g, body, shape: q.C, show, windows: used => { glass.material = used ? M.carClear : M.carGlass; } };
   }
 
   // ---------- the town ----------
@@ -426,9 +427,11 @@
     for (const [x, z, a] of [[1, -58, PI / 2], [11, -66, -PI / 2]]) bench(p, x, hill(x, z) - .04, z, a);
     mesh(merge(p), M.trim, root, { type: 'townWall' });
   }
+  // Players may walk past the map edge only on the pier.
+  const onPier = (x, z) => x > 496 && x < 556 && Math.abs(z - 10) < 2.5;
   // The end of the beach road: a wooden pier, sunshades and beach chairs.
   function beach() {
-    const p = [], x0 = 497, x1 = 532, z = 10, L = x1 - x0;
+    const p = [], x0 = 497, x1 = 557, z = 10, L = x1 - x0;
     for (let i = 0; i < L / .5; i++) p.push(part(box(.46, .12, 5), [0x9a744c, 0x8d6843, 0xa57e54][i % 3], [x0 + .25 + i * .5, .52, z]));
     for (const s of [-1, 1]) {
       p.push(part(box(L, .2, .2), 0x6b4d32, [(x0 + x1) / 2, .36, z + s * 2.2])); p.push(part(box(L, .08, .12), 0x7a5a3b, [(x0 + x1) / 2, 1.5, z + s * 2.4]));
@@ -526,5 +529,5 @@
   let lastX = 1e9, lastZ = 0, lastQ = '';
   function update(p, quality) { if (Math.hypot(p.x - lastX, p.z - lastZ) < 3 && quality === lastQ) return; lastX = p.x; lastZ = p.z; lastQ = quality; const q = REACH[quality] || REACH.balanced; for (const n of near) n.m.visible = Math.hypot(p.x - n.x, p.z - n.z) < q[n.far]; }
 
-  window.CI = { LAND, EDGE, HILLS, TOWN, TOWN_TREES, HOMES, SHOP, FUEL, PLAZA, PLAY, JOINTS, ROADS, hill, taken, inTown, paved, roadGap, near, carReach: () => (REACH[lastQ] || REACH.balanced).car, build, update, watch, refresh: () => { lastX = 1e9; }, makeFlood, root };
+  window.CI = { LAND, EDGE, HILLS, TOWN, TOWN_TREES, HOMES, SHOP, FUEL, PLAZA, PLAY, JOINTS, ROADS, hill, taken, inTown, paved, onPier, roadGap, near, carReach: () => (REACH[lastQ] || REACH.balanced).car, build, update, watch, refresh: () => { lastX = 1e9; }, makeFlood, root };
 })();

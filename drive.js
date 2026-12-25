@@ -61,17 +61,33 @@
   const carOf = id => cars.find(c => c.seats.includes(id)) || null;
   const botById = id => bots.find(b => b.id === id);
   const seatHeight = (c, i) => c.kind === 'pickup' && i > 1 ? .62 : c.kind === 'family' ? -.08 : .1;
+  // Lower legs would stick out under the floor, so they are hidden while seated.
+  const shins = (mesh, on) => { if (mesh.userData.seated === !on && on) return; mesh.userData.seated = !on; mesh.traverse(n => { if (/^shin_[LR]$/.test(n.name)) n.visible = on; }); };
   function sit(mesh, c, i) {
+    shins(mesh, false);
     const [x, z] = C.seat(c, i), y = seatHeight(c, i);
     mesh.position.set(x, c.y + y, z); mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(.74);
+  }
+  // Would a person bump into something solid here? The car itself does not count.
+  function solidAt(x, z, y, r, c) {
+    for (const o of nearO(x, z)) {
+      if (o.car === c || o.nc || o.ng || o.duelSolid || o.duelBuild || o.type === 'treeCanopy' || o.type === 'houseDoor' && o.house && o.house.doorOpen) continue;
+      if (o.y1 <= y + .5 || (o.y0 || 0) >= y + 1.7) continue;
+      if (o.r) { const d = Math.hypot(x - o.x, z - o.z); if (o.type === 'houseShell' ? Math.abs(d - o.r) < r + (o.thick || 0) : d < o.r + r) return true; }
+      else if (Math.hypot(Math.max(0, Math.abs(x - o.x) - o.hx), Math.max(0, Math.abs(z - o.z) - o.hz)) < r) return true;
+    }
+    return false;
   }
   function spot(c) {
     const s = Math.sin(c.a), q = Math.cos(c.a), out = c.K.r + .85, long = c.K.half + .9; let best = null, cost = 1e9;
     for (const [l, f] of [[out, .2], [-out, .2], [out, -1.4], [-out, -1.4], [0, -long], [0, long]]) {
-      const p = { x: c.x + q * l + s * f, z: c.z - s * l + q * f }, a = { x: p.x, z: p.z }; push(a, .5, Math.max(0, c.y)); push(a, .5, Math.max(0, c.y));
-      const w = Math.hypot(a.x - p.x, a.z - p.z) + (riverBedHeight(a.x, a.z) < -1 ? 3 : 0); if (w < cost - .05) { cost = w; best = a; }
+      const p = { x: c.x + q * l + s * f, z: c.z - s * l + q * f }; let clear = !solidAt(p.x, p.z, c.y, .5, c);
+      // Nobody climbs out through a wall: the whole way from the middle of the car must be free.
+      for (let k = .1; clear && k < 1; k += .1) if (solidAt(c.x + (p.x - c.x) * k, c.z + (p.z - c.z) * k, c.y, .12, c)) clear = false;
+      if (!clear) continue; const w = riverBedHeight(p.x, p.z) < -1 ? 3 : 0; if (w < cost) { cost = w; best = p; }
     }
-    return best;
+    // Boxed in on every side: climb out onto the roof.
+    return best || { x: c.x, z: c.z, y: c.y + c.top };
   }
   function enter(c, id) {
     if (online()) { send('carEnter', isBot(id) ? { id: c.id, bot: id } : { id: c.id }); return; }
@@ -85,7 +101,7 @@
   function drop(id) { const c = carOf(id); if (!c) return null; const i = c.seats.indexOf(id); c.seats[i] = null; if (i === 0) c.input = { gas: 0, steer: 0, hand: false }; return c; }
   function out() {
     const c = api.mine; if (!c) return; api.mine = null; api.driving = false; left = performance.now();
-    const p = spot(c), swim = env.depth(c.x, c.y, c.z) > 1; me.set(p.x, swim ? Math.max(c.y, waterTop(me) - 1.15) : Math.max(c.y, gy(p.x, p.z, c.y + .6)), p.z); vy = 0; moveVel.x = c.vx * .3; moveVel.z = c.vz * .3; meG.scale.setScalar(1); meG.rotation.set(0, yaw, 0);
+    const p = spot(c), swim = env.depth(c.x, c.y, c.z) > 1; me.set(p.x, p.y !== undefined ? p.y : swim ? Math.max(c.y, waterTop(me) - 1.15) : Math.max(c.y, gy(p.x, p.z, c.y + .6)), p.z); vy = 0; moveVel.x = c.vx * .3; moveVel.z = c.vz * .3; meG.scale.setScalar(1); shins(meG, true); meG.rotation.set(0, yaw, 0);
   }
   let left = -9999, look = 0, lastYaw = 0, lastA = 0;
   function exit() {
@@ -169,16 +185,22 @@
     const [d, from] = nearest(c.x, c.z); if (d > 60) return false; const top = CI.HILLS[0], reach = safeReach(); let list;
     if (lastWave()) list = [nearest(top.x, top.z)[1]];
     else { list = roads().filter(n => Math.hypot(n.x, n.z) < reach - 30 && Math.hypot(n.x - c.x, n.z - c.z) > 90); if (!list.length) list = roads().filter(n => Math.hypot(n.x, n.z) < 100); }
-    if (!list.length) return false; b.path = route(from, list[Math.floor(R() * list.length)]); b.step = 0; b.last4 = lastWave(); return !!b.path && b.path.length > 1;
+    if (!list.length) return false; let goal = list[Math.floor(R() * list.length)];
+    // Half of the trips lead to where the player is.
+    if (!lastWave() && ph === 'ground' && R() < .75) { const [far, n] = nearest(me.x, me.z); if (far < 60 && n !== from && Math.hypot(n.x, n.z) < reach - 30) goal = n; }
+    b.path = route(from, goal); b.step = 0; b.last4 = lastWave(); return !!b.path && b.path.length > 1;
   }
-  function stepOut(b, c) { const p = spot(c); b.m.position.set(p.x, Math.max(0, riverBedHeight(p.x, p.z)), p.z); b.m.scale.setScalar(1); b.m.rotation.set(0, b.m.rotation.y, 0); b.path = null; b.vx = b.vz = 0; b.carCd = 7 + R() * 8; b.carGoal = null; b.last = null; }
+  function stepOut(b, c) { const p = spot(c); if (p.y !== undefined) { p.x += Math.cos(c.a) * 1.6; p.z -= Math.sin(c.a) * 1.6; } b.m.position.set(p.x, Math.max(0, riverBedHeight(p.x, p.z)), p.z); b.m.scale.setScalar(1); shins(b.m, true); b.m.rotation.set(0, b.m.rotation.y, 0); b.path = null; b.vx = b.vz = 0; b.carCd = 4 + R() * 6; b.carGoal = null; b.last = null; }
   function botOut(b, c) { stepOut(b, c); drop(b.id); if (online()) send('carExit', { bot: b.id }); }
   function botDrive(b, c, dt, d) {
     b.rideT = (b.rideT || 0) + dt;
     const flee = Math.hypot(c.x, c.z) > safeReach() - 20;
     if (c.dead || c.burn > 0 || c.hp < c.K.hp * .22 || c.sank > 1) { botOut(b, c); return; }
-    // Someone close by: stop and fight on foot.
-    if (d < 36 && !flee && b.rideT > 4) { c.input = { gas: Math.abs(c.v) > 1 ? -Math.sign(c.v) : 0, steer: 0, hand: true }; if (Math.abs(c.v) < 4) botOut(b, c); return; }
+    // Drivers come close, or drive past; they stop to fight when someone is right there or shoots at the car.
+    if (b.rideHp === undefined) { b.rideHp = c.hp; b.stopAt = R() < .5 ? 16 : 9; }
+    // Other bots nearby are no reason to stop, only real players are.
+    let near = ph === 'ground' && !api.mine && !(online() && Number(b.team) === Number(window.icNetTeam)) ? Math.hypot(me.x - c.x, me.z - c.z) : 1e9; if (online() && window.icNetOthers) for (const p of window.icNetOthers.values()) if (p.team !== b.team) near = Math.min(near, Math.hypot(p.mesh.position.x - c.x, p.mesh.position.z - c.z));
+    if ((near < b.stopAt || d < 45 && c.hp < b.rideHp - 30) && !flee && b.rideT > 3) { c.input = { gas: Math.abs(c.v) > 1 ? -Math.sign(c.v) : 0, steer: 0, hand: true }; if (Math.abs(c.v) < 4) botOut(b, c); return; }
     if (!b.path || b.last4 !== lastWave()) { if (!plan(b, c)) { botOut(b, c); return; } }
     const P = b.path; while (b.step < P.length && Math.hypot(P[b.step].x - c.x, P[b.step].z - c.z) < 8.5) b.step++;
     if (b.step >= P.length) { b.path = null; if (lastWave() || R() < .5) botOut(b, c); return; }
@@ -195,18 +217,20 @@
   function bot(b, dt, d, flee) {
     const c = carOf(b.id);
     if (c) { if (host()) botDrive(b, c, dt, d); if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.m.rotation.y = c.a + PI; b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
-    if (b.seated) { b.seated = false; b.m.scale.setScalar(1); if (!host()) b.m.position.y = Math.max(0, riverBedHeight(b.m.position.x, b.m.position.z)); }
+    if (b.seated) { b.seated = false; b.m.scale.setScalar(1); shins(b.m, true); if (!host()) b.m.position.y = Math.max(0, riverBedHeight(b.m.position.x, b.m.position.z)); }
     if (!host() || duelModeActive || t < 6) return false;
-    b.carCd = (b.carCd === undefined ? R() * 5 : b.carCd) - dt; if (b.carCd > 0 || d < 45) { if (d < 38) b.carGoal = null; return false; }
+    // Half of the bots begin the match next to a parked car, while everyone is still in the sky.
+    if (b.carCd === undefined) { b.carCd = R() * 4; const k = cars[Math.floor(R() * cars.length)]; if (R() < .5 && t < 14 && ph !== 'ground' && !k.seats.some(Boolean) && !bots.some(x => x !== b && Math.hypot(x.m.position.x - k.x, x.m.position.z - k.z) < 9)) { const q = spot(k); if (q.y === undefined) b.m.position.set(q.x, Math.max(0, riverBedHeight(q.x, q.z)), q.z); } }
+    b.carCd -= dt; if (b.carCd > 0 || d < 30) { if (d < 24) b.carGoal = null; return false; }
     const p = b.m.position; let g = b.carGoal;
     if (!g || g.seats[0] || g.dead || g.burn > 0) {
-      b.carGoal = g = null; b.carCd = 1 + R(); if (cars.filter(k => isBot(k.seats[0])).length + bots.filter(x => x.carGoal).length >= 5) return false;
+      b.carGoal = g = null; b.carCd = 1 + R(); if (cars.filter(k => isBot(k.seats[0])).length + bots.filter(x => x.carGoal).length >= 6) return false;
       let best = 150; for (const k of cars) { if (k.seats.some(Boolean) || k.dead || k.burn > 0 || k.off || k.hp < k.K.hp * .5 || bots.some(x => x.carGoal === k)) continue; const e = Math.hypot(k.x - p.x, k.z - p.z); if (e < best) { best = e; g = k; } }
       if (!g) return false; b.carGoal = g; b.carWait = 45; b.carCd = 0;
     }
     if ((b.carWait -= dt) < 0) { b.carGoal = null; b.carCd = 8; return false; }
     const e = Math.hypot(g.x - p.x, g.z - p.z); if (!flee) { b.goal = [g.x, g.z]; b.goalT = 20; }
-    if (e < g.K.half + 1.6) { b.carGoal = null; b.carCd = online() ? 2 : 0; b.rideT = 0; b.path = null; b.jams = 0; enter(g, b.id); }
+    if (e < g.K.half + 1.6) { b.carGoal = null; b.carCd = online() ? 2 : 0; b.rideT = 0; b.rideHp = undefined; b.path = null; b.jams = 0; enter(g, b.id); }
     return false;
   }
 
@@ -239,6 +263,7 @@
       if (local) { c.sim = true; c.snaps.length = 0; if (driver || Math.abs(c.vx) + Math.abs(c.vz) > .15 || env.depth(c.x, c.y, c.z) > .1 || c.falling) { const y = c.y; simulate(c, dt, driver); c.falling = Math.abs(c.y - y) > .002; } else if (!driver && online()) { c.vx = c.vz = c.v = 0; } }
       else { if (driver) c.sim = false; follow(c); }
       settle(c); if (c.burn > 0) { c.burn -= dt; if (c.burn <= 0) { if (online()) c.burn = .01; else { c.smoulder = ck() + 14; boom(c); } } }
+      const used = !!(c.seats[0] || c.seats[1] || c.seats[2] || c.seats[3]); if (used !== c.used) { c.used = used; c.view.windows(used); }
       effects(c, dt); const d = Math.hypot(cam.position.x - c.x, cam.position.z - c.z); c.view.m.visible = c === api.mine || d < reach;
       if (c !== api.mine && driver && d < loudD) { loudD = d; loud = c; }
     }
@@ -254,7 +279,7 @@
   let padNow = null;
 
   function reset() {
-    api.mine = null; api.driving = false; struck.clear(); meG.scale.setScalar(1);
+    api.mine = null; api.driving = false; struck.clear(); meG.scale.setScalar(1); shins(meG, true);
     cars.forEach((c, i) => { Object.assign(c, C.fresh(C.CARS[i])); c.y = env.ground(c.x, c.z, 1); c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.snaps = []; c.sim = false; c.sank = 0; c.falling = false; c.view.body[0].material = c.paint; c.view.body[1].material = c.trim; settle(c, true); });
   }
   function net(ev, d) {
@@ -286,7 +311,7 @@
     ride(dt, pad) { padNow = pad; },
     shot: (c, d) => damage(c, d * .6),
     sitMe() { sit(meG, api.mine, api.seat); meG.rotation.set(0, api.driving ? api.mine.a + PI : yaw, 0); anim(meG, 0, 'sit'); },
-    sitNet(p, q, dt) { const c = carOf(p.ref.playerId); if (!c) return false; const i = c.seats.indexOf(p.ref.playerId); sit(p.mesh, c, i); p.mesh.rotation.y = i ? q.yaw : c.a + PI; anim(p.mesh, 0, 'sit'); if (i) poseWeaponHolder(p.mesh, q.weaponId, q.pitch, !!q.aiming, 0, dt, 0); return true; }
+    sitNet(p, q, dt) { const c = carOf(p.ref.playerId); if (!c) { shins(p.mesh, true); return false; } const i = c.seats.indexOf(p.ref.playerId); sit(p.mesh, c, i); p.mesh.rotation.y = i ? q.yaw : c.a + PI; anim(p.mesh, 0, 'sit'); if (i) poseWeaponHolder(p.mesh, q.weaponId, q.pitch, !!q.aiming, 0, dt, 0); return true; }
   };
   reset();
 })();

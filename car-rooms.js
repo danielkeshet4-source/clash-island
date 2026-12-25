@@ -19,7 +19,7 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
     if (!room.cars) return;
     for (const car of room.cars) {
       const i = car.seats.indexOf(id); if (i < 0) continue;
-      car.seats[i] = null; if (i === 0) car.last = room.players.has(id) ? id : room.hostId;
+      car.seats[i] = null; if (i === 0) { car.last = room.players.has(id) ? id : room.hostId; car.lastAt = now(); }
       // With the driver gone, the first passenger takes the wheel.
       if (i === 0 && !car.dead) { const next = car.seats.findIndex(s => s && room.players.has(s)); if (next > 0) { car.seats[0] = car.seats[next]; car.seats[next] = null; } }
       tell(room, car);
@@ -57,7 +57,7 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
       if (seatOf(room, id) || Math.hypot(at.x - car.x, at.z - car.z) > 8 || Math.abs(num(at.y) - car.y) > 4) return;
       const taken = car.seats.filter(Boolean); if (taken.some(s => teamOf(room, s) !== teamOf(room, id)) || data.bot !== undefined && taken.length) return;
       const seat = car.seats.indexOf(null); if (seat < 0) return;
-      car.seats[seat] = id; if (seat === 0) car.at = 0; tell(room, car);
+      car.seats[seat] = id; if (seat === 0) { car.at = 0; car.pace = []; } tell(room, car);
     });
     socket.on('carExit', data => {
       const g = ready(socket); if (!g) return; let id = socket.id;
@@ -67,11 +67,15 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
     // Where a car is: from its driver, from the host for bots, or from whoever drove last while it rolls to a stop.
     socket.on('carState', data => {
       const room = roomFor(socket), car = room && room.started && !room.duel && data && carsOf(room)[Number(data.id)]; if (!car) return;
-      const driver = car.seats[0], mine = driver ? driver === socket.id || !room.players.has(driver) && room.hostId === socket.id : car.last === socket.id; if (!mine) return;
+      const me = room.players.get(socket.id); if (!me || me.alive === false || me.hp <= 0) return;
+      const driver = car.seats[0], rolling = !driver && car.last === socket.id && now() - car.lastAt < 4000 && Math.abs(num(data.v)) <= Math.abs(car.v) + 1;
+      if (!(driver ? driver === socket.id || !room.players.has(driver) && room.hostId === socket.id : rolling)) return;
       const t = now(); if (t - car.at < 30) return;
       const x = num(data.x), y = num(data.y), z = num(data.z), v = Math.max(-45, Math.min(45, num(data.v)));
       if (Math.abs(x) > BOUND || Math.abs(z) > BOUND || y < -6 || y > 40) return;
       if (car.at && Math.hypot(x - car.x, z - car.z) > 48 * Math.min(1.5, (t - car.at) / 1000) + 5 || !car.at && Math.hypot(x - car.x, z - car.z) > 14) return;
+      // The speed people are hurt by is measured from where the car really was.
+      if (car.at) (car.pace = car.pace || []).push(Math.min(45, Math.hypot(x - car.x, z - car.z) / Math.max(.045, (t - car.at) / 1000))); if (car.pace && car.pace.length > 4) car.pace.shift();
       Object.assign(car, { x, y, z, v, a: num(data.a), at: t, moved: true });
       socket.to(room.code).emit('carState', { id: car.id, x, y, z, a: car.a, v, p: Math.max(-1, Math.min(1, num(data.p))), r: Math.max(-1, Math.min(1, num(data.r))) });
     });
@@ -88,7 +92,7 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
       const target = String(data.target || ''), p = room.players.get(target), b = p ? null : bot(room, target), who = p || b; if (!who || who.id === driver || who.team === teamOf(room, driver) || seatOf(room, who.id) || (who.hp || 0) <= 0) return;
       const x = num(who.liveX === undefined ? who.x : who.liveX), z = num(who.liveZ === undefined ? who.z : who.liveZ); if (Math.hypot(x - car.x, z - car.z) > 9) return;
       const t = now(); if (t - (who.carHitAt || 0) < 1100) return; who.carHitAt = t;
-      const dmg = bump(Math.min(Math.abs(num(data.v)), Math.abs(car.v) + 8)); if (!dmg) return;
+      const dmg = bump(Math.min(Math.abs(num(data.v)), Math.max(0, ...(car.pace || [])) + 3)); if (!dmg) return;
       if (p) hurtPlayer(room, p, dmg, 'CAR', driver); else hurtBot(room, b, dmg, driver);
     });
     socket.on('treeDown', data => {
@@ -98,5 +102,7 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
       g.room.trees.add(i); socket.to(g.room.code).emit('treesDown', { list: [i], at: { x: p.x, z: p.z } });
     });
   }
-  return { attach, leave, sync };
+  // Someone behind the wheel cannot shoot.
+  const driving = (room, id) => !!room.cars && room.cars.some(c => c.seats[0] === id);
+  return { attach, leave, sync, driving };
 };

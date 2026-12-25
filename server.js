@@ -150,10 +150,19 @@ const carRooms = require('./car-rooms')({
     io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by });
   }
 });
+// One player's page moves the bots. When that player is out, or their page goes quiet, someone still playing takes over.
+function passHost(room, from, to = null) {
+  if (room.hostId !== from || !room.started) return;
+  const next = to || [...room.players.values()].find(p => p.id !== from && p.alive !== false && p.hp > 0);
+  if (!next) return;
+  room.hostId = next.id; room.lastBotState = now();
+  io.to(room.code).emit('hostChanged', { hostId: room.hostId });
+}
 function dropPlayerLoot(room, player) {
   if (!player || player.lootDropped) return;
   player.lootDropped = true;
   carRooms.leave(room, player.id);
+  passHost(room, player.id);
   emitLootDrop(room, 'player', player.id, player, player.inventory);
 }
 function dropBotLoot(room, bot) {
@@ -792,6 +801,7 @@ io.on('connection', socket => {
     }
     player.hasSyncedState = true;
     player.lastState = t; player.stateAt = t;
+    if (room.hostId !== player.id && player.hp > 0 && room.bots.some(b => b.alive !== false) && t - (room.lastBotState || room.startedAt || t) > 4000) passHost(room, room.hostId, player);
     player.x = nx; player.y = ny; player.z = nz;
     player.yaw = Math.max(-Math.PI * 4, Math.min(Math.PI * 4, yaw));
     player.pitch = Math.max(-1.5, Math.min(1.5, pitch));
@@ -824,7 +834,7 @@ io.on('connection', socket => {
     const t = now();
     const requestedWeapon = Number(data.weaponId);
     const shotInterval = SHOT_INTERVALS[requestedWeapon] || 100;
-    if (t - player.lastShot < shotInterval || player.hp <= 0) return;
+    if (t - player.lastShot < shotInterval || player.hp <= 0 || carRooms.driving(room, player.id)) return;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const suppliedDx = n(data.dx), suppliedDy = n(data.dy), suppliedDz = n(data.dz);
     const suppliedLen = Math.hypot(suppliedDx, suppliedDy, suppliedDz);
@@ -948,6 +958,7 @@ io.on('connection', socket => {
     const t = now();
     const melee = !!(data && data.melee);
     const weaponId = Number(data && data.weaponId);
+    if (carRooms.driving(room, player.id)) return;
     const validWeapon = Number.isInteger(weaponId) && weaponId >= 1 && weaponId <= 7;
     if (!melee && !validWeapon) return;
 
