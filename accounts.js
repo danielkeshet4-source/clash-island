@@ -27,7 +27,8 @@ function fileStore(file) {
     kind: 'file',
     async get(key) { return Object.prototype.hasOwnProperty.call(data, key) ? structuredClone(data[key]) : null; },
     async create(key, record) { if (Object.prototype.hasOwnProperty.call(data, key)) return false; data[key] = record; await flush(); return true; },
-    async put(key, record) { data[key] = record; await flush(); }
+    async put(key, record) { if (!Object.prototype.hasOwnProperty.call(data, key)) return; data[key] = record; await flush(); },
+    async remove(key) { delete data[key]; await flush(); }
   };
 }
 
@@ -40,7 +41,8 @@ function postgresStore(pool) {
     kind: 'postgres',
     async get(key) { await init(); const r = await pool.query('SELECT record FROM accounts WHERE name_key = $1', [key]); return r.rows[0] ? JSON.parse(r.rows[0].record) : null; },
     async create(key, record) { await init(); const r = await pool.query('INSERT INTO accounts (name_key, record) VALUES ($1, $2) ON CONFLICT (name_key) DO NOTHING', [key, JSON.stringify(record)]); return r.rowCount === 1; },
-    async put(key, record) { await init(); await pool.query('UPDATE accounts SET record = $2 WHERE name_key = $1', [key, JSON.stringify(record)]); }
+    async put(key, record) { await init(); await pool.query('UPDATE accounts SET record = $2 WHERE name_key = $1', [key, JSON.stringify(record)]); },
+    async remove(key) { await init(); await pool.query('DELETE FROM accounts WHERE name_key = $1', [key]); }
   };
 }
 
@@ -147,6 +149,19 @@ function mountAccounts(app, express, store = createStore()) {
     if (!profile.brain && me.record.profile.brain) profile.brain = me.record.profile.brain;
     me.record.profile = profile;
     await store.put(me.key, me.record);
+    res.json({ ok: true });
+  }));
+
+  // Players can erase their own account and everything saved with it. The password is asked again.
+  router.delete('/account', route(async (req, res) => {
+    if (limited(req)) return res.status(429).json({ error: 'slow_down' });
+    const key = keyOf(req.body?.name);
+    if (!NAME_RE.test(key)) return res.status(400).json({ error: 'invalid' });
+    const record = await store.get(key), password = String(req.body?.password || '').slice(0, 200);
+    if (!record) return res.status(404).json({ error: 'unknown' });
+    const hash = await scrypt(password, record.salt, 32);
+    if (!crypto.timingSafeEqual(hash, Buffer.from(record.hash, 'hex'))) return res.status(401).json({ error: 'password' });
+    await store.remove(key);
     res.json({ ok: true });
   }));
 

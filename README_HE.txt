@@ -1,15 +1,6 @@
 CLASH ISLAND — ONLINE (קבצים להעלאה ל-GitHub)
 
-הקבצים בחבילה זו מוכנים להעלאה ישירות לתיקייה הראשית של המאגר. אין צורך ליצור תיקיית משנה ואין צורך לחלץ ZIP.
-
-יש להעלות את כל חמשת הקבצים לתיקייה הראשית של GitHub:
-- index.html
-- server.js
-- package.json
-- render.yaml
-- README_HE.txt
-
-ב-GitHub: לפתוח את המאגר > Add file > Upload files > לגרור את חמשת הקבצים > Commit changes.
+המאגר מחובר ל-Render: כל שינוי ב-main עולה לאוויר.
 
 ב-Render יש להגדיר:
 - Runtime: Node
@@ -27,3 +18,8 @@ CLASH ISLAND — ONLINE (קבצים להעלאה ל-GitHub)
 - ב-Render: Environment > Add Environment Variable > שם ADMIN_PASSWORD, ערך: סיסמה של 10 תווים לפחות.
 - לא לכתוב את הסיסמה בקבצים כאן: המאגר ציבורי.
 - אתר השליטה עצמו פרטי ולא נמצא במאגר הזה.
+
+מקוריות ופרטיות:
+- לפני שמוסיפים מודל, תמונה, צליל או גופן: לרשום ב-CREDITS.md מאיפה הוא ומה הרישיון.
+- privacy.html מסביר לשחקנים מה נשמר. אם מתחילים לשמור משהו חדש, מעדכנים אותו.
+- שחקן יכול למחוק את החשבון שלו בעצמו: SETTINGS > Delete my account.

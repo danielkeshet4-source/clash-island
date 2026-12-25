@@ -1,0 +1,17 @@
+# Where everything in Clash Island comes from
+
+Clash Island is an independent game. It is not connected to or approved by any other game or company.
+
+| Part | Source | Licence |
+| --- | --- | --- |
+| Game code, world, weapons, sky turtle, dances | Made for this game | Own work |
+| Dance music and sounds | Synthesised in the browser by the game code | Own work |
+| `art/lobby.svg` | Drawn for this game | Own work |
+| `public/models/street_rebel.glb` | Built by `tools/build_rebel_skin.py` | Own work. Reference image, if any: **not recorded** |
+| `public/models/ninja_rabbit.glb` | Source image or model **not recorded** | **To be confirmed by the owner** |
+| `public/models/chicken_fighter.glb` | Source image or model **not recorded** | **To be confirmed by the owner** |
+| Lilita One, Rubik fonts | `@fontsource` packages | SIL Open Font License 1.1 |
+| three.js, socket.io, express, pg | npm packages | MIT |
+
+Before adding a model, picture, sound or font, add a line here with its source and licence.
+Do not add anything taken from another game, film or brand.

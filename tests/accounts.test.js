@@ -46,3 +46,19 @@ test('accounts: register, log in, save progress and survive a restart', async ()
   assert.equal(shared.speed, 25);
   await api.close();
 });
+
+test('accounts: a player can delete their account, and a late save does not bring it back', async () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ci-del-')), 'accounts.json');
+  const store = fileStore(file), app = express(); mountAccounts(app, express, store);
+  const server = app.listen(0); await new Promise(r => server.once('listening', r));
+  const call = async (method, url, body, token) => (await fetch(`http://127.0.0.1:${server.address().port}/api${url}`, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body && JSON.stringify(body) }));
+  const made = await (await call('POST', '/register', { name: 'Gone_1', password: 'secret-pass' })).json();
+  assert.equal((await call('DELETE', '/account', { name: 'Gone_1', password: 'wrong' })).status, 401);
+  assert.equal((await call('GET', '/me', null, made.token)).status, 200);
+  const late = await store.get('gone_1');
+  assert.equal((await call('DELETE', '/account', { name: 'Gone_1', password: 'secret-pass' })).status, 200);
+  await store.put('gone_1', late);
+  assert.equal((await call('GET', '/me', null, made.token)).status, 401);
+  assert.equal(fs.readFileSync(file, 'utf8').includes('Gone_1'), false);
+  await new Promise(r => server.close(r));
+});

@@ -82,7 +82,7 @@
       if (box.classList.contains('ctlOpen')) { c.remove(); giftOpen = false; showGifts(); return; }
       box.classList.add('ctlOpen');
       const list = el('ul');
-      if (g.kbucks) list.append(el('li', '', '+' + g.kbucks + ' KBucks'));
+      if (g.kbucks) list.append(el('li', '', '+' + g.kbucks + ' Pearls'));
       if (g.xp) list.append(el('li', '', '+' + g.xp + ' XP'));
       for (const s of g.skins || []) list.append(el('li', '', s === 'rabbit' ? 'NINJA RABBIT' : 'CHICKEN WARRIOR'));
       for (const d of g.dances || []) { const f = CF.DANCES.find(x => x.id === d); if (f) list.append(el('li', '', f.name)); }

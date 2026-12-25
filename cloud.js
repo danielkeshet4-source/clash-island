@@ -92,6 +92,44 @@
   setInterval(sync, 2500);
   addEventListener('pagehide', sync);
 
+  // Settings: a link to the privacy page and a button that erases the account.
+  (() => {
+    const T = {
+      en: { privacy: 'Privacy', open: 'Delete my account', note: 'This erases your name, progress, skins and stats. It cannot be undone.', pass: 'Your password', go: 'DELETE FOREVER',
+        out: 'Log in first.', lobby: 'Leave the match first.', wrong: 'Wrong password.', fail: 'Could not reach the server. Nothing was deleted.', slow: 'Too many attempts. Wait a minute.' },
+      he: { privacy: 'פרטיות', open: 'מחיקת החשבון שלי', note: 'השם, ההתקדמות, הסקינים והנתונים יימחקו. אי אפשר לבטל.', pass: 'הסיסמה שלך', go: 'מחיקה לתמיד',
+        out: 'צריך להתחבר קודם.', lobby: 'צריך לצאת מהמשחק קודם.', wrong: 'סיסמה שגויה.', fail: 'אין חיבור לשרת. שום דבר לא נמחק.', slow: 'יותר מדי ניסיונות. חכו דקה.' }
+    };
+    const box = $('accountPrivacy'), t = () => T[quickLanguage] || T.en;
+    box.innerHTML = '<div class="qs-row"><a href="/privacy.html" target="_blank" rel="noopener" style="color:#ffd23f"></a><button type="button" id="delOpen" style="background:none;border:0;color:#ffb3b3;font:inherit;text-decoration:underline;cursor:pointer;padding:8px"></button></div>' +
+      '<form id="delForm" hidden style="padding:12px 4px"><p id="delNote" style="margin:0 0 10px;font-size:14px"></p><div style="display:flex;gap:10px;flex-wrap:wrap"><input type="password" id="delPass" autocomplete="current-password" maxlength="64" style="flex:1;min-width:150px;padding:11px;border-radius:8px;border:1px solid #ffffff55;background:#0b1328;color:#fff;font:inherit"><button id="delGo" style="padding:11px 16px;border:0;border-radius:8px;background:#c9303e;color:#fff;font:800 14px Rubik,sans-serif;cursor:pointer"></button></div><p id="delMsg" role="status" style="margin:10px 0 0;color:#ffd23f;font-size:14px"></p></form>';
+    const label = () => { const x = t(); box.querySelector('a').textContent = x.privacy; $('delOpen').textContent = x.open; $('delNote').textContent = x.note; $('delPass').placeholder = x.pass; $('delPass').setAttribute('aria-label', x.pass); $('delGo').textContent = x.go; };
+    label(); $('quickLanguage').addEventListener('change', label);
+    $('delPass').addEventListener('keydown', e => e.stopPropagation());
+    $('delOpen').onclick = () => { $('delForm').hidden = !$('delForm').hidden; $('delMsg').textContent = ''; $('delPass').value = ''; if (!$('delForm').hidden) $('delPass').focus(); };
+    $('delForm').onsubmit = async e => {
+      e.preventDefault();
+      const x = t(), say = m => { $('delMsg').textContent = m; };
+      if (!acct) return say(x.out);
+      if (mode !== 'lobby') return say(x.lobby);
+      const k = acct, me = users()[k], password = $('delPass').value;
+      $('delGo').disabled = true;
+      try {
+        if (!me || !password) return say(x.wrong);
+        const r = await api('DELETE', '/account', { name: me.name, password });
+        if (r.status === 429) return say(x.slow);
+        // A name that belongs to someone else online (401) is only removed from this device, and only with its own password.
+        const localOk = !!me.salt && await pwHash(me.salt, password) === me.hash;
+        if (r.status === 401 && (links()[k] || !localOk)) return say(x.wrong);
+        if (r.status === 404 && !localOk) return say(x.wrong);
+        if (![200, 401, 404].includes(r.status)) return say(x.fail);
+        link(k, null); acct = null;
+        const U = users(); delete U[k]; saveUsers(U); ls.d(SSK); ls.d('ic_brain_v2:' + k);
+        location.reload();
+      } finally { $('delGo').disabled = false; }
+    };
+  })();
+
   // Someone who is already signed in on this device: fetch their latest progress.
   (async () => {
     if (!acct) return;

@@ -1,4 +1,4 @@
-// CLASH ISLAND progression: dances and the Battle Pass.
+// CLASH ISLAND progression: dances and the Island Pass.
 (() => {
   'use strict';
   const S = Math.sin, A = Math.abs, PI = Math.PI;
@@ -6,10 +6,10 @@
   const DANCES = [
     { id: 'groove', name: 'STREET GROOVE', price: 0 },
     { id: 'wave', name: 'SUPER WAVE', price: 600 },
-    { id: 'floss', name: 'FLOSS', price: 1200 },
+    { id: 'floss', name: 'TIDE ROLL', price: 1200 },
     { id: 'robot', name: 'ROBOT', price: 1200 },
     { id: 'disco', name: 'DISCO STAR', price: 1600 },
-    { id: 'jacks', name: 'HYPE JUMP', price: 1600 },
+    { id: 'jacks', name: 'STAR JUMP', price: 1600 },
     { id: 'kicks', name: 'KAZACHOK', price: 2000 },
     { id: 'spin', name: 'BREAKDANCE SPIN', price: 2500 },
     { id: 'chicken', name: 'CHICKEN DANCE', price: null } // part of the Chicken bundle
@@ -39,10 +39,12 @@
     return P({ aL: seg(1, -1), fL: seg(0, 1), aR: seg(3, 1), fR: seg(4, -1), torso: [0, 0, (k - 2) * .09], head: [lift(2) * -.25, 0, (k - 2) * .1], hips: [(k - 2) * -.035, 0, 0], ...stance(.22, .1 + lift(2) * .35) });
   };
 
-  // floss: straight arms swing to one side (one in front, one behind) while the hips go the other way
-  const flossSide = front => P({ aL: [.62, -.8, front * .62], fL: [.62, -.8, front * .62], aR: [-.62, -.8, front * .62], fR: [-.62, -.8, front * .62],
-    hips: [-.14, 0, 0], torso: [.04, 0, .1], head: [0, 0, -.12], ...stance(.2, .16) });
-  const flossA = flossSide(1), flossB = M(flossSide(1)), flossC = flossSide(-1), flossD = M(flossSide(-1));
+  // tide roll: both hands scoop low, roll up over the shoulder like a wave and wash back.
+  // (The id stays "floss" so dances that players already own keep working.)
+  const tideLow = P({ aL: [.35, -.8, .55], fL: [.2, -.35, .95], aR: [-.15, -.8, .6], fR: [-.45, -.3, .9], ...stance(.36, .7), hips: [.12, 0, 0], torso: [.32, .25, -.12], head: [.2, .2, 0] });
+  const tideMid = P({ aL: [.8, 0, .6], fL: [.4, .5, .75], aR: [-.35, -.1, .95], fR: [-.8, .35, .5], ...stance(.3, .3), hips: [.06, 0, 0], torso: [.05, .4, -.08], head: [0, .35, 0] });
+  const tideHigh = P({ aL: [.55, .85, .2], fL: [-.45, .9, .1], aR: [-.2, .8, .55], fR: [-.8, .6, .1], ...stance(.24, .1), hips: [-.08, 0, 0], torso: [-.14, .1, .16], head: [-.25, .1, .1], hop: .05 });
+  const tideWash = P({ ...both([.95, -.1, .3], [.85, -.35, .4]), ...stance(.34, .5), torso: [.15, 0, 0], head: [.1, 0, 0] });
 
   // robot: hard stops, right angles
   const r1 = P({ aL: [.1, 0, 1], fL: [0, 1, 0], aR: [1, 0, 0], fR: [0, -1, 0], head: [0, .7, 0], torso: [0, .4, 0] });
@@ -55,7 +57,7 @@
   const dDown = P({ aR: [-.55, -.65, .65], fR: [-.55, -.65, .65], aL: [.95, -.55, -.15], fL: [-.85, -.45, .15], hips: [-.11, 0, 0], torso: [.2, .4, .12], head: [.25, .35, -.1], lL: [.1, -1, 0], lR: [.3, -1, .25], sR: [.1, -1, -.35] });
   const roll = (a, l) => P({ aL: [.15, -.15 + a, 1], fL: [-1, .25 - a, .35], aR: [.15, -.15 - a, 1], fR: [-1, .25 + a, .35], ...stance(.3, .28), hips: [l * .1, 0, 0], torso: [.12, l * .25, l * -.1] });
 
-  // hype jump: crouch, explode up, land wide
+  // star jump: crouch, explode up, land wide
   const crouch = P({ ...both([.45, -.6, -.7], [.3, -.8, .5]), ...stance(.38, .85), torso: [.5, 0, 0], head: [-.3, 0, 0] });
   const star = P({ ...both([.75, .72, 0], [.6, .82, .1]), lL: [.62, -.8, 0], sL: [.62, -.8, -.1], lR: [.62, -.8, 0], sR: [.62, -.8, -.1], torso: [-.18, 0, 0], head: [-.3, 0, 0], hop: .55 });
   const tuck = P({ ...both([.3, .9, .35], [-.2, 1, .1]), lL: [.25, -.25, 1], sL: [.1, -1, -.35], lR: [.25, -.25, 1], sR: [.1, -1, -.35], torso: [.1, 0, 0], hop: .62 });
@@ -84,7 +86,7 @@
   const SEQ = {
     groove: { bpm: 112, keys: [g1, g2, M(g1), g2, g1, g2, M(g1), g2, g3, g2, M(g3), g2, pumpHi, g2, M(pumpHi), g2, turn(g1, PI * .66), turn(g2, PI * 1.33), turn(pumpHi, PI * 2), turn(g2, PI * 2), g3, M(g3), pumpHi, M(pumpHi)] },
     wave: { bpm: 330, snap: 1, keys: [0, 1, 2, 3, 4, 4, 3, 2, 1, 0].map(waveKey) },
-    floss: { bpm: 215, keys: [flossA, flossB, flossC, flossA, flossB, flossD, flossA, flossB, flossC, flossA, flossB, flossD, low(flossA), low(flossB), low(flossC), low(flossA), low(flossB), low(flossD), turn(flossA, PI), turn(flossB, PI * 2)] },
+    floss: { bpm: 150, keys: [tideLow, tideMid, tideHigh, tideWash, M(tideLow), M(tideMid), M(tideHigh), tideWash, tideLow, tideMid, turn(tideHigh, PI), turn(tideWash, PI), turn(M(tideLow), PI), turn(M(tideMid), PI * 1.5), turn(M(tideHigh), PI * 2), turn(tideWash, PI * 2)] },
     robot: { bpm: 135, snap: .28, keys: [r1, r1, r2, M(r1), r3, r2, M(r3), r4, r2, M(r4)] },
     disco: { bpm: 126, keys: [dUp, dDown, dUp, dDown, roll(.3, 1), roll(-.3, 1), roll(.3, -1), roll(-.3, -1), M(dUp), M(dDown), M(dUp), M(dDown), turn(dUp, 2), turn(dUp, 4), turn(dUp, PI * 2), turn(dDown, PI * 2)] },
     jacks: { bpm: 150, keys: [crouch, star, crouch, tuck, crouch, turn(star, PI), turn(crouch, PI), turn(tuck, PI * 2), pumpHi, g2, M(pumpHi), g2, crouch, turn(star, PI), turn(star, PI * 2), crouch] },
@@ -95,7 +97,7 @@
 
   const mix = (a, b, k) => Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * k) : a + (b - a) * k;
   // how much each dance bounces in the knees and travels sideways
-  const FLOW = { groove: [.2, .17], wave: [.07, 0], floss: [.13, 0], robot: [0, 0], disco: [.17, .14], jacks: [.05, 0], kicks: [.05, .1], spin: [.1, .08], chicken: [.14, .12] };
+  const FLOW = { groove: [.2, .17], wave: [.07, 0], floss: [.12, .12], robot: [0, 0], disco: [.17, .14], jacks: [.05, 0], kicks: [.05, .1], spin: [.1, .08], chicken: [.14, .12] };
   const ease = f => f * f * (3 - 2 * f);
   function sample(d, t) {
     const n = d.keys.length, beat = Math.max(0, t) * d.bpm / 60, i = Math.floor(beat) % n;
@@ -164,7 +166,7 @@
 
   // Little figure drawn from the dance itself, used instead of an icon.
   function icon(id) {
-    const d = SEQ[id] || SEQ.groove, pick = { groove: 12, wave: 4, floss: 0, robot: 0, disco: 0, jacks: 1, kicks: 0, spin: 14, chicken: 8 }[id] || 0, p = d.keys[pick];
+    const d = SEQ[id] || SEQ.groove, pick = { groove: 12, wave: 4, floss: 2, robot: 0, disco: 0, jacks: 1, kicks: 0, spin: 14, chicken: 8 }[id] || 0, p = d.keys[pick];
     const norm = a => { const x = a[0] + a[2] * .55, l = Math.hypot(x, a[1], a[2] * .4) || 1; return [x / l, a[1] / l]; };
     const line = (pts) => '<polyline points="' + pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') + '"/>';
     const limb = (start, first, second, side, l1, l2) => { const a = norm(first), b = norm(second), m = [start[0] + a[0] * side * l1, start[1] - a[1] * l1]; return line([start, m, [m[0] + b[0] * side * l2, m[1] - b[1] * l2]]); };
@@ -174,7 +176,7 @@
       limb(neck, p.aL, p.fL, 1, 11, 11) + limb(neck, p.aR, p.fR, -1, 11, 11) + limb(hip, p.lL, p.sL, 1, 11, 11) + limb(hip, p.lR, p.sR, -1, 11, 11) + '</svg>';
   }
 
-  // ---------- Battle Pass ----------
+  // ---------- Island Pass ----------
   const XP_PER_LEVEL = 300, MAX_LEVEL = 30;
   const DANCE_REWARDS = { 3: 'wave', 6: 'floss', 9: 'robot', 13: 'disco', 17: 'jacks', 22: 'kicks', 27: 'spin' };
   const TIERS = [];
