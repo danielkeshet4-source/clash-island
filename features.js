@@ -80,30 +80,50 @@
   const clap = P({ ...both([.25, -.2, 1], [-.75, .15, .65]), ...stance(.18, .1), head: [-.1, 0, 0], hop: .16 });
 
   const turn = (p, a) => P(Object.assign({}, p, { spin: a }));
+  const low = p => P(Object.assign({}, p, stance(.36, .62)));
   const SEQ = {
-    groove: { bpm: 112, keys: [g1, g2, M(g1), g2, g1, g2, M(g1), g2, g3, g2, M(g3), g2, pumpHi, g2, M(pumpHi), g2] },
+    groove: { bpm: 112, keys: [g1, g2, M(g1), g2, g1, g2, M(g1), g2, g3, g2, M(g3), g2, pumpHi, g2, M(pumpHi), g2, turn(g1, PI * .66), turn(g2, PI * 1.33), turn(pumpHi, PI * 2), turn(g2, PI * 2), g3, M(g3), pumpHi, M(pumpHi)] },
     wave: { bpm: 330, snap: 1, keys: [0, 1, 2, 3, 4, 4, 3, 2, 1, 0].map(waveKey) },
-    floss: { bpm: 215, keys: [flossA, flossB, flossC, flossA, flossB, flossD] },
+    floss: { bpm: 215, keys: [flossA, flossB, flossC, flossA, flossB, flossD, flossA, flossB, flossC, flossA, flossB, flossD, low(flossA), low(flossB), low(flossC), low(flossA), low(flossB), low(flossD), turn(flossA, PI), turn(flossB, PI * 2)] },
     robot: { bpm: 135, snap: .28, keys: [r1, r1, r2, M(r1), r3, r2, M(r3), r4, r2, M(r4)] },
     disco: { bpm: 126, keys: [dUp, dDown, dUp, dDown, roll(.3, 1), roll(-.3, 1), roll(.3, -1), roll(-.3, -1), M(dUp), M(dDown), M(dUp), M(dDown), turn(dUp, 2), turn(dUp, 4), turn(dUp, PI * 2), turn(dDown, PI * 2)] },
-    jacks: { bpm: 150, keys: [crouch, star, crouch, tuck, crouch, turn(star, PI), turn(crouch, PI), turn(tuck, PI * 2)] },
-    kicks: { bpm: 140, keys: [kz, kzm, kz, kzm, kz, kzm, kzUp, crouch] },
+    jacks: { bpm: 150, keys: [crouch, star, crouch, tuck, crouch, turn(star, PI), turn(crouch, PI), turn(tuck, PI * 2), pumpHi, g2, M(pumpHi), g2, crouch, turn(star, PI), turn(star, PI * 2), crouch] },
+    kicks: { bpm: 140, keys: [kz, kzm, kz, kzm, kz, kzm, kzUp, crouch, turn(kz, PI * .5), turn(kzm, PI), turn(kz, PI * 1.5), turn(kzm, PI * 2), kz, kzm, kzUp, star] },
     spin: { bpm: 150, keys: [rockA, g2, rockB, g2, rockA, g2, rockB, crouch, turn(spinOpen, PI), turn(spinOpen, PI * 2), turn(spinOpen, PI * 3), turn(spinOpen, PI * 4), turn(spinOpen, PI * 5), turn(spinOpen, PI * 6), turn(freeze, PI * 6), turn(freeze, PI * 6)] },
     chicken: { bpm: 236, keys: [beak, beakOpen, beak, beakOpen, beak, beakOpen, beak, beakOpen, flapUp, flapDown, flapUp, flapDown, flapUp, flapDown, flapUp, flapDown, wag(1), wag(-1), wag(1), wag(-1), wag(1), wag(-1), wag(1), wag(-1), clap, P({ ...stance(.2, .3) }), clap, P({ ...stance(.2, .3) })] }
   };
 
   const mix = (a, b, k) => Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * k) : a + (b - a) * k;
-  // Pose at time t (seconds since the dance started).
-  function dancePose(id, t) {
-    const d = SEQ[id] || SEQ.groove, n = d.keys.length, beat = t * d.bpm / 60, i = Math.floor(beat) % n;
-    const prev = d.keys[(i + n - 1) % n], next = d.keys[i], f = Math.min(1, (beat % 1) / (d.snap || .72));
-    // smooth move with a little overshoot, then hold on the beat
+  // how much each dance bounces in the knees and travels sideways
+  const FLOW = { groove: [.2, .17], wave: [.07, 0], floss: [.13, 0], robot: [0, 0], disco: [.17, .14], jacks: [.05, 0], kicks: [.05, .1], spin: [.1, .08], chicken: [.14, .12] };
+  const ease = f => f * f * (3 - 2 * f);
+  function sample(d, t) {
+    const n = d.keys.length, beat = Math.max(0, t) * d.bpm / 60, i = Math.floor(beat) % n;
+    const prev = d.keys[(i + n - 1) % n], next = d.keys[i], after = d.keys[(i + 1) % n], hit = d.snap || .72, raw = beat % 1, f = Math.min(1, raw / hit);
+    // whip into the pose with a little overshoot, then start drifting toward the next one so nothing freezes
     const k = d.snap === 1 ? f : 1 + 2.2 * Math.pow(f - 1, 3) + 1.2 * Math.pow(f - 1, 2), pose = {};
-    for (const key in REST) pose[key] = mix(prev[key], next[key], k);
+    const drift = !d.snap && raw > hit ? ease((raw - hit) / (1 - hit)) * .09 : 0;
+    for (const key in REST) { const v = mix(prev[key], next[key], k); pose[key] = drift ? mix(v, after[key], drift) : v; }
     // spins never unwind when the loop restarts
     let from = prev.spin, to = next.spin; while (to - from > PI + .01) from += PI * 2; while (from - to > PI + .01) from -= PI * 2;
-    pose.spin = from + (to - from) * f;
-    pose.hop = prev.hop + (next.hop - prev.hop) * f + A(S(beat * PI)) * .03;
+    pose.spin = from + (to - from) * ease(f);
+    pose.hop = prev.hop + (next.hop - prev.hop) * ease(f) + A(S(beat * PI)) * .03;
+    return pose;
+  }
+  // Pose at time t (seconds since the dance started). Hips lead, then arms, then hands and head follow.
+  function dancePose(id, t) {
+    const d = SEQ[id] || SEQ.groove, flow = FLOW[id] || FLOW.groove, pose = sample(d, t), beat = t * d.bpm / 60;
+    if (d.snap !== .28) {
+      const late = sample(d, t - .05), later = sample(d, t - .085), lead = sample(d, t + .025);
+      pose.fL = late.fL; pose.fR = late.fR; pose.head = later.head; pose.hips = lead.hips;
+    }
+    const tempo = d.bpm > 180 ? beat / 2 : beat, bend = flow[0] * Math.pow(Math.cos(tempo * PI), 2);
+    for (const side of ['L', 'R']) {
+      const l = pose['l' + side], s_ = pose['s' + side];
+      pose['l' + side] = [l[0], l[1], l[2] + bend]; pose['s' + side] = [s_[0], s_[1], s_[2] - bend];
+    }
+    pose.head = [pose.head[0] + bend * .5, pose.head[1], pose.head[2]];
+    pose.slide = flow[1] * S(tempo * PI / 4);
     return pose;
   }
 
@@ -139,7 +159,7 @@
       drop = Math.max(drop, -t * knee - s * lower);
       restDrop = Math.max(restDrop, -(shin.y / knee) * knee + lower);
     }
-    return { x: pose.hips[0] * blend, y: (Math.min(0, drop - restDrop) + pose.hop) * blend, spin: pose.spin };
+    return { x: (pose.hips[0] + (pose.slide || 0)) * blend, y: (Math.min(0, drop - restDrop) + pose.hop) * blend, spin: pose.spin };
   }
 
   // Little figure drawn from the dance itself, used instead of an icon.
@@ -186,5 +206,64 @@
     return got;
   }
 
-  window.CF = { DANCES, dancePose, applyDance, icon, TIERS, XP_PER_LEVEL, MAX_LEVEL, levelFor, award };
+  // ---------- dance music, synthesised on the spot ----------
+  const TUNES = { groove: [45, [0, 0, 7, 10]], wave: [41, [0, 3, 7, 3]], floss: [48, [0, 5, 7, 5]], robot: [38, [0, 0, 12, 0]], disco: [43, [0, 12, 7, 12]],
+    jacks: [46, [0, 7, 3, 10]], kicks: [50, [0, 3, 5, 7]], spin: [40, [0, 0, 3, 5]], chicken: [52, [0, 4, 7, 4]] };
+  let ac = null, out = null, noise = null, playing = '', nextStep = 0, step = 0;
+  const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  function tone(type, freq, at, len, vol, slideTo) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(freq, at);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, at + len);
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + len); o.connect(g); g.connect(out); o.start(at); o.stop(at + len);
+  }
+  function hiss(at, len, vol, from) {
+    const b = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); b.buffer = noise; f.type = 'highpass'; f.frequency.value = from;
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + len); b.connect(f); f.connect(g); g.connect(out); b.start(at); b.stop(at + len);
+  }
+  // Call often with the dance that should be heard ('' for silence).
+  function music(id) {
+    if (!id) { if (playing) { playing = ''; out.gain.setTargetAtTime(0, ac.currentTime, .05); } return; }
+    try {
+      if (!ac) {
+        ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.connect(ac.destination);
+        noise = ac.createBuffer(1, ac.sampleRate / 4, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ac.state === 'suspended') ac.resume();
+      let bpm = (SEQ[id] || SEQ.groove).bpm; while (bpm > 170) bpm /= 2;
+      if (playing !== id) { playing = id; step = 0; nextStep = ac.currentTime + .05; out.gain.cancelScheduledValues(ac.currentTime); out.gain.setValueAtTime(.22, ac.currentTime); }
+      const [root, line] = TUNES[id] || TUNES.groove, eighth = 30 / bpm;
+      if (nextStep < ac.currentTime) nextStep = ac.currentTime + .02;
+      for (; nextStep < ac.currentTime + .3; nextStep += eighth, step++) {
+        const at = nextStep, s8 = step % 8;
+        if (step % 2 === 0) tone('sine', 150, at, .16, .9, 45);
+        if (s8 === 2 || s8 === 6) hiss(at, .12, .35, 1500);
+        hiss(at, .035, step % 2 ? .22 : .1, 7000);
+        tone('triangle', hz(root + line[(step >> 1) % 4]), at, eighth * .9, .42);
+        if (s8 === 3 || s8 === 6 || (step % 16) === 14) tone('square', hz(root + 24 + line[(step >> 2) % 4]), at, eighth * .7, .07);
+      }
+    } catch (e) { /* no sound on this device */ }
+  }
+
+  // A glowing floor and a few sparks that follow a dancer.
+  function danceFx() {
+    const g = new THREE.Group(), mat = o => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(.95, 32), mat(.3)), ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.14, 40), mat(.7));
+    disc.rotation.x = ring.rotation.x = -Math.PI / 2; disc.position.y = .05; ring.position.y = .06; g.add(disc, ring);
+    const bit = new THREE.OctahedronGeometry(.05), sparks = [];
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(bit, mat(.9)); sparks.push(m); g.add(m); }
+    g.userData.update = (id, t) => {
+      let bpm = (SEQ[id] || SEQ.groove).bpm; while (bpm > 170) bpm /= 2;
+      const beat = t * bpm / 60, pulse = Math.pow(1 - (beat % 1), 2), hue = (Math.floor(beat) * .17) % 1;
+      disc.material.color.setHSL(hue, .9, .55); ring.material.color.setHSL((hue + .5) % 1, .95, .6);
+      ring.scale.setScalar(1 + pulse * .22); disc.material.opacity = .22 + pulse * .22;
+      sparks.forEach((m, i) => {
+        const a = t * 1.3 + i * PI * 2 / 10, rise = (t * .55 + i * .37) % 1;
+        m.position.set(Math.cos(a) * 1.05, .1 + rise * 2.1, Math.sin(a) * 1.05); m.scale.setScalar((1 - rise) * (1 + pulse)); m.rotation.y = a * 3;
+        m.material.color.setHSL((hue + i * .1) % 1, .9, .65);
+      });
+    };
+    return g;
+  }
+
+  window.CF = { music, danceFx, DANCES, dancePose, applyDance, icon, TIERS, XP_PER_LEVEL, MAX_LEVEL, levelFor, award };
 })();
