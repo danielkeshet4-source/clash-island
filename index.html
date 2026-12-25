@@ -584,6 +584,7 @@ body{color:#fff}
 <div id="lobbyImageBackground" aria-hidden="true"></div>
 <canvas id="gl"></canvas>
 <script src="/node_modules/three/build/three.min.js"></script>
+<script src="/node_modules/three/examples/js/loaders/GLTFLoader.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 let acct=null;
@@ -1058,61 +1059,6 @@ function char(c,bot){const g=new THREE.Group(),cm=bot?new THREE.MeshStandardMate
   g.crest=mt(new THREE.Mesh(new THREE.ConeGeometry(.12,.55,5)),0,2.2,.05,new THREE.MeshBasicMaterial({color:0xfff2a0}))}
   g.body=b;if(bot)g.scale.setScalar(1.28+R()*.12);return g}
 
-let chickenOBJAssetPromise=null;
-function loadUploadedChickenOBJ(){
- if(!chickenOBJAssetPromise){
-  chickenOBJAssetPromise=fetch('/models/chicken-warrior.obj').then(response=>{
-   if(!response.ok)throw new Error('Chicken OBJ request failed: '+response.status);
-   return response.text();
-  }).then(source=>{
-   const positions=[],colors=[],indices=[];
-   for(const raw of source.split(/\r?\n/)){
-    const line=raw.trim();
-    if(line.startsWith('v ')){
-     const p=line.split(/\s+/).slice(1).map(Number);
-     if(p.length<3||!p.slice(0,3).every(Number.isFinite))continue;
-     const scale=2.9/80;
-     positions.push(p[0]*scale,p[2]*scale,-p[1]*scale);
-     colors.push(...(p.length>=6?p.slice(3,6).map(v=>Math.max(0,Math.min(1,v))):[1,1,1]));
-    }else if(line.startsWith('f ')){
-     const ids=line.split(/\s+/).slice(1).map(v=>parseInt(v.split('/')[0],10)-1).filter(v=>Number.isInteger(v)&&v>=0);
-     for(let i=1;i<ids.length-1;i++)indices.push(ids[0],ids[i],ids[i+1]);
-    }
-   }
-   if(!positions.length||!indices.length)throw new Error('Chicken OBJ contains no usable mesh');
-   const geometry=new THREE.BufferGeometry();
-   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-   geometry.setIndex(indices);
-   geometry.computeBoundingBox();
-   const bounds=geometry.boundingBox;
-   const height=Math.max(.001,bounds.max.y-bounds.min.y);
-   geometry.translate(-(bounds.min.x+bounds.max.x)/2,-bounds.min.y,-(bounds.min.z+bounds.max.z)/2);
-   geometry.scale(2.65/height,2.65/height,2.65/height);
-   geometry.computeVertexNormals();geometry.computeBoundingSphere();
-   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.015,side:THREE.DoubleSide,toneMapped:false});
-   return {geometry,material};
-  });
- }
- return chickenOBJAssetPromise;
-}
-function attachUploadedChickenOBJ(rig){
- if(!rig||rig.userData.uploadedModelLoading||rig.userData.uploadedModelReady)return;
- rig.userData.uploadedModelLoading=true;
- loadUploadedChickenOBJ().then(asset=>{
-  if(!rig.parent&&rig!==meG?.userData?.chickenRig)return;
-  const mesh=new THREE.Mesh(asset.geometry,asset.material);
-  mesh.name='UploadedChickenWarrior';mesh.castShadow=true;mesh.receiveShadow=true;
-  rig.add(mesh);rig.userData.externalMesh=mesh;rig.userData.uploadedModelReady=true;rig.userData.uploadedModelLoading=false;
-  // The imported chicken OBJ already contains its own vertex-painted eyes.
-  // Do not add a second, hard-coded eye pair: that overlay can float off the face
-  // when the OBJ's coordinate/orientation differs from the procedural fallback.
-  (rig.userData.fallbackParts||[]).forEach(part=>{part.visible=false});
-  window.__clashChickenOBJInstances=(window.__clashChickenOBJInstances||0)+1;
-  window.__clashChickenOBJVertexCount=asset.geometry.attributes.position.count;
-  window.__clashChickenOBJTriangleCount=asset.geometry.index.count/3;
- }).catch(error=>{rig.userData.uploadedModelLoading=false;console.error('Uploaded Chicken Warrior model failed to load; keeping fallback model',error)});
-}
 function buildChickenModel(){
  const g=new THREE.Group();
  const mat=(c,r=.88,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
@@ -1236,12 +1182,120 @@ function buildChickenModel(){
  }
  // Keep the procedural fallback separate; no goggles or glasses on the chicken.
  g.userData.fallbackParts=g.children.slice();
-  // The uploaded chicken-warrior.obj is actually the rabbit OBJ. Never attach it to the chicken rig:
-  // its different face orientation made the fixed chicken eye overlay appear on the side.
-  // Keep the correctly-faced procedural Chicken Warrior until a real chicken model is supplied.
-
  return g;
 }
+// ---- GLB character skins: jointed models that follow the procedural animation rig ----
+const FP_PAW=new THREE.MeshLambertMaterial({color:0xeeece8}),FP_SLEEVE=new THREE.MeshLambertMaterial({color:0x1f1d22});
+const SKIN_FILES={default:'/models/ninja_rabbit.glb',chicken:'/models/chicken_fighter.glb'},SKIN_SCALE=1.1,skinAssets={},AVATARS=new Set();
+function loadSkinAsset(id){
+  if(!skinAssets[id])skinAssets[id]=new Promise((ok,fail)=>new THREE.GLTFLoader().load(SKIN_FILES[id],file=>ok(file.scene),undefined,error=>{delete skinAssets[id];fail(error)}));
+  return skinAssets[id];
+}
+function ensureSkin(g,id){
+  const u=g.userData;u.glb=u.glb||{};u.glbPending=u.glbPending||{};
+  if(u.glb[id]||u.glbPending[id]||!THREE.GLTFLoader)return;
+  u.glbPending[id]=true;
+  loadSkinAsset(id).then(source=>{
+    const model=source.clone(true),holder=new THREE.Group(),nodes={},tints=[],copies=new Map();
+    model.traverse(o=>{
+      if(o.isMesh){
+        o.raycast=()=>{};o.castShadow=true;o.receiveShadow=true; // hit detection keeps using the original hitbox rig
+        if(o.material.name.startsWith('tint')){if(!copies.has(o.material)){const m=o.material.clone();m.userData={base:o.material.color.clone()};copies.set(o.material,m);tints.push(m)}o.material=copies.get(o.material)}
+      }else if(o.name)nodes[o.name]={o,y:o.position.y};
+    });
+    holder.name='GLBSkin_'+id;holder.rotation.y=Math.PI;holder.scale.setScalar(SKIN_SCALE);holder.add(model);g.add(holder);
+    u.glb[id]={holder,nodes,tints,tint:undefined};u.glbPending[id]=false;
+    showSkin(g);
+  }).catch(error=>{u.glbPending[id]=false;console.error('Skin model failed to load; keeping the simple model',id,error)});
+}
+function inHeldWeapon(o,held){for(;o;o=o.parent)if(o===held)return true;return false}
+function showSkin(g){
+  const u=g.userData,id=u.skinId||'default',chicken=id==='chicken',ready=u.glb&&u.glb[id];
+  if(u.glb)for(const key of Object.keys(u.glb))u.glb[key].holder.visible=key===id;
+  for(const part of u.rabbitParts||[]){
+    part.visible=ready?true:!chicken;
+    part.traverse(o=>{if(o.isMesh&&!inHeldWeapon(o,u.heldWeapon))o.visible=!ready});
+  }
+  if(u.chickenRig)u.chickenRig.visible=chicken&&!ready;
+  placeHeldWeapon(g);
+}
+function placeHeldWeapon(g){
+  const u=g.userData,held=u.heldWeapon,id=Number(String(u.heldWeaponSignature||'').split(':')[0]);
+  if(!held||!(id>=1&&id<=7))return;
+  const fallbackChicken=!!(u.chickenRig&&u.chickenRig.visible),parent=fallbackChicken?u.chickenRig:g.armR;
+  if(fallbackChicken){held.position.set(.40,1.12,-.38);held.scale.setScalar(.48);held.rotation.set(.05,0,-.08)}
+  else{held.position.set(.01,-.66,-.14);held.scale.setScalar(.68);held.rotation.set(0,0,0)}
+  if(held.parent!==parent)parent.add(held);
+  u.heldWeaponBase=held.position.clone();u.heldWeaponParent=parent;
+}
+const skinQ=new THREE.Quaternion(),skinQ2=new THREE.Quaternion(),skinE=new THREE.Euler(),SKIN_Z=new THREE.Vector3(0,0,1);
+// Runs right before rendering, after anim(), weapon poses and emotes have updated the rig.
+function syncSkin(g){
+  const u=g.userData,id=u.skinId||'default',skinModel=u.glb&&u.glb[id];
+  const chicken=id==='chicken';
+  for(const hatObj of [u.avatarHat,g===meG?hat:null])if(hatObj)hatObj.position.y=chicken?.24:.02;
+  if(!skinModel){ensureSkin(g,id);return}
+  const c=ck(),dt=cl(c-(u.skinLast||c),0,.05);u.skinLast=c;
+  const n=skinModel.nodes,phase=u.animPhase||0,run=u.animBlend||0,move=u.moveState||'ground';
+  const air=move==='jump'||move==='fall'||move==='glide',swim=move==='swim';
+  if(u.wasAir&&!air)u.land=1;u.wasAir=air;u.land=Math.max(0,(u.land||0)-dt*5);
+  u.airBlend=(u.airBlend||0)+((air?1:0)-(u.airBlend||0))*(1-Math.exp(-dt*12));
+  const air01=u.airBlend,squash=Math.sin((u.land||0)*Math.PI)*.1;
+  skinModel.holder.scale.set(SKIN_SCALE*(1+squash*.5),SKIN_SCALE*(1-squash),SKIN_SCALE*(1+squash*.5));
+  const weaponId=Number(String(u.heldWeaponSignature||'').split(':')[0]),armed=!!u.heldWeapon&&weaponId>=1&&weaponId<=7;
+  const hit=Math.max(0,1-(c-(u.hitT||-9))/.28),flinch=Math.sin(hit*Math.PI)*.22;
+  const dancing=g===meG&&typeof danceUntil!=='undefined'&&danceUntil>c&&mode==='play'&&activeDance==='chicken';
+  const w=Math.sin(c*12);
+  const turn=(name,x,y,z)=>{if(n[name])n[name].o.rotation.set(x,y,z)};
+  const lift=(name,dy)=>{if(n[name])n[name].o.position.y=n[name].y+dy/SKIN_SCALE};
+  // Torso: lean and bob from the rig, plus hip-to-shoulder counter twist while running.
+  const twist=armed?0:Math.sin(phase)*.14*run;
+  const lean=(armed?.45:1)*g.body.rotation.x;
+  turn('torso',-lean+flinch,g.body.rotation.y+twist,-g.body.rotation.z*(armed?.4:1));
+  lift('torso',g.body.position.y-.75-squash*.22+(dancing?Math.abs(w)*.1:0));
+  turn('head',-g.head.rotation.x+lean*.6-flinch*.5,-twist*.8,-g.head.rotation.z+(dancing?Math.sin(c*8)*.2:0));
+  // Arms / wings mirror the rig rotations; the rest pose of the model is an A-pose.
+  const arm=(name,proxy,side,holding)=>{
+    const node=n[name];if(!node)return;
+    const splay=side*(holding?(chicken?.42:.58):(chicken?.06:.3));
+    let x=proxy.rotation.x,z=proxy.rotation.z;
+    if(chicken&&!holding){
+      const spread=air01*(.3+Math.abs(Math.sin(c*11))*.5)+(dancing?.35+Math.abs(w)*.9:0)+Math.max(0,Math.sin(phase*2))*.08*run;
+      z+=(name.endsWith('R')?1:-1)*spread;
+    }
+    skinE.set(-x,proxy.rotation.y,-z);skinQ.setFromEuler(skinE);
+    skinQ.multiply(skinQ2.setFromAxisAngle(SKIN_Z,splay));
+    node.o.quaternion.copy(n.torso.o.quaternion).invert().multiply(skinQ);
+  };
+  if(chicken){arm('wing_R',g.armR,1,armed);arm('wing_L',g.arm,-1,armed)}
+  else{
+    arm('arm_R',g.armR,1,armed);arm('arm_L',g.arm,-1,armed);
+    const bend=.28+run*.75+air01*.5;
+    turn('fore_R',armed?0:-bend-Math.max(0,Math.sin(phase+Math.PI))*.25*run,0,0);
+    turn('fore_L',armed?-.22:-bend-Math.max(0,Math.sin(phase))*.25*run,0,0);
+  }
+  // Legs with real knee bend: the knee folds while the leg swings forward.
+  for(const [key,proxy,dir] of [['L',g.legL,1],['R',g.legR,-1]]){
+    const extra=dancing?Math.sin(c*12+(dir>0?0:Math.PI))*.65:0;
+    const x=proxy.rotation.x+extra;
+    turn('leg_'+key,-x,0,-proxy.rotation.z);
+    lift('leg_'+key,(proxy.position.y-.72)*.45-squash*.12);
+    let knee=.06+Math.max(0,Math.cos(phase)*dir)*run*1.25+squash*3;
+    if(air01>.01)knee=knee*(1-air01)+(dir>0?.55:1.05)*air01;
+    if(swim)knee=.35+Math.abs(Math.sin(phase*2.15+(dir>0?0:Math.PI)))*.6;
+    turn('shin_'+key,knee,0,0);
+  }
+  // Secondary motion.
+  turn('scarf_tails',-run*.12-air01*.35+Math.sin(c*6.5)*.04,Math.sin(c*7.3+(u.animOffset||0))*(.1+run*.14),Math.sin(c*5.1)*.05);
+  if(n.katana){turn('katana',0,0,Math.sin(phase*2)*.03*run);n.katana.o.visible=!u.avatarBack&&!(g===meG&&backItem)}
+  const shooting=(u.shootPulse||0)>0;u.shootPulse=Math.max(0,(u.shootPulse||0)-dt*5);
+  turn('jaw',dancing?Math.abs(w)*.25-.1:shooting||hit>0?.16:-.22+Math.sin(c*2.2+(u.animOffset||0))*.05,0,0);
+  if(skinModel.tint!==(u.tint||null)){
+    skinModel.tint=u.tint||null;
+    for(const m of skinModel.tints){if(skinModel.tint)m.color.set(skinModel.tint).convertSRGBToLinear().multiplyScalar(chicken?1:.55);else m.color.copy(m.userData.base)}
+  }
+}
+function syncAvatars(){for(const g of AVATARS){if(!g.parent){AVATARS.delete(g);continue}if(g.visible)syncSkin(g)}}
 function bunnyPlayer(){
   const g=new THREE.Group();
   const fur=new THREE.MeshStandardMaterial({color:0x9299a2,roughness:.94});
@@ -1384,6 +1438,9 @@ function bunnyPlayer(){
   // Use the correctly-oriented procedural Chicken Warrior for now. Its eyes are
   // clean, separate high-resolution meshes; the imported OBJ has blurry painted eyes.
   // Do not attach the low-clarity OBJ over this model.
+  // Match the hidden rig's joints to the new models so weapons sit in their hands.
+  g.arm.position.set(-.29,1.6,0);g.armR.position.set(.29,1.6,0);
+  g.userData.skinId='default';AVATARS.add(g);
   return sh(g);
 }
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
@@ -1407,7 +1464,7 @@ function anim(g,s,phase='ground'){
   const dt=cl(c-u.animLast,0,.05);u.animLast=c;
   const moving=cl(s,0,1.5),swimming=phase==='swim',air=phase==='fall'||phase==='glide'||phase==='jump',target=moving>0||swimming?1:0;
   u.animBlend+=(target-u.animBlend)*(1-Math.exp(-dt*(target?11:7)));
-  const run=u.animBlend,rate=swimming?8.4:(moving>1?15.5:10.5);u.animPhase+=dt*((moving>0||swimming)?rate:2.0);
+  u.moveState=phase;u.pace=(u.pace||10.5)+((moving>1?13.5:10.2)-(u.pace||10.5))*(1-Math.exp(-dt*8));const run=u.animBlend,rate=swimming?8.4:u.pace;u.animPhase+=dt*((moving>0||swimming)?rate:2.0);
   const stride=Math.sin(u.animPhase),lift=Math.max(0,Math.cos(u.animPhase));
   const swing=run*(moving>1?.82:.58);
   // Clear, opposing full-body run cycle with visible foot lift and knee drive.
@@ -1463,7 +1520,7 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
   const speed=cl(Number(movement)||0,0,1.5);
   const phase=Number(g.userData.animPhase)||0;
   const bob=Math.sin(phase*1.45)*Math.min(1,speed)*.035;
-  const kick=cl(Number(recoil)||0,0,1)*.24;
+  const kick=cl(Number(recoil)||0,0,1)*.24;if(kick>.05)g.userData.shootPulse=1;
   const ready=aiming?.88:.72;
   const rightX=ready+pitch*.42+bob-kick;
   const leftX=ready+.08+pitch*.30+bob*.45-kick*.60;
@@ -1489,12 +1546,6 @@ function poseWeaponHolder(g,weaponId,aimPitch=0,aiming=false,recoil=0,dt=.016,mo
       rig.wings[0].rotation.x+=(ready+.12+pitch*.18-kick*.25-rig.wings[0].rotation.x)*blend;
       rig.wings[0].rotation.z+=(-.24-rig.wings[0].rotation.z)*blend;
     }
-  }else{
-    g.armR.rotation.x+=(rightX-g.armR.rotation.x)*blend;
-    g.armR.rotation.z+=(-.18-g.armR.rotation.z)*blend;
-    g.arm.rotation.x+=(leftX-g.arm.rotation.x)*blend;
-    g.arm.rotation.z+=(.62-g.arm.rotation.z)*blend;
-    if(g.head)g.head.rotation.x+=(-pitch*.16-g.head.rotation.x)*blend;
   }
   const held=g.userData&&g.userData.heldWeapon;
   if(held){
@@ -1524,6 +1575,7 @@ function setChickenColor(rig,c){
  rig.userData.plumageMaterials.forEach((m,i)=>m.color.copy(base).multiplyScalar([.78,1.12,.62][i]||1));
 }
 function setCol(c){
+ meG.userData.tint=c;
  (meG.clothingMaterials||[]).forEach(m=>m.color.set(c));
  if(meG.userData&&meG.userData.chickenRig)setChickenColor(meG.userData.chickenRig,c);
 }
@@ -1569,22 +1621,9 @@ function setAvatarSkin(g,id){
  if(!g||!g.userData)return;
  const chicken=id==='chicken';
  // The ninja rabbit remains its original model. The imported OBJ belongs only to the chicken rig.
- (g.userData.rabbitParts||[]).forEach(part=>{part.visible=!chicken});
- if(g.userData.chickenRig)g.userData.chickenRig.visible=chicken;
  g.userData.skinId=chicken?'chicken':'default';
- // Keep an equipped third-person weapon attached to the currently visible skin rig.
- const held=g.userData.heldWeapon;
- if(held&&Number(g.userData.heldWeaponSignature?.split(':')[0])>=1&&Number(g.userData.heldWeaponSignature?.split(':')[0])<=7){
-  const parent=chicken?g.userData.chickenRig:g.armR;
-  if(parent&&held.parent!==parent){
-   if(held.parent)held.parent.remove(held);
-   parent.add(held);
-   if(chicken){held.position.set(.40,1.12,-.38);held.scale.set(.48,.48,.48);held.rotation.set(.05,0,-.08)}
-   else{held.position.set(.015,-.48,-.18);held.scale.set(.68,.68,.68);held.rotation.set(0,0,0)}
-   g.userData.heldWeaponBase=held.position.clone();
-   g.userData.heldWeaponParent=parent;
-  }
- }
+  ensureSkin(g,g.userData.skinId);
+  showSkin(g);
 }
 function applyRabbitAppearance(g,appearance,name){
   if(!g)return;
@@ -1602,6 +1641,7 @@ function applyRabbitAppearance(g,appearance,name){
     if(g.userData.avatarBack){g.remove(g.userData.avatarBack);g.userData.avatarBack=null}
     if(hatIndex&&hats[hatIndex]){g.userData.avatarHat=sh(hats[hatIndex]());g.add(g.userData.avatarHat)}
     if(backIndex){g.userData.avatarBack=makeBack(backIndex);if(g.userData.avatarBack)g.add(g.userData.avatarBack)}
+    g.userData.tint=color||null;
     setAvatarSkin(g,skinId);
     g.userData.appearanceSignature=signature;
   }
@@ -1672,9 +1712,10 @@ function setAvatarHeldWeapon(g,weaponId,tier){
     g.userData.heldWeaponParent=attachTo;
   }
   g.userData.heldWeaponSignature=sig;
+  placeHeldWeapon(g);
 }
 var skin=0,hatI=0,curCol=null;const SK=[{n:'NINJA RABBIT',e:'🐰',id:'default'},{n:'CHICKEN WARRIOR',e:'',id:'chicken'}];
-function setSkin(i){skin=i==='chicken'?'chicken':'default';setAvatarSkin(meG,skin);if(skin==='chicken'){setBack(0);if(curCol)setChickenColor(meG.userData.chickenRig,curCol)}else if(backI===6)setBack(0);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;$('loadoutBack').textContent=backNames[backI]||'NO BACK BLING';const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
+function setSkin(i){FP_SLEEVE.color.setHex(i==='chicken'?0xddd6c8:0x1f1d22);skin=i==='chicken'?'chicken':'default';meG.userData.tint=curCol||null;setAvatarSkin(meG,skin);if(skin==='chicken'){setBack(0);if(curCol)setChickenColor(meG.userData.chickenRig,curCol)}else if(backI===6)setBack(0);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;$('loadoutBack').textContent=backNames[backI]||'NO BACK BLING';const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
 let activeDance='groove',danceUntil=0;
 function renderOwnedLockerSkins(){const root=$('lk-sk'),u=acct?users()[acct]:null,owned=new Set(['default',...(u&&Array.isArray(u.ownedSkins)?u.ownedSkins:[])]),items=SK.filter(k=>owned.has(k.id));root.innerHTML='';const count=$('lockerSkinCount');if(count)count.textContent=items.length+' '+(items.length===1?'SKIN':'SKINS');items.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='skin-choice';b.dataset.skinId=k.id;b.innerHTML='<span class="skin-choice-model">'+(k.id==='default'?'🐰':'🐔')+'</span><small>'+k.n+'</small><i class="skin-owned-mark">✓ OWNED</i>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title='Equip '+k.n;b.onclick=()=>{setSkin(k.id);saveCos();root.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));const canvas=$('lockerCharacterPreview');if(canvas)canvas.dataset.previewSkin=k.id};root.append(b);if(k.id==='chicken'){const c=document.createElement('canvas');c.className='skin-tile-preview';b.prepend(c);mountChickenPreview(c)}});if(!owned.has(skin))setSkin('default');else setSkin(skin);const canvas=$('lockerCharacterPreview');if(canvas)mountLockerPreview(canvas);renderOwnedLockerDances()};
 const DANCE_ITEMS=[{id:'groove',name:'GROOVE',icon:'🕺'},{id:'chicken',name:'CHICKEN DANCE',icon:'🐔'}];
@@ -1702,7 +1743,7 @@ const WP=[{n:'PICKAXE',rc:'#9aa0aa'},{n:'ASSAULT RIFLE',rc:'#62c850',dmg:15,cd:.
 [0,55,62,58,18,62,34,58].forEach((z,i)=>WP[i].zoom=z);
 const vmG=new THREE.Group();vm.add(vmG);vm.add(vmCam);
 const bx=(g,w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),L(c));m.position.set(x,y,z);g.add(m);return m};
-function hands(g,lz){bx(g,.07,.07,.09,0xf2c9a0,0,-.09,.08);bx(g,.1,.1,.42,0x3b4a8c,.02,-.14,.34).rotation.x=.25;if(lz)bx(g,.07,.07,.09,0xf2c9a0,0,-.08,lz)}
+function hands(g,lz){bx(g,.07,.07,.09,0,0,-.09,.08).material=FP_PAW;const a=bx(g,.1,.1,.42,0,.02,-.14,.34);a.material=FP_SLEEVE;a.rotation.x=.25;if(lz)bx(g,.07,.07,.09,0,0,-.08,lz).material=FP_PAW}
 const PM=c=>new THREE.MeshStandardMaterial({color:c,metalness:(c===0x15191c||c===0x20252b||c===0x252b2b||c===0x34383b)?.72:.16,roughness:(c===0x15191c||c===0x20252b||c===0x252b2b||c===0x34383b)?.34:.68,flatShading:false});
 const bp=(g,w,h,d,c,x,y,z,rx)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),PM(c));m.position.set(x,y,z);if(rx)m.rotation.x=rx;g.add(m);return m};
 const cy=(g,r,l,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,10),PM(c));m.rotation.x=Math.PI/2;m.position.set(x,y,z);g.add(m);return m};
@@ -2593,7 +2634,7 @@ function updateDuelBots(dt){
   }
 }
 function dn(v,c){const e=document.createElement('div');e.className='ui game-ui dn';e.textContent=Math.round(v);e.style.cssText='left:'+(50+(R()-.5)*6)+'%;top:'+(44+(R()-.5)*4)+'%;color:'+c;document.body.append(e);setTimeout(()=>e.remove(),700)}
-function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window.icNetHit(r.playerId,dmg);return}if(window.icNetActive&&r.type==='bot'&&r.team===window.icNetTeam)return;if(duelModeActive&&M.teams===2&&r.type==='bot'&&(window.icNetActive?Number(r.team)===Number(window.icNetTeam):Number(r.team)===0||r.team==='ally'))return;burst(p,{bot:0xff4d6d,tree:0x8a5a2b,crate:0xf2b54a,piece:0xe3b04b,door:0x9b6841}[r.type]||0xdddddd,r.type==='bot'?(sid[wi]===3?3:8):6,5,.8,14);
+function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(r.m)r.m.userData.hitT=ck();if(window.icNetHit)window.icNetHit(r.playerId,dmg);return}if(window.icNetActive&&r.type==='bot'&&r.team===window.icNetTeam)return;if(duelModeActive&&M.teams===2&&r.type==='bot'&&(window.icNetActive?Number(r.team)===Number(window.icNetTeam):Number(r.team)===0||r.team==='ally'))return;burst(p,{bot:0xff4d6d,tree:0x8a5a2b,crate:0xf2b54a,piece:0xe3b04b,door:0x9b6841}[r.type]||0xdddddd,r.type==='bot'?(sid[wi]===3?3:8):6,5,.8,14);
   // House walls absorb several hits before collapsing; until then they still block sight and bullets.
   if(r.type==='wall'){
     r.hp-=dmg;dn(dmg,'#d7b18a');
@@ -2614,7 +2655,7 @@ function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window
     if(r.hp<=0){const h=r.house;h.doorOpen=true;scene.remove(r.m);const ti=T.indexOf(r.m);if(ti>=0)T.splice(ti,1);const oi=O.indexOf(h.doorCollider);if(oi>=0)O.splice(oi,1);toast('DOOR BROKEN');}
     return;
   }
-  if(r.type==='bot'){r.fl=.1}
+  if(r.type==='bot'){r.fl=.1}if((r.type==='bot'||r.type==='netplayer')&&r.m)r.m.userData.hitT=ck();
   if(r.type==='bot'){const hs=p.y-r.m.position.y>1.5,dd=hs?dmg*2:dmg;dn(dd,hs?'#ffd23f':'#fff');$('cross').classList.add('hit');setTimeout(()=>$('cross').classList.remove('hit'),90);if(window.icNetActive&&r.id&&!String(r.id).startsWith('LOCAL_BOT_')){
       // Predict the health locally for instant hit feedback; the server's botHealthUpdate
       // remains authoritative and overwrites this value as soon as the packet arrives.
@@ -2626,7 +2667,7 @@ function hitObj(r,p,dmg,pick){if(r.type==='netplayer'){if(window.icNetHit)window
   else if(r.type==='crate'){r.hp-=pick?2:1;if(r.hp<=0){wood+=30;toast('+30 WOOD');kill(r)}}
   else if(r.type==='piece'){r.hp-=dmg*(pick?2:1);if(r.hp<=0)kill(r)}}
 function fire(){const w=WP[sid[wi]],f=dirF(),F=fpv(),head=new THREE.Vector3(me.x,me.y+1.5,me.z),rx=Math.cos(yaw),rz=-Math.sin(yaw);
-  if(wi===0){swing=1;const h=cast(F?cam.position:head,f,5.5);if(h)hitObj(h.r,h.p,25,true);fireCd=.5;return}if(own[wi]&&sid[wi]===8){fireCd=.3;if(healT>0)return;if(hp>=100){toast('HEALTH IS FULL');return}healT=3.5;toast('USING MEDKIT...');return}if(rlT>0||!own[wi])return;if(mag[wi]<=0){fireCd=.25;if(res[wi]>0||(ammoStock[sid[wi]]||0)>0)reload();else toast('OUT OF AMMO - FIND AMMO');return}mag[wi]--;if(window.icNetFire)window.icNetFire();
+  meG.userData.shootPulse=wi>0?1:0;if(wi===0){swing=1;const h=cast(F?cam.position:head,f,5.5);if(h)hitObj(h.r,h.p,25,true);fireCd=.5;return}if(own[wi]&&sid[wi]===8){fireCd=.3;if(healT>0)return;if(hp>=100){toast('HEALTH IS FULL');return}healT=3.5;toast('USING MEDKIT...');return}if(rlT>0||!own[wi])return;if(mag[wi]<=0){fireCd=.25;if(res[wi]>0||(ammoStock[sid[wi]]||0)>0)reload();else toast('OUT OF AMMO - FIND AMMO');return}mag[wi]--;if(window.icNetFire)window.icNetFire();
   const o=cam.position.clone(),
     gun=F?new THREE.Vector3(me.x+rx*.22+f.x*.8,me.y+1.35+f.y*.8,me.z+rz*.22+f.z*.8):new THREE.Vector3(me.x+rx*.4,me.y+1.3,me.z+rz*.4);
   for(let i=0;i<w.pel;i++){const sp=w.sp*(ads?.4:1),cameraDir=f.clone().add(new THREE.Vector3((R()-.5)*sp,(R()-.5)*sp,(R()-.5)*sp)).normalize(),aimPoint=o.clone().addScaledVector(cameraDir,w.rng),shotDir=aimPoint.clone().sub(gun).normalize(),h=cast(gun,shotDir,w.rng);const end=h?h.p:gun.clone().addScaledVector(shotDir,w.rng);tracer(gun,end,rar[wi]>1?RC[rar[wi]]:sid[wi]===4?0xff6b6b:0xfff2a0);if(h)hitObj(h.r,h.p,w.dmg*(1+rar[wi]*.12),false)}
@@ -2872,7 +2913,7 @@ function loop(n){requestAnimationFrame(loop);if(n-lastRender<FRAME_MS)return;con
   lob.visible=false;
   jp={};fx(dt);camera(dt);const fp=mode==='lobby'?meG.position:me;sun.position.set(fp.x+40,fp.y+80,fp.z+20);sun.target.position.copy(fp);
   $('focus').style.display='none';
-  ren.clear();ren.render(scene,cam);if(vmG.visible){ren.clearDepth();ren.render(vm,vmCam)}}
+  syncAvatars();ren.clear();ren.render(scene,cam);if(vmG.visible){ren.clearDepth();ren.render(vm,vmCam)}}
 requestAnimationFrame(loop);
 // ---- accounts: unique name + password, remembered on this device ----
 const AK='ic_users_v1',SSK='ic_session_v1',mem={};let am=0,busy=false;
@@ -3266,12 +3307,12 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
 
 function mountLockerPreview(canvas){
  if(!canvas||canvas.dataset.lockerPreviewReady==='1')return;canvas.dataset.lockerPreviewReady='1';
- try{const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setClearColor(0x000000,0);
-  const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x4c4566,2.1));const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(3,5,4);scenePreview.add(key);const rim=new THREE.DirectionalLight(0x7ecbff,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
-  const model=bunnyPlayer();scenePreview.add(model);let shown='';const camera=new THREE.PerspectiveCamera(31,1,.1,30);camera.position.set(0,2.48,-6.8);camera.lookAt(0,1.28,0);
-  const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}const wanted=canvas.dataset.previewSkin||skin;if(wanted!==shown){setAvatarSkin(model,wanted);shown=wanted}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const q=performance.now()*.001,rig=model.userData;model.rotation.y=Math.sin(q*.22)*.28;
+ try{const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setClearColor(0x000000,0);renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x4c4566,1.1));const key=new THREE.DirectionalLight(0xffffff,1.3);key.position.set(3,5,4);scenePreview.add(key);const rim=new THREE.DirectionalLight(0x7ecbff,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
+  const model=bunnyPlayer();AVATARS.delete(model);scenePreview.add(model);let shown='';const camera=new THREE.PerspectiveCamera(31,1,.1,30);camera.position.set(0,2.48,-6.8);camera.lookAt(0,1.28,0);
+  const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}if(!canvas.clientWidth){requestAnimationFrame(draw);return}const wanted=canvas.dataset.previewSkin||skin;if(wanted!==shown){setAvatarSkin(model,wanted);shown=wanted}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const q=performance.now()*.001,rig=model.userData;model.rotation.y=Math.sin(q*.22)*.28;
    if(wanted==='chicken'&&rig.chickenRig){const c=rig.chickenRig;c.userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*.035});c.userData.legs.forEach(leg=>{leg.rotation.x=0});c.userData.torso.position.y=.68;if(c.userData.head)c.userData.head.rotation.z=Math.sin(q*1.2)*.012}else if(model.ears){model.ears[0].rotation.z=-.08+Math.sin(q*2)*.035;model.ears[1].rotation.z=.08-Math.sin(q*2)*.035}
-   renderer.render(scenePreview,camera);requestAnimationFrame(draw)};draw();
+   syncSkin(model);renderer.render(scenePreview,camera);requestAnimationFrame(draw)};draw();
  }catch(e){canvas.dataset.lockerPreviewReady='0';console.warn('Locker preview unavailable',e)}
 }
 
@@ -3279,15 +3320,15 @@ function mountChickenPreview(canvas){
  if(!canvas||canvas.dataset.previewReady==='1')return;
  canvas.dataset.previewReady='1';
  try{
-  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setClearColor(0x000000,0);
-  const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x55445b,2.0));
-  const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(3,5,4);scenePreview.add(key);
-  const rim=new THREE.DirectionalLight(0xffc56b,1.1);rim.position.set(-3,2,-3);scenePreview.add(rim);
-  const model=buildChickenModel();scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.61:.70);model.rotation.y=0;
-  const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(0,2.38,-6.8);camera.lookAt(0,1.20,0);
-  const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const q=performance.now()*.001,rig=model.userData;model.rotation.y+=.004;if(rig.wings){rig.wings.forEach((wing,i)=>{const side=i===0?-1:1;wing.rotation.z=side*.035;wing.rotation.x=0})}if(rig.legs){rig.legs[0].rotation.x=0;rig.legs[1].rotation.x=0}if(rig.torso)rig.torso.position.y=.68;if(rig.head)rig.head.rotation.z=Math.sin(q*1.2)*.012;renderer.render(scenePreview,camera);requestAnimationFrame(draw)};
-  draw();
- }catch(e){canvas.dataset.previewReady='0'}
+  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.setClearColor(0x000000,0);renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  const scenePreview=new THREE.Scene();scenePreview.add(new THREE.HemisphereLight(0xffffff,0x55445b,1.1));
+  const key=new THREE.DirectionalLight(0xffffff,1.3);key.position.set(3,5,4);scenePreview.add(key);
+  const rim=new THREE.DirectionalLight(0xffc56b,.7);rim.position.set(-3,2,-3);scenePreview.add(rim);
+  const model=bunnyPlayer();AVATARS.delete(model);setAvatarSkin(model,'chicken');scenePreview.add(model);model.scale.setScalar(canvas.classList.contains('shop-mini-preview')?.66:.76);
+  const camera=new THREE.PerspectiveCamera(32,1,.1,30);camera.position.set(0,2.38,-6.8);camera.lookAt(0,1.10,0);
+  const draw=()=>{if(!canvas.isConnected){renderer.dispose();return}if(!canvas.clientWidth){requestAnimationFrame(draw);return}const w=canvas.clientWidth,h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();model.rotation.y+=.008;syncSkin(model);renderer.render(scenePreview,camera);requestAnimationFrame(draw)};
+  requestAnimationFrame(draw); // the card is attached to the page only after this call
+ }catch(e){canvas.dataset.previewReady='0';console.warn('Shop preview unavailable',e)}
 }
 
 // Chicken Warrior bundle has a fixed price; no free timer or temporary discount.
