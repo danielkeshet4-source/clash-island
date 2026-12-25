@@ -78,7 +78,8 @@ test('game boots and create-player/login controls work in Chromium', async () =>
     await page.locator('#auth').waitFor({ state: 'hidden', timeout: 10000 });
     assert.equal(await page.locator('#pname').textContent(), 'BrowserTester42');
 
-    await page.locator('#lgo').click();
+    // Logging out reloads the page: wait for the new page, not for the one that is going away.
+    await Promise.all([page.waitForEvent('load'), page.locator('#lgo').click()]);
     await page.waitForFunction(() => document.querySelector('#auth')?.style.display !== 'none');
     assert.equal(await page.locator('#ago').textContent(), 'LOG IN');
     await page.locator('#an').fill('BrowserTester42');
