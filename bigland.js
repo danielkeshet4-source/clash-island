@@ -19,8 +19,8 @@
   // Eight villages, each on a main road from the city to the highway.
   const villages = ['כפר היער', 'כפר הגשר', 'כפר הסלעים', 'כפר הגנים', 'כפר הבאר', 'כפר האורן', 'כפר הטחנה', 'כפר השדות'].map((name, i) => { const a = (i + .5) / 8 * TAU; return { name, a, x: polar(1010, a)[0], z: polar(1010, a)[1] }; });
   for (const v of villages) {
-    const c = Math.cos(v.a), s = Math.sin(v.a), at = (u, w) => [v.x + c * u - s * w, v.z + s * u + c * w]; v.at = at;
-    const main = []; for (let r = 500; r < highway(v.a); r += 24) { const bend = Math.sin((r - 500) / 95) * 22 * smooth(500, 600, r) * (1 - smooth(780, 850, r)); main.push([c * r - s * bend, s * r + c * bend]); } main.push(polar(highway(v.a), v.a)); add('main', 9, main);
+    const c = Math.cos(v.a), s = Math.sin(v.a), at = (u, w) => [v.x + u, v.z + w]; v.at = at;
+    const main = []; for (let r = 500; r < highway(v.a); r += 24) { if (r > 830 && r < 1190) continue; const bend = Math.sin((r - 500) / 95) * 22 * smooth(500, 600, r) * (1 - smooth(780, 850, r)); main.push([c * r - s * bend, s * r + c * bend]); } main.push(polar(highway(v.a), v.a)); add('main', 9, main);
     for (const u of [-80, 0, 80]) add('street', 7, [at(u, -165), at(u, 165)]); for (const w of [-82, 82]) add('street', 7, [at(-80, w), at(80, w)]);
   }
   // Four roads down to the beach.
@@ -51,25 +51,44 @@
   // A station stands beside its road, with room to drive in.
   const station = (x, z, a, name) => stations.push({ x, z, a, name });
   for (const i of [0, 3, 6]) { const v = villages[i], [x, z] = v.a !== undefined ? polar(537, v.a + .05) : [0, 0]; station(x, z, -v.a - .05 - PI / 2, 'תחנת העיר'); }
-  for (const v of villages) { const [x, z] = v.at(-122, 27); station(x, z, -v.a + PI, v.name); }
+  for (const v of villages) { const [x, z] = v.at(-104, 0); station(x, z, -PI / 2, v.name); }
   for (const b of beaches) { const a = b.a + .035, [x, z] = polar(highway(a) + 32, a); station(x, z, -a + PI / 2, 'הכביש המהיר'); }
+  // The hill park: one city block without houses, the last dry ground.
+  const PARK = { x: -156, z: 156, r: 44, top: 11, h: 15, name: 'HILL PARK' };
   // City blocks: towers in the middle, apartment houses around them, family homes at the edge.
   for (let i = -5; i < 5; i++) for (let j = -5; j < 5; j++) {
-    const cx = i * 104 + 52, cz = j * 104 + 52, r = Math.hypot(cx, cz); if (r > 470) continue;
+    const cx = i * 104 + 52, cz = j * 104 + 52, r = Math.hypot(cx, cz); if (r > 470 || cx === PARK.x && cz === PARK.z) continue;
     const kind = r < 170 ? 2 : r < 320 ? 1 : 0, n = kind === 2 ? 2 : 3, gap = 104 / n - (kind === 2 ? 8 : 5);
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
       if (kind < 2 && a === 1 && b === 1) continue; const h = hash(i * 31 + a * 7 + 5, j * 37 + b * 11), g = hash(i * 13 + a, j * 17 + b * 5 + 9), x = cx + (a - (n - 1) / 2) * gap, z = cz + (b - (n - 1) / 2) * gap; if (kind === 1 && h < .22) continue;
-      const floors = kind === 2 ? 8 + Math.floor(h * 12) : kind === 1 ? 4 + Math.floor(h * 4) : h < .5 ? 1 : 2, w = kind === 2 ? 24 + g * 8 : kind === 1 ? 17 + g * 5 : 10 + g * 2.5, d = kind === 2 ? 23 + h * 8 : kind === 1 ? 15 + h * 4 : 8.8;
+      const floors = kind === 2 ? 8 + Math.floor(h * 12) : kind === 1 ? 4 + Math.floor(h * 4) : h < .5 ? 1 : 2, size = kind === 2 ? [[26, 24], [30, 26], [24, 28]] : [[18, 16], [22, 16], [18, 20]], [w, d] = kind ? size[Math.floor(g * 3)] : [10.5, 8.4];
       if (!fits(x, z, Math.max(w, d) * .55) || kind === 0 && Math.hypot(x, z) > CITY) continue;
-      boxes.push({ x, z, a: kind ? 0 : (b === 0 ? PI : b === 2 ? 0 : a === 0 ? -PI / 2 : PI / 2), w, d, h: floors * 3.1 + .4, house: !kind, wall: (kind ? TOWER : HOUSE)[Math.floor(g * 6)], roof: ROOF[Math.floor(h * 4)] });
+      boxes.push({ x, z, a: kind ? 0 : (b === 0 ? PI : b === 2 ? 0 : a === 0 ? -PI / 2 : PI / 2), w, d, h: kind ? floors * 3.1 + .45 : floors > 1 ? 6.35 : 3.3, floors, house: !kind, look: Math.floor(g * 5), garage: Math.floor(h * 30) % 3 - 1, wall: (kind ? TOWER : HOUSE)[Math.floor(g * 6)], roof: ROOF[Math.floor(h * 4)] });
     }
   }
-  boxes.push({ x: 52, z: -52, a: 0, w: 30, d: 30, h: 84, house: false, wall: 0xb9c3c9, roof: ROOF[1], tower: true }); { const t = boxes[boxes.length - 1]; for (let i = boxes.length - 2; i >= 0; i--) if (Math.abs(boxes[i].x - t.x) < 34 && Math.abs(boxes[i].z - t.z) < 34) boxes.splice(i, 1); }
+  boxes.push({ x: 52, z: -52, a: 0, w: 30, d: 26, h: 27 * 3.1 + .45, floors: 27, house: false, wall: 0xb9c3c9, roof: ROOF[1], tower: true }); { const t = boxes[boxes.length - 1]; for (let i = boxes.length - 2; i >= 0; i--) if (Math.abs(boxes[i].x - t.x) < 34 && Math.abs(boxes[i].z - t.z) < 34) boxes.splice(i, 1); }
   // Village homes along both sides of every village street.
   for (const v of villages) {
-    let n = 0; const put = (u, w, a) => { const [x, z] = v.at(u, w), h = hash(x * 3, z * 3), g = hash(z * 5, x * 7); if (fits(x, z, 7.5) && !boxes.some(b => Math.hypot(b.x - x, b.z - z) < 15)) { boxes.push({ x, z, a: -v.a + a, w: 10 + h * 2.5, d: 8.8, h: g < .55 ? 3.5 : 6.6, house: true, wall: HOUSE[Math.floor(g * 6)], roof: ROOF[Math.floor(h * 4)] }); n++; } };
+    let n = 0; const put = (u, w, a) => { const [x, z] = v.at(u, w), h = hash(x * 3, z * 3), g = hash(z * 5, x * 7); if (fits(x, z, 7.5) && !boxes.some(b => Math.hypot(b.x - x, b.z - z) < 15)) { const floors = g < .55 ? 1 : 2; boxes.push({ x, z, a, w: 10.5, d: 8.4, h: floors > 1 ? 6.35 : 3.3, floors, house: true, village: v, look: Math.floor(g * 5), garage: Math.floor(h * 30) % 3 - 1, wall: HOUSE[Math.floor(g * 6)], roof: ROOF[Math.floor(h * 4)] }); n++; } };
     for (const u of [-80, 0, 80]) for (const s of [-1, 1]) for (let w = -158; w <= 158; w += 17.5) put(u + s * 15, w, s > 0 ? -PI / 2 : PI / 2); for (const w of [-82, 82]) for (const s of [-1, 1]) for (const u of [-52, -34, 34, 52]) put(u, w + s * 15, s > 0 ? PI : 0); v.homes = n;
   }
-  const api = { BASE, HALF, CITY, coast, highway, polar, roads, villages, beaches, stations, boxes, roadAt, roadGap, roadFar, height, inland, noise, hash, smooth, clamp, mix };
+  const EN = ['PINE VILLAGE', 'BRIDGE VILLAGE', 'ROCK VILLAGE', 'GARDEN VILLAGE', 'WELL VILLAGE', 'OAK VILLAGE', 'MILL VILLAGE', 'FIELD VILLAGE']; villages.forEach((v, i) => { v.en = EN[i]; });
+  boxes.forEach((b, i) => { b.id = i; b.rot = ((Math.round(b.a / (PI / 2)) % 4) + 4) % 4; });
+  // Parked cars by the kerb, facing the way traffic goes on their side.
+  const parked = [], KIND = ['family', 'offroad', 'pickup', 'family', 'van'];
+  function park(r, i, side) {
+    const a = r.line[i], b = r.line[Math.min(r.line.length - 1, i + 1)], dx = (b[0] - a[0]) * side, dz = (b[1] - a[1]) * side, l = Math.hypot(dx, dz); if (!l) return false; const o = r.w / 2 - 1.15, x = a[0] - dz / l * o, z = a[1] + dx / l * o;
+    if (parked.some(q => Math.hypot(q.x - x, q.z - z) < 24)) return false; for (const s of near.get(key(Math.floor(x / cell), Math.floor(z / cell))) || []) { if (s.r === r) continue; const u = clamp(((x - s.ax) * s.bx + (z - s.az) * s.bz) / s.l, 0, 1); if (Math.hypot(x - s.ax - s.bx * u, z - s.az - s.bz * u) < s.w + 7) return false; }
+    parked.push({ id: parked.length, kind: KIND[parked.length % 5], x, z, a: Math.atan2(dx, dz) }); return true;
+  }
+  for (const s of stations) parked.push({ id: parked.length, kind: KIND[parked.length % 5], x: s.x - Math.cos(s.a) * 10 + Math.sin(s.a) * 3, z: s.z + Math.sin(s.a) * 10 + Math.cos(s.a) * 3, a: s.a });
+  { const streets = roads.filter(r => r.kind === 'street'), rest = roads.filter(r => r.kind !== 'street'); for (let n = 0; n < 4000 && parked.length < 150; n++) { const pool = n % 4 ? streets : rest, r = pool[Math.floor(hash(n, 3) * pool.length)]; park(r, 2 + Math.floor(hash(n, 7) * (r.line.length - 4)), hash(n, 11) < .5 ? 1 : -1); } }
+  // Height in the game's own numbers: city streets are at zero, the calm sea is four metres lower.
+  const SEA_Y = -BASE - .04, park2 = PARK.r * PARK.r;
+  function ground(x, z) { let y = height(x, z) - BASE - .04; const dx = x - PARK.x, dz = z - PARK.z, q = dx * dx + dz * dz; if (q < park2) { const d = Math.sqrt(q), f = d <= PARK.top ? 1 : 1 - (d - PARK.top) / (PARK.r - PARK.top); y += PARK.h * f * f * (3 - 2 * f); } return y; }
+  // The calm sea, growing with amp. d is the distance from the shore, a the direction.
+  const swell = (d, a, t, A) => { const p = d * .075 + t * .75 + Math.sin(a * 9) * 1.4 + Math.sin(a * 23 + t * .1) * .6, s = .5 + .5 * Math.sin(p); return A * (Math.pow(s, 2.6) * 1.5 - .35) * smooth(-40, 30, d) + A * .22 * Math.sin(d * .21 + t * 1.3 + a * 60); };
+  const seaTop = (x, z, t, A, level) => { const d = -inland(x, z); return d < -130 ? -99 : SEA_Y + level + swell(d, Math.atan2(z, x), t, A); };
+  const api = { PARK, SEA_Y, ground, swell, seaTop, parked, BASE, HALF, CITY, coast, highway, polar, roads, villages, beaches, stations, boxes, roadAt, roadGap, roadFar, height, inland, noise, hash, smooth, clamp, mix };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BIG = api;
 })(typeof window !== 'undefined' ? window : globalThis);

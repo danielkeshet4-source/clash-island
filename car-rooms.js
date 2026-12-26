@@ -1,8 +1,8 @@
 // Cars and fallen trees in online rooms. The server decides who sits where, how much health
 // a car has left and who gets hurt; the driver's page reports where the car is.
-const { CARS, KINDS, BURN, fresh, bump } = require('./cars');
+const { CARS, KINDS, BURN, TANK, fresh, bump } = require('./cars');
 const now = () => Date.now(), num = v => Number.isFinite(Number(v)) ? Number(v) : 0;
-const TREE_LIMIT = 6000, BOUND = 560;
+const TREE_LIMIT = 124000, BOUND = 2250, { stations } = require('./bigland');
 
 module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
   // Cars are created the first time a room needs them.
@@ -44,7 +44,7 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
 
   function sync(room, socket) {
     if (room.duel || !room.cars) return;
-    socket.emit('carSync', { cars: room.cars.filter(c => c.moved || c.dead || c.hp < KINDS[c.kind].hp || c.seats.some(Boolean)).map(c => ({ id: c.id, x: c.x, y: c.y, z: c.z, a: c.a, hp: c.hp, dead: c.dead, burn: c.burn && !c.dead ? Math.max(.1, (c.burn - now()) / 1000) : 0, seats: c.seats })) });
+    socket.emit('carSync', { cars: room.cars.filter(c => c.moved || c.dead || c.hp < KINDS[c.kind].hp || c.seats.some(Boolean)).map(c => ({ id: c.id, x: c.x, y: c.y, z: c.z, a: c.a, hp: c.hp, f: c.fuel, dead: c.dead, burn: c.burn && !c.dead ? Math.max(.1, (c.burn - now()) / 1000) : 0, seats: c.seats })) });
     if (room.trees.size) socket.emit('treesDown', { list: [...room.trees], quiet: true });
   }
 
@@ -71,13 +71,15 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
       const driver = car.seats[0], rolling = !driver && car.last === socket.id && now() - car.lastAt < 4000 && Math.abs(num(data.v)) <= Math.abs(car.v) + 1;
       if (!(driver ? driver === socket.id || !room.players.has(driver) && room.hostId === socket.id : rolling)) return;
       const t = now(); if (t - car.at < 30) return;
-      const x = num(data.x), y = num(data.y), z = num(data.z), v = Math.max(-45, Math.min(45, num(data.v)));
-      if (Math.abs(x) > BOUND || Math.abs(z) > BOUND || y < -6 || y > 40) return;
-      if (car.at && Math.hypot(x - car.x, z - car.z) > 48 * Math.min(10, (t - car.at) / 1000) + 5 || !car.at && Math.hypot(x - car.x, z - car.z) > 14) return;
+      const x = num(data.x), y = num(data.y), z = num(data.z), v = Math.max(-70, Math.min(70, num(data.v)));
+      if (Math.abs(x) > BOUND || Math.abs(z) > BOUND || y < -30 || y > 140) return;
+      if (car.at && Math.hypot(x - car.x, z - car.z) > 74 * Math.min(10, (t - car.at) / 1000) + 5 || !car.at && Math.hypot(x - car.x, z - car.z) > 14) return;
       // The speed people are hurt by is measured from where the car really was.
-      if (car.at) (car.pace = car.pace || []).push(Math.min(45, Math.hypot(x - car.x, z - car.z) / Math.max(.045, (t - car.at) / 1000))); if (car.pace && car.pace.length > 4) car.pace.shift();
+      if (car.at) (car.pace = car.pace || []).push(Math.min(70, Math.hypot(x - car.x, z - car.z) / Math.max(.045, (t - car.at) / 1000))); if (car.pace && car.pace.length > 4) car.pace.shift();
       Object.assign(car, { x, y, z, v, a: num(data.a), at: t, moved: true });
-      socket.to(room.code).emit('carState', { id: car.id, x, y, z, a: car.a, v, p: Math.max(-1, Math.min(1, num(data.p))), r: Math.max(-1, Math.min(1, num(data.r))) });
+      // Fuel only goes down, except beside a pump.
+      const f = num(data.f); if (data.f !== undefined && f >= 0) car.fuel = Math.min(TANK, f > car.fuel && !stations.some(s => Math.hypot(s.x - x, s.z - z) < 22) ? car.fuel : f);
+      socket.to(room.code).emit('carState', { id: car.id, x, y, z, a: car.a, v, f: Math.round(car.fuel), p: Math.max(-1, Math.min(1, num(data.p))), r: Math.max(-1, Math.min(1, num(data.r))) });
     });
     socket.on('carDamage', data => {
       const g = ready(socket), car = g && data && carsOf(g.room)[Number(data.id)]; if (!car) return;

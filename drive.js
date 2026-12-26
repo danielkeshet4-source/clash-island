@@ -18,9 +18,10 @@
 
   // ---------- the world as the wheels see it ----------
   const env = {
-    ground(x, z, y) { let g = riverBedHeight(x, z); for (const o of nearO(x, z)) { if (o.r || o.ng || o.car || o.duelSolid || o.duelBuild) continue; if (Math.abs(x - o.x) > o.hx || Math.abs(z - o.z) > o.hz) continue; const top = o.ramp ? o.y0 + (o.y1 - o.y0) * clamp(((x - o.x) * o.ramp[0] + (z - o.z) * o.ramp[1] + o.half) / (2 * o.half), 0, 1) : o.y1; if (top <= y + .75 && top > g) g = top; } return g; },
+    ground(x, z, y) { let g = riverBedHeight(x, z); if (BIG.stations.some(s => Math.abs(s.x - x) < 14 && Math.abs(s.z - z) < 14)) g += .1; for (const o of nearO(x, z)) { if (o.r || o.ng || o.car || o.duelSolid || o.duelBuild) continue; if (Math.abs(x - o.x) > o.hx || Math.abs(z - o.z) > o.hz) continue; const top = o.ramp ? o.y0 + (o.y1 - o.y0) * clamp(((x - o.x) * o.ramp[0] + (z - o.z) * o.ramp[1] + o.half) / (2 * o.half), 0, 1) : o.y1; if (top <= y + .75 && top > g) g = top; } return g; },
     road: (x, z) => CI.paved(x, z),
-    depth(x, y, z) { const f = floodAt(x, z); if (f > -90 && f > y) return f - y; return y < -.7 ? WATER_Y - y : 0; }
+    depth(x, y, z) { const f = floodAt(x, z); if (f > -90 && f > y) return f - y; return 0; },
+    fast: (x, z) => CI.fast(x, z)
   };
   // Push the car out of whatever it touches. Returns how hard it hit.
   function collide(c, own) {
@@ -95,7 +96,7 @@
   }
   function boarded(c, i) {
     const was = api.mine; api.mine = c; api.driving = i === 0; api.seat = i; c.sim = i === 0 || c.sim && was === c; bm = false; ads = false; healT = 0; danceUntil = 0; look = 0; if (was !== c) yaw = c.a + PI;
-    toast(i ? 'YOU ARE A PASSENGER · YOU CAN SHOOT' : TOUCH ? 'STEER WITH THE STICK · GAS AND BRAKE ON THE RIGHT' : 'W GAS · S BRAKE · A D STEER · SPACE HANDBRAKE · E OUT');
+    toast(i ? 'YOU ARE A PASSENGER · YOU CAN SHOOT' : TOUCH ? 'STEER WITH THE STICK · GAS AND BRAKE ON THE RIGHT' : 'W GAS · S BRAKE · A D STEER · SHIFT TURBO · SPACE HANDBRAKE · E OUT');
     if (!i) horn(.05, 90, .25);
   }
   function drop(id) { const c = carOf(id); if (!c) return null; const i = c.seats.indexOf(id); c.seats[i] = null; if (i === 0) c.input = { gas: 0, steer: 0, hand: false }; return c; }
@@ -145,7 +146,7 @@
     if (hard > 10 && ck() > (c.thudAt || 0)) { c.thudAt = ck() + .35; damage(c, Math.round((hard - 9) * 2)); debris.shatter(new T3.Vector3(c.x + Math.sin(c.a) * c.K.half, c.y + .7, c.z + Math.cos(c.a) * c.K.half), 0x9fa9b0, 8, 3, .16); if (api.mine === c) { shake += Math.min(1, hard * .03); noise(Math.min(.35, hard * .012), .22); } }
     c.sank = c.wet > 1.3 ? (c.sank || 0) + dt : 0;
     if (driver) runOver(c, driver);
-    c.sendT = (c.sendT || 0) - dt; if (online() && c.sendT <= 0) { c.sendT = 1 / 18; send('carState', { id: c.id, x: +c.x.toFixed(2), y: +c.y.toFixed(2), z: +c.z.toFixed(2), a: +wrap(c.a).toFixed(3), v: +c.v.toFixed(2), p: +c.pitch.toFixed(3), r: +c.roll.toFixed(3) }); }
+    c.sendT = (c.sendT || 0) - dt; if (online() && c.sendT <= 0) { c.sendT = 1 / 18; send('carState', { id: c.id, x: +c.x.toFixed(2), y: +c.y.toFixed(2), z: +c.z.toFixed(2), a: +wrap(c.a).toFixed(3), v: +c.v.toFixed(2), p: +c.pitch.toFixed(3), r: +c.roll.toFixed(3), f: +c.fuel.toFixed(1) }); }
   }
   function follow(c) {
     const S = c.snaps; if (!S.length) return; const at = performance.now() - 110; while (S.length > 2 && S[1].time <= at) S.shift();
@@ -169,7 +170,7 @@
   let graph = null;
   function roads() {
     if (graph) return graph; graph = [];
-    for (const r of CI.ROADS) { let prev = null, first = null; const n = r.line.length; for (let i = 0; i < n; i += i + 4 < n || i === n - 1 ? 4 : Math.max(1, n - 1 - i)) { const p = r.line[i], q = { x: p.x, z: p.z, r, to: [], i: graph.length }; graph.push(q); if (prev) { prev.to.push(q); q.to.push(prev); } else first = q; prev = q; } if (r.closed && prev !== first) { prev.to.push(first); first.to.push(prev); } }
+    for (const r of CI.ROADS) { let prev = null, first = null; const n = r.line.length; for (let i = 0; i < n; i += 2 <= n - 1 - i || i === n - 1 ? 2 : 1) { const p = r.line[i], q = { x: p.x, z: p.z, r, to: [], i: graph.length }; graph.push(q); if (prev) { prev.to.push(q); q.to.push(prev); } else first = q; prev = q; } if (r.closed && prev !== first) { prev.to.push(first); first.to.push(prev); } }
     for (const a of graph) for (const b of graph) if (a.i < b.i && a.r !== b.r && Math.hypot(a.x - b.x, a.z - b.z) < 9) { a.to.push(b); b.to.push(a); }
     return graph;
   }
@@ -184,18 +185,18 @@
   function plan(b, c) {
     const [d, from] = nearest(c.x, c.z); if (d > 60) return false; const top = CI.HILLS[0], reach = safeReach(); let list;
     if (lastWave()) list = [nearest(top.x, top.z)[1]];
-    else { list = roads().filter(n => Math.hypot(n.x, n.z) < reach - 30 && Math.hypot(n.x - c.x, n.z - c.z) > 90); if (!list.length) list = roads().filter(n => Math.hypot(n.x, n.z) < 100); }
+    else { list = roads().filter(n => Math.hypot(n.x, n.z) < reach - 30 && Math.hypot(n.x - c.x, n.z - c.z) > 90 && Math.hypot(n.x - c.x, n.z - c.z) < 1100); if (!list.length) list = roads().filter(n => Math.hypot(n.x, n.z) < 130); }
     if (!list.length) return false; let goal = list[Math.floor(R() * list.length)];
     // Half of the trips lead to where the player is.
     if (!lastWave() && ph === 'ground' && R() < .75) { const [far, n] = nearest(me.x, me.z); if (far < 60 && n !== from && Math.hypot(n.x, n.z) < reach - 30) goal = n; }
     b.path = route(from, goal); b.step = 0; b.last4 = lastWave(); return !!b.path && b.path.length > 1;
   }
-  function stepOut(b, c) { const p = spot(c); if (p.y !== undefined) { p.x += Math.cos(c.a) * 1.6; p.z -= Math.sin(c.a) * 1.6; } b.m.position.set(p.x, Math.max(0, riverBedHeight(p.x, p.z)), p.z); b.m.scale.setScalar(1); shins(b.m, true); b.m.rotation.set(0, b.m.rotation.y, 0); b.path = null; b.vx = b.vz = 0; b.carCd = 4 + R() * 6; b.carGoal = null; b.last = null; }
+  function stepOut(b, c) { const p = spot(c); if (p.y !== undefined) { p.x += Math.cos(c.a) * 1.6; p.z -= Math.sin(c.a) * 1.6; } b.m.position.set(p.x, riverBedHeight(p.x, p.z) + .04, p.z); b.m.scale.setScalar(1); shins(b.m, true); b.m.rotation.set(0, b.m.rotation.y, 0); b.path = null; b.vx = b.vz = 0; b.carCd = 4 + R() * 6; b.carGoal = null; b.last = null; }
   function botOut(b, c) { stepOut(b, c); drop(b.id); if (online()) send('carExit', { bot: b.id }); }
   function botDrive(b, c, dt, d) {
     b.rideT = (b.rideT || 0) + dt;
     const flee = Math.hypot(c.x, c.z) > safeReach() - 20;
-    if (c.dead || c.burn > 0 || c.hp < c.K.hp * .22 || c.sank > 1) { botOut(b, c); return; }
+    if (c.dead || c.burn > 0 || c.hp < c.K.hp * .22 || c.sank > 1 || c.fuel <= 0) { botOut(b, c); return; }
     // Drivers come close, or drive past; they stop to fight when someone is right there or shoots at the car.
     if (b.rideHp === undefined) { b.rideHp = c.hp; b.stopAt = R() < .5 ? 16 : 9; }
     // Other bots nearby are no reason to stop, only real players are.
@@ -205,7 +206,7 @@
     const P = b.path; while (b.step < P.length && Math.hypot(P[b.step].x - c.x, P[b.step].z - c.z) < 8.5) b.step++;
     if (b.step >= P.length) { b.path = null; if (lastWave() || R() < .5) botOut(b, c); return; }
     const n = P[b.step], m = P[Math.min(P.length - 1, b.step + 1)], o = P[Math.max(0, b.step - 1)], L = Math.hypot(m.x - o.x, m.z - o.z) || 1, fx = (m.x - o.x) / L, fz = (m.z - o.z) / L;
-    const err = wrap(Math.atan2(n.x - fz * 1.9 - c.x, n.z + fx * 1.9 - c.z) - c.a), bend = Math.abs(wrap(Math.atan2(m.x - n.x, m.z - n.z) - c.a)); let want = clamp(24 - Math.abs(err) * 24 - (m === n ? 6 : bend * 10), 6, 24);
+    const err = wrap(Math.atan2(n.x - fz * n.r.w * .24 - c.x, n.z + fx * n.r.w * .24 - c.z) - c.a), bend = Math.abs(wrap(Math.atan2(m.x - n.x, m.z - n.z) - c.a)); const cruise = CI.fast(c.x, c.z) ? 32 : 24; let want = clamp(cruise - Math.abs(err) * 24 - (m === n ? 6 : bend * 10), 6, cruise);
     const s = Math.sin(c.a), q = Math.cos(c.a); for (const k of cars) { if (k === c) continue; const dx = k.x - c.x, dz = k.z - c.z, f = dx * s + dz * q, l = Math.abs(dx * q - dz * s); if (f > 0 && f < 5 + Math.abs(c.v) * .7 && l < 2.1) want = Math.min(want, Math.max(3, f - 5)); }
     if (b.rev > 0) { b.rev -= dt; c.input = { gas: -1, steer: clamp(-err * 2, -1, 1), hand: false }; return; }
     c.input = { gas: clamp((want - c.v) / 3, -1, 1), steer: clamp(err * 2.2, -1, 1), hand: false };
@@ -217,15 +218,14 @@
   function bot(b, dt, d, flee) {
     const c = carOf(b.id);
     if (c) { if (host()) botDrive(b, c, dt, d); if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.m.rotation.y = c.a + PI; b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
-    if (b.seated) { b.seated = false; b.m.scale.setScalar(1); shins(b.m, true); if (!host()) b.m.position.y = Math.max(0, riverBedHeight(b.m.position.x, b.m.position.z)); }
+    if (b.seated) { b.seated = false; b.m.scale.setScalar(1); shins(b.m, true); if (!host()) b.m.position.y = riverBedHeight(b.m.position.x, b.m.position.z) + .04; }
     if (!host() || duelModeActive || t < 6) return false;
-    // Half of the bots begin the match next to a parked car, while everyone is still in the sky.
-    if (b.carCd === undefined) { b.carCd = R() * 4; const k = cars[Math.floor(R() * cars.length)]; if (R() < .5 && t < 14 && ph !== 'ground' && !k.seats.some(Boolean) && !bots.some(x => x !== b && Math.hypot(x.m.position.x - k.x, x.m.position.z - k.z) < 9)) { const q = spot(k); if (q.y === undefined) b.m.position.set(q.x, Math.max(0, riverBedHeight(q.x, q.z)), q.z); } }
+    if (b.carCd === undefined) b.carCd = R() * 5;
     b.carCd -= dt; if (b.carCd > 0 || d < 30) { if (d < 24) b.carGoal = null; return false; }
     const p = b.m.position; let g = b.carGoal;
     if (!g || g.seats[0] || g.dead || g.burn > 0) {
-      b.carGoal = g = null; b.carCd = 1 + R(); if (cars.filter(k => isBot(k.seats[0])).length + bots.filter(x => x.carGoal).length >= 6) return false;
-      let best = 150; for (const k of cars) { if (k.seats.some(Boolean) || k.dead || k.burn > 0 || k.off || k.hp < k.K.hp * .5 || bots.some(x => x.carGoal === k)) continue; const e = Math.hypot(k.x - p.x, k.z - p.z); if (e < best) { best = e; g = k; } }
+      b.carGoal = g = null; b.carCd = 1 + R(); if (cars.filter(k => isBot(k.seats[0])).length + bots.filter(x => x.carGoal).length >= 14) return false;
+      let best = 150; for (const k of cars) { if (k.seats.some(Boolean) || k.dead || k.burn > 0 || k.off || k.hp < k.K.hp * .5 || k.fuel < 40 || bots.some(x => x.carGoal === k)) continue; const e = Math.hypot(k.x - p.x, k.z - p.z); if (e < best) { best = e; g = k; } }
       if (!g) return false; b.carGoal = g; b.carWait = 45; b.carCd = 0;
     }
     if ((b.carWait -= dt) < 0) { b.carGoal = null; b.carCd = 8; return false; }
@@ -243,8 +243,8 @@
   function horn(vol, hz, time) { if (quiet() || !audio()) return; if (A.state === 'suspended') A.resume().catch(() => {}); const o = A.createOscillator(), g = A.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(hz * .5, A.currentTime); o.frequency.linearRampToValueAtTime(hz, A.currentTime + time); g.gain.setValueAtTime(vol, A.currentTime); g.gain.exponentialRampToValueAtTime(.001, A.currentTime + time * 2); o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + time * 2); }
 
   // ---------- the dashboard ----------
-  const hud = document.createElement('div'); hud.className = 'ui game-ui'; hud.id = 'carHud'; hud.innerHTML = '<b></b><small>KM/H</small><i><u></u></i>';
-  const css = document.createElement('style'); css.textContent = '#carHud{display:none;left:50%;bottom:128px;transform:translateX(-50%);padding:7px 16px 10px;border-radius:14px;background:#0c1722b8;color:#fff;text-align:center;pointer-events:none;min-width:120px}#carHud b{font:800 30px Rubik,sans-serif;font-variant-numeric:tabular-nums}#carHud small{margin-left:6px;font:700 11px Rubik,sans-serif;opacity:.75}#carHud i{display:block;height:6px;border-radius:4px;background:#ffffff2e;overflow:hidden;margin-top:4px}#carHud u{display:block;height:100%;background:#63d471}@media (pointer:coarse){#carHud{bottom:auto;top:92px;padding:4px 12px 7px}#carHud b{font-size:22px}}';
+  const hud = document.createElement('div'); hud.className = 'ui game-ui'; hud.id = 'carHud'; hud.innerHTML = '<b></b><small>KM/H</small><i><u></u></i><i class="f"><u></u></i><i class="t"><u></u></i>';
+  const css = document.createElement('style'); css.textContent = '#carHud{display:none;left:50%;bottom:128px;transform:translateX(-50%);padding:7px 16px 10px;border-radius:14px;background:#0c1722b8;color:#fff;text-align:center;pointer-events:none;min-width:120px}#carHud b{font:800 30px Rubik,sans-serif;font-variant-numeric:tabular-nums}#carHud small{margin-left:6px;font:700 11px Rubik,sans-serif;opacity:.75}#carHud i{display:block;height:6px;border-radius:4px;background:#ffffff2e;overflow:hidden;margin-top:4px}#carHud u{display:block;height:100%;background:#63d471}#carHud .f u{background:#ff9a3c}#carHud .t u{background:#ffd23f}#carHud .f::before,#carHud .t::before{content:none}@media (pointer:coarse){#carHud{bottom:auto;top:92px;padding:4px 12px 7px}#carHud b{font-size:22px}}';
   document.head.append(css); document.body.append(hud);
 
   function tick(dt) {
@@ -253,7 +253,7 @@
     if (api.mine && (!api.mine.seats.includes(id) || api.mine.dead)) out();
     if (api.mine && api.driving) {
       const g = padNow, c = api.mine, free = !inventoryOpen, gas = free ? (K.gas || !TOUCH && K.w ? 1 : 0) - (K.brake || !TOUCH && K.s ? 1 : 0) + (g ? -g.y : 0) : 0, turn = !free ? 0 : TOUCH && K.sx ? (Math.abs(K.sx) > .12 ? -K.sx : 0) : (K.a ? 1 : 0) - (K.d ? 1 : 0) - (g ? g.x : 0);
-      c.input.gas = clamp(gas, -1, 1); c.input.steer += (clamp(turn, -1, 1) - (c.input.steer || 0)) * Math.min(1, dt * 7); c.input.hand = !!K[' '];
+      c.input.gas = clamp(gas, -1, 1); c.input.steer += (clamp(turn, -1, 1) - (c.input.steer || 0)) * Math.min(1, dt * 7); c.input.hand = !!K[' ']; c.input.boost = !!(K.Shift || K.boost);
     }
     let loud = null, loudD = 70; const reach = CI.carReach();
     for (const c of cars) {
@@ -274,6 +274,9 @@
     // The camera swings back behind the car unless you are looking around.
     if (Math.abs(wrap(yaw - lastYaw)) > .0004) look = performance.now(); if (api.driving) { if (performance.now() - look > 900 && Math.abs(c.v) > 1.5) { yaw += wrap(c.a + PI - yaw) * (1 - Math.exp(-dt * 3.4)); pitch += (-.1 - pitch) * (1 - Math.exp(-dt * 2)); } } else yaw += wrap(c.a - lastA);
     lastYaw = yaw; lastA = c.a;
+    // Fuel and turbo, and filling up beside a pump.
+    const bars = hud.querySelectorAll('i u'); bars[1].style.width = Math.round(c.fuel / C.TANK * 100) + '%'; bars[1].style.background = c.fuel < C.TANK * .15 ? '#ff4d4d' : '#ff9a3c'; bars[2].style.width = Math.round((c.turbo || 0) * 100) + '%'; bars[2].style.opacity = c.tired ? .4 : 1;
+    if (api.driving) { const st = BIG.stations.find(q => Math.hypot(q.x - c.x, q.z - c.z) < 15); api.pump = !!st && Math.abs(c.v) < 2 && c.fuel < C.TANK * .99 && !c.dead; if (api.pump && (K.r || K.fill)) { c.fuel = Math.min(C.TANK, c.fuel + C.TANK / 6 * dt); if (c.fuel >= C.TANK * .99) toast('TANK FULL'); } if (c.boosting) { shake = Math.max(shake, .12); if (R() < dt * 30) burst(new T3.Vector3(c.x - Math.sin(c.a) * c.K.half, c.y + .45, c.z - Math.cos(c.a) * c.K.half), R() < .5 ? 0xff9a2b : 0x7fd4ff, 1, 1.6, .5, -1); } if (c.fuel <= 0 && !c.told) { c.told = true; toast('OUT OF FUEL'); } else if (c.fuel > 5) c.told = false; } else api.pump = false;
     const kmh = String(Math.round(Math.abs(c.v) * 3.6)); if (hud.firstChild.textContent !== kmh) hud.firstChild.textContent = kmh; const u = hud.querySelector('u'), s = c.hp / c.K.hp; u.style.width = Math.round(s * 100) + '%'; u.style.background = s < .25 ? '#ff4d4d' : s < .5 ? '#ffd23f' : '#63d471';
   }
   let padNow = null;
@@ -283,10 +286,10 @@
     cars.forEach((c, i) => { Object.assign(c, C.fresh(C.CARS[i])); c.y = env.ground(c.x, c.z, 1); c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.snaps = []; c.sim = false; c.sank = 0; c.falling = false; c.view.body[0].material = c.paint; c.view.body[1].material = c.trim; settle(c, true); });
   }
   function net(ev, d) {
-    if (ev === 'carSync') { for (const q of d.cars || []) { const c = cars[q.id]; if (!c) continue; if (q.x !== undefined) { c.x = q.x; c.y = q.y; c.z = q.z; c.a = q.a; } c.hp = q.hp; c.burn = q.burn || 0; if (q.dead) { c.dead = true; c.view.body[0].material = c.view.body[1].material = wreck; } seats(c, q.seats); settle(c, true); } return; }
+    if (ev === 'carSync') { for (const q of d.cars || []) { const c = cars[q.id]; if (!c) continue; if (q.x !== undefined) { c.x = q.x; c.y = q.y; c.z = q.z; c.a = q.a; } if (q.f !== undefined) c.fuel = q.f; c.hp = q.hp; c.burn = q.burn || 0; if (q.dead) { c.dead = true; c.view.body[0].material = c.view.body[1].material = wreck; } seats(c, q.seats); settle(c, true); } return; }
     const c = cars[d.id]; if (!c) return;
     if (ev === 'carSeats') seats(c, d.seats);
-    else if (ev === 'carState') { if (c.seats[0] === myId() || isBot(c.seats[0]) && host()) return; c.sim = false; c.snaps.push({ time: performance.now(), x: d.x, y: d.y, z: d.z, a: d.a, v: d.v, p: d.p || 0, r: d.r || 0 }); if (c.snaps.length > 10) c.snaps.shift(); }
+    else if (ev === 'carState') { if (c.seats[0] === myId() || isBot(c.seats[0]) && host()) return; c.sim = false; if (d.f !== undefined) c.fuel = d.f; c.snaps.push({ time: performance.now(), x: d.x, y: d.y, z: d.z, a: d.a, v: d.v, p: d.p || 0, r: d.r || 0 }); if (c.snaps.length > 10) c.snaps.shift(); }
     else if (ev === 'carHp') { c.hp = d.hp; if (d.hp <= 0 && !c.burn && !c.dead) ignite(c); }
     else if (ev === 'carBoom') { c.smoulder = ck() + 14; boom(c); }
   }
@@ -298,7 +301,7 @@
   }
   // Which car is close enough to get into, and is there room.
   function hint(busy) {
-    if (api.mine) { $('hint').textContent = TOUCH ? '' : 'E  -  GET OUT'; return; }
+    if (api.mine) { $('hint').textContent = TOUCH ? '' : (api.pump ? 'HOLD  R  TO FILL UP · ' : '') + 'E  -  GET OUT'; return; }
     if (busy || ph !== 'ground' || bm || duelModeActive || meSwam) return; let best = null, bestD = 2.3;
     for (const c of cars) { if (c.dead || c.burn > 0 || Math.abs(me.y - c.y) > 1.6) continue; const s = Math.sin(c.a), q = Math.cos(c.a), dx = me.x - c.x, dz = me.z - c.z, f = Math.max(0, Math.abs(dx * s + dz * q) - c.K.half), l = Math.max(0, Math.abs(dx * q - dz * s) - c.K.r), d = Math.hypot(f, l); if (d < bestD) { bestD = d; best = c; } }
     if (!best) return; const taken = best.seats.filter(Boolean), friend = id => online() && (isBot(id) ? (botById(id) || {}).team : netPlayersTeam(id)) === Number(window.icNetTeam);

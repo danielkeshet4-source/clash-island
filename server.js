@@ -50,11 +50,11 @@ const waitMs = () => rules().waitSec * 1000;
 
 // Mode IDs match the game mode picker in index.html.
 const MODE_CONFIG = {
-  0: { name: 'SOLO', capacity: 12, teamSize: 1, duel: false },
-  1: { name: 'DUO', capacity: 12, teamSize: 2, duel: false },
+  0: { name: 'SOLO', capacity: 40, teamSize: 1, duel: false },
+  1: { name: 'DUO', capacity: 40, teamSize: 2, duel: false },
   2: { name: 'TRAINING', capacity: 9, teamSize: 1, duel: false },
-  3: { name: 'TRIO', capacity: 12, teamSize: 3, duel: false },
-  4: { name: 'SQUAD', capacity: 12, teamSize: 4, duel: false },
+  3: { name: 'TRIO', capacity: 39, teamSize: 3, duel: false },
+  4: { name: 'SQUAD', capacity: 40, teamSize: 4, duel: false },
   5: { name: '1V1 ARENA', capacity: 2, teamSize: 1, duel: true },
   6: { name: '2V2 ARENA', capacity: 4, teamSize: 2, duel: true }
 };
@@ -454,11 +454,11 @@ function buildMatch(mode, tickets) {
   const room = {
     code: roomCode, mode, capacity: config.capacity, teamSize: config.teamSize,
     duel: config.duel, startedAt: now(), storm: rules().storm, hostId: matchPlayers[0] && matchPlayers[0].id,
-    started: true, round: 1, scores: [0, 0], players, bots, resetTimer: null
+    started: true, round: 1, scores: [0, 0], players, bots, resetTimer: null, seed: 1 + Math.floor(Math.random() * 1e9)
   };
   rooms.set(roomCode, room);
   const payload = {
-    mode, matchId: roomCode, roomCode, capacity: config.capacity, hostId: room.hostId,
+    mode, matchId: roomCode, roomCode, capacity: config.capacity, hostId: room.hostId, seed: room.seed,
     teamSize: config.teamSize, players: matchPlayers, bots,
     humanCount: matchPlayers.length, botCount: bots.length,
     filledWithBots: bots.length > 0
@@ -788,9 +788,9 @@ io.on('connection', socket => {
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const nx = n(data.x), ny = n(data.y), nz = n(data.z), yaw = n(data.yaw), pitch = n(data.pitch);
     if (![nx, ny, nz, yaw, pitch].every(Number.isFinite)) return;
-    const bound = room.duel ? 36 : 560;
-    const maxY = room.duel ? 25 : 180;
-    if (nx < -bound || nx > bound || nz < -bound || nz > bound || ny < -20 || ny > maxY) return;
+    const bound = room.duel ? 36 : 2250;
+    const maxY = room.duel ? 25 : 420;
+    if (nx < -bound || nx > bound || nz < -bound || nz > bound || ny < -40 || ny > maxY) return;
     if (room.hostId !== player.id && player.hp > 0 && room.bots.some(b => b.alive !== false) && t - (room.lastBotState || room.startedAt || t) > 4000) passHost(room, room.hostId, player);
     // The first position from a client is a synchronization point. Its local
     // spawn animation can already have advanced, so don't reject that first sync.
@@ -976,12 +976,12 @@ io.on('connection', socket => {
     const cap = melee ? 35 : caps[weaponId];
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(cap, raw)) : (melee ? 25 : 1);
     // Bot movement is simulated on clients, so use the confirmed hit location for its loot drop.
-    const mapBound = room.duel ? 36 : 560;
+    const mapBound = room.duel ? 36 : 2250;
     const hitX = Number(data && data.x), hitY = Number(data && data.y), hitZ = Number(data && data.z);
     if (Number.isFinite(hitX) && Number.isFinite(hitZ) && Math.abs(hitX) <= mapBound && Math.abs(hitZ) <= mapBound) {
       bot.x = hitX;
       bot.z = hitZ;
-      if (Number.isFinite(hitY)) bot.y = Math.max(-10, Math.min(room.duel ? 25 : 180, hitY));
+      if (Number.isFinite(hitY)) bot.y = Math.max(-10, Math.min(room.duel ? 25 : 420, hitY));
     }
     bot.maxHp = 100;
     bot.hp = Math.max(0, Math.min(100, Number.isFinite(Number(bot.hp)) ? Number(bot.hp) : 100) - damage);
@@ -1077,7 +1077,7 @@ io.on('connection', socket => {
     if (t - (room.lastBotState || 0) < 60) return;
     room.lastBotState = t;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
-    const list = data.bots.slice(0, 16).map(b => ({ id: String(b && b.id || '').slice(0, 80), x: n(b && b.x), z: n(b && b.z), yaw: n(b && b.yaw) }));
+    const list = data.bots.slice(0, 48).map(b => ({ id: String(b && b.id || '').slice(0, 80), x: n(b && b.x), z: n(b && b.z), yaw: n(b && b.yaw), y: Math.max(-40, Math.min(700, n(b && b.y))), s: [1, 2, 3].includes(n(b && b.s)) ? n(b.s) : 0, g: b && b.g ? 1 : 0 }));
     for (const item of list) { const bot = room.bots.find(b => b.id === item.id); if (bot) { bot.liveX = item.x; bot.liveZ = item.z; } }
     socket.to(room.code).emit('botStates', { bots: list });
   });

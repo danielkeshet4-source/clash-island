@@ -522,6 +522,64 @@
     return m;
   }
 
+  // ---------- ready-made buildings that can be placed anywhere ----------
+  // Build something once at the origin and remember its shapes and colliders.
+  function capture(make) {
+    const real = G, O = [], T = [], H = [], start = near.length, kids = root.children.length; G = Object.assign({}, real, { O, T, houses: H }); make(); G = real; const g = root.children[kids]; root.remove(g);
+    const far = new Map(near.splice(start).map(n => [n.m, n.far])); return { O, h: H[0] || null, parts: g.children.filter(m => m.isMesh).map(m => ({ g: m.geometry, m: m.material, ref: !!m.userData.ref, far: far.get(m) || '', order: m.renderOrder, ray: m.raycast })), door: g.children.find(c => c.isGroup && c.userData.dyn) };
+  }
+  // Put a copy at x, y, z, turned by quarter turns. Returns everything that has to be removed again later.
+  function placeCopy(t, x, y, z, rot, parent) {
+    const a = rot * PI / 2, ca = Math.round(Math.cos(a)), sa = Math.round(Math.sin(a)), g = new T3.Group(), turn = (u, w) => [u * ca + w * sa, -u * sa + w * ca], out = { g, O: [], T: [], far: [], h: null }; g.position.set(x, y, z); g.rotation.y = a;
+    for (const p of t.parts) { const m = new T3.Mesh(p.g, p.m); m.renderOrder = p.order; m.receiveShadow = true; m.userData.noPlatform = true; if (Object.prototype.hasOwnProperty.call(p, 'ray')) m.raycast = p.ray; if (p.ref) { m.userData.ref = { type: 'townWall', m }; out.T.push(m); } if (p.far) out.far.push([m, p.far]); g.add(m); }
+    let h = null; if (t.h) {
+      const [dx, dz] = turn(t.h.doorX, t.h.doorZ), [cx, cz] = turn(t.h.chest.x, t.h.chest.z), door = new T3.Group(); door.position.copy(t.door.position); door.add(new T3.Mesh(t.door.children[0].geometry, t.door.children[0].material)); g.add(door);
+      h = out.h = { x, z, g, scale: 1, door, doorOpen: false, elev: y, doorX: x + dx, doorZ: z + dz, town: true, floorY: y + t.h.floorY, chest: { x: x + cx, z: z + cz, y: y + t.h.chest.y }, w: sa ? t.h.d : t.h.w, d: sa ? t.h.w : t.h.d }; const ref = { type: 'door', hp: 120, house: h, m: door }; door.userData.ref = ref; out.T.push(door);
+    }
+    for (const o of t.O) { const [ox, oz] = turn(o.x, o.z), c = Object.assign({}, o, { x: x + ox, z: z + oz }); if (y) { c.y0 = (c.y0 || 0) + y; c.y1 += y; } if (sa && c.hx !== undefined) { c.hx = o.hz; c.hz = o.hx; } if (o.ramp) c.ramp = turn(o.ramp[0], o.ramp[1]); if (o.house) { c.house = h; h.doorCollider = c; } out.O.push(c); }
+    parent.add(g); g.updateMatrixWorld(true); return out;
+  }
+  const copies = {};
+  const homeCopy = (floors, look, garage) => copies[floors + '_' + look + '_' + garage] || (copies[floors + '_' + look + '_' + garage] = capture(() => house({ x: 0, z: 0, rot: 0, w: 10.5, d: 8.4, yard: 4.4, floors, look, garage })));
+  // The part of a tall building you can walk in: lobby, two floors of rooms, stairs and a lift shaft.
+  const LOW = 9.45, FLAT = 3.1;
+  const towerCopy = (w, d, office) => copies[w + 'x' + d + office] || (copies[w + 'x' + d + office] = capture(() => {
+    const g = new T3.Group(); root.add(g); const W = w / 2, D = d / 2, th = .3, walls = [], trim = [], inner = [], glass = [], y = k => .15 + FLAT * k;
+    const wall = (L, p, r, doors) => { const holes = []; for (let k = 0; k < 3; k++) for (let u = -Math.floor((L / 2 - 1.1) / 2.7); u <= Math.floor((L / 2 - 1.1) / 2.7); u++) { const x = u * 2.7; if (k === 0 && doors.some(q => Math.abs(x - q[0]) < q[1] / 2 + 1)) continue; holes.push({ x, y: y(k) + (k ? .93 : .6), w: k ? 1.62 : 2.1, h: k ? 1.55 : 1.95 }); } for (const [x, dw] of doors) holes.push({ x, y: .15, w: dw, h: 2.6 });
+      const out = panel(L, LOW, holes, th); walls.push(part(out, 0xffffff, p, [0, r, 0])); for (const q of holes) if (q.y > .2) { const n = [p[0] + Math.cos(r) * q.x + Math.sin(r) * th * .5, q.y + q.h / 2, p[2] - Math.sin(r) * q.x + Math.cos(r) * th * .5]; glass.push(part(new T3.PlaneGeometry(q.w, q.h), 0xffffff, n, [0, r, 0])); trim.push(part(box(q.w + .1, .09, .2), 0xe9e7e0, [p[0] + Math.cos(r) * q.x + Math.sin(r) * th, q.y - .04, p[2] - Math.sin(r) * q.x + Math.cos(r) * th], [0, r, 0])); } };
+    wall(w, [0, 0, D - th], 0, [[0, 3.2]]); wall(w, [0, 0, -D + th], PI, [[0, 1.7]]); wall(d, [-W + th, 0, 0], -PI / 2, []); wall(d, [W - th, 0, 0], PI / 2, []);
+    const side = (z, half) => { wallBox((-W - half) / 2, z, (W - half) / 2, th / 2, 0, LOW); wallBox((W + half) / 2, z, (W - half) / 2, th / 2, 0, LOW); wallBox(0, z, half, th / 2, 2.75, LOW); }; side(D - th / 2, 1.6); side(-D + th / 2, .85); for (const s of [-1, 1]) wallBox(s * (W - th / 2), 0, th / 2, D, 0, LOW);
+    for (let k = 1; k < 4; k++) trim.push(part(box(w + .16, .16, d + .16), 0xdedbd2, [0, y(k) - .1, 0], [0, 0, 0], [1, 1, 1]));
+    trim.push(part(box(4.6, .22, 1.7), 0x46535c, [0, 2.95, D + .8]), part(box(.12, 2.8, .12), 0x46535c, [-2.1, 1.4, D + 1.5]), part(box(.12, 2.8, .12), 0x46535c, [2.1, 1.4, D + 1.5]));
+    // floors, with an opening over each flight of stairs
+    const run = 2.5, sw = .85, sz = -D + th + sw + .05, sx = W - th - run - 1.1, tile = office ? 0x858b8f : 0x9a734e, slab = (x0, x1, z0, z1, k) => { if (x1 - x0 < .05 || z1 - z0 < .05) return; wallBox((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, y(k) - .2, y(k), { nc: true, lid: k > 0 }); inner.push(part(box(x1 - x0, .2, z1 - z0), k ? tile : 0x918d84, [(x0 + x1) / 2, y(k) - .1, (z0 + z1) / 2])); };
+    slab(-W + .05, W - .05, -D + .05, D - .05, 0); const lx = W - 1.55, lz = -D + 4.2, ez = sz + sw + .05;
+    for (const k of [1, 2]) { const c = k === 1 ? -sx : sx; slab(-W + th, W - th, ez, D - th, k); slab(-W + th, c - run, -D + th, ez, k); slab(c + run, W - th, -D + th, ez, k);
+      const dir = k === 1 ? 1 : -1; for (let i = 0; i < 13; i++) { const h = (i + 1) * FLAT / 13, px = c + dir * (-run + (i + .5) * run * 2 / 13); inner.push(part(box(run * 2 / 13 + .02, .08, sw * 2), 0x8f9598, [px, y(k - 1) + h - .04, sz]), part(box(.03, FLAT / 13, sw * 2), 0xd9dcdc, [px - dir * run / 13, y(k - 1) + h - FLAT / 26, sz])); }
+      solid({ type: 'townStairs', x: c, z: sz, hx: run, hz: sw, y0: y(k - 1), y1: y(k), ramp: [dir, 0], half: run, nc: true }); inner.push(part(box(run * 2, .06, .06), 0x46535c, [c, y(k) + .95, ez])); for (let i = 0; i <= 10; i++) inner.push(part(box(.04, .95, .04), 0x46535c, [c - run + i * run / 5, y(k) + .47, ez])); wallBox(c, ez, run, .05, y(k), y(k) + .95); }
+    wallBox(0, 0, W - th, D - th, LOW - .25, LOW - .15, { nc: true, ng: true, lid: true }); inner.push(part(box(w - th * 2, .1, d - th * 2), 0xf0eee8, [0, LOW - .2, 0]));
+    // lift shaft with a door on every level
+    wallBox(lx, lz, 1.05, 1.05, 0, LOW); inner.push(part(box(2.1, LOW - .3, 2.1), 0xc6c9c8, [lx, LOW / 2, lz])); for (let k = 0; k < 3; k++) { inner.push(part(box(.06, 2.2, 1.3), 0x7d8a92, [lx - 1.07, y(k) + 1.1, lz]), part(box(.07, 2.2, .04), 0x2b3238, [lx - 1.09, y(k) + 1.1, lz]), part(box(.08, .3, .5), 0x1d2a33, [lx - 1.08, y(k) + 2.45, lz]), part(box(.06, .16, .1), 0xffc531, [lx - 1.08, y(k) + 1.15, lz + .85])); }
+    // rooms on the upper levels: a corridor along the back, two rooms in front
+    const wallIn = (x0, x1, z0, z1, k) => { inner.push(part(box(Math.max(.14, x1 - x0), FLAT - .2, Math.max(.14, z1 - z0)), 0xece6d8, [(x0 + x1) / 2, y(k) + (FLAT - .2) / 2, (z0 + z1) / 2])); wallBox((x0 + x1) / 2, (z0 + z1) / 2, Math.max(.07, (x1 - x0) / 2), Math.max(.07, (z1 - z0) / 2), y(k), y(k) + FLAT - .2); };
+    const cz = Math.max(-1, lz + 1.9), q = W / 2; for (const k of [1, 2]) { wallIn(-W + th, -q - .8, cz, cz, k); wallIn(-q + .8, q - .8, cz, cz, k); wallIn(q + .8, W - th, cz, cz, k); wallIn(0, 0, cz, D - th, k); }
+    // furniture
+    const put = (geo, c, x, yy, z, r = 0) => inner.push(part(geo, c, [x, yy, z], [0, r, 0])), stop = (x, z, hx, hz, a, b) => wallBox(x, z, hx, hz, a, b), Y = y(0);
+    put(box(3.4, 1.05, .8), 0x7c5a3e, -q - .6, Y + .52, 1.2); put(box(3.6, .07, 1), 0xe9e6de, -q - .6, Y + 1.08, 1.2); stop(-q - .6, 1.2, 1.7, .4, Y, Y + 1.1); for (const s of [-1, 1]) { put(box(2.2, .42, .9), 0x55707f, q, Y + .3, 1.6 + s * 1.4); put(box(2.2, .55, .22), 0x4b6473, q, Y + .72, 1.6 + s * 1.8); stop(q, 1.6 + s * 1.5, 1.1, .5, Y, Y + .6); } put(cyl(.6, .6, .06, 18), 0x9a6c42, q, Y + .45, 1.6); put(cyl(.06, .06, .45, 8), 0x3b4043, q, Y + .22, 1.6); for (const x of [-2.6, 2.6]) { put(cyl(.35, .28, .6, 10), 0x8a8478, x, Y + .3, D - 1.1); put(CW.lump(.55, 1, .2, 5), 0x4c8a3a, x, Y + .95, D - 1.1); }
+    for (const k of [1, 2]) for (const s of [-1, 1]) { const f = y(k), z = (cz + D) / 2; if (office) { for (const b of [-1, 1]) { const px = s * q + b * 1.7; if (Math.abs(px) < 1) continue; put(box(1.6, .06, .8), 0xb58a5e, px, f + .75, z); put(box(.6, .4, .05), 0x23282b, px, f + 1.05, z - .2); put(box(.5, .9, .5), 0x3f5a6b, px, f + .45, z + .8); stop(px, z, .8, .4, f, f + .78); } } else { put(box(1.7, .5, 2.1), 0xf4f1ea, s * (W - 1.5), f + .3, D - 1.6); put(box(1.72, .12, 1.4), k > 1 ? 0xb5705a : 0x7c93ad, s * (W - 1.5), f + .58, D - 1.2); stop(s * (W - 1.5), D - 1.6, .85, 1.05, f, f + .6); put(box(1.5, .07, .9), 0x9a6c42, s * 2.2, f + .75, z); put(box(.1, .74, .7), 0x7e5532, s * 2.2, f + .37, z); stop(s * 2.2, z, .75, .45, f, f + .78); } put(box(2.4, .02, 1.6), s > 0 ? 0x9c4a40 : 0x4f7c80, s * q, f + .012, z + 1); }
+    mesh(merge(walls), M.trim, g, { type: 'townWall' }); mesh(merge(trim), M.trim, g); const pane = mesh(merge(glass), M.glass, g); pane.renderOrder = 3; pane.raycast = () => {}; const inn = mesh(merge(inner), M.inside, g); near.push({ m: inn, x: 0, z: 0, far: 'inside' });
+  }));
+  // The roof: a low wall, the lift house, air units and the top of the ladder at the left side.
+  const roofCopy = (w, d) => copies['r' + w + 'x' + d] || (copies['r' + w + 'x' + d] = capture(() => {
+    const g = new T3.Group(); root.add(g); const W = w / 2, D = d / 2, p = [part(box(w, .1, d), 0x8d8f8e, [0, .02, 0])]; const rail = (x, z, hx, hz) => { p.push(part(box(hx * 2, .95, hz * 2), 0xd3d0c7, [x, .47, z]), part(box(hx * 2 + .1, .08, hz * 2 + .1), 0xefece4, [x, .97, z])); wallBox(x, z, hx, hz, 0, .95); };
+    rail(0, D - .15, W, .15); rail(0, -D + .15, W, .15); rail(W - .15, 0, .15, D); rail(-W + .15, (D + 1) / 2, .15, (D - 1) / 2); rail(-W + .15, -(D + 1) / 2, .15, (D - 1) / 2);
+    const lx = W - 1.55, lz = -D + 4.2; p.push(part(box(2.6, 2.8, 2.6), 0xc9c5ba, [lx, 1.4, lz]), part(box(2.9, .16, 2.9), 0x6f7376, [lx, 2.86, lz]), part(box(.06, 2.2, 1.3), 0x7d8a92, [lx - 1.32, 1.12, lz]), part(box(.07, 2.2, .04), 0x2b3238, [lx - 1.34, 1.12, lz]), part(box(.06, .16, .1), 0xffc531, [lx - 1.33, 1.15, lz + .85])); wallBox(lx, lz, 1.3, 1.3, 0, 2.9);
+    for (const [x, z] of [[-W * .45, -D * .5], [-W * .45, D * .45], [W * .1, D * .5]]) { p.push(part(box(2, 1.3, 1.5), 0xb4bab9, [x, .7, z]), part(cyl(.5, .5, .1, 16), 0x3b4246, [x, 1.38, z])); wallBox(x, z, 1, .75, 0, 1.35); }
+    mesh(merge(p), M.trim, g, { type: 'townWall' });
+  }));
+  // A ladder on the outside wall, h metres high.
+  const ladder = (h, parent, x, y, z) => { const p = []; for (const s of [-1, 1]) p.push(part(box(.08, h + 1, .08), 0x3f474c, [0, (h + 1) / 2, s * .32])); for (let i = .3; i < h + .8; i += .4) p.push(part(box(.05, .05, .6), 0x7b8489, [0, i, 0])); const m = new T3.Mesh(merge(p), M.trim); m.position.set(x, y, z); parent.add(m); return m; };
+  const init = hooks => { G = hooks; if (!root.parent) hooks.scene.add(root); };
   function build(hooks) { G = hooks; G.scene.add(root); buildRoads(); buildTown(); }
   const REACH = { low: { detail: 60, inside: 32, car: 150, small: 110, large: 230 }, balanced: { detail: 85, inside: 38, car: 210, small: 160, large: 300 }, high: { detail: 135, inside: 50, car: 280, small: 260, large: 460 } };
   // Village props, bushes, rocks and huts are drawn only within a distance that suits the quality setting.
@@ -537,5 +595,5 @@
   let lastX = 1e9, lastZ = 0, lastQ = '';
   function update(p, quality) { if (Math.hypot(p.x - lastX, p.z - lastZ) < 3 && quality === lastQ) return; lastX = p.x; lastZ = p.z; lastQ = quality; const q = REACH[quality] || REACH.balanced; for (const n of near) n.m.visible = Math.hypot(p.x - n.x, p.z - n.z) < q[n.far]; }
 
-  window.CI = { model, PAINT, LAND, EDGE, HILLS, TOWN, TOWN_TREES, HOMES, SHOP, FUEL, PLAZA, PLAY, JOINTS, ROADS, hill, taken, inTown, paved, onPier, roadGap, near, carReach: () => (REACH[lastQ] || REACH.balanced).car, build, update, watch, refresh: () => { lastX = 1e9; }, makeFlood, root };
+  window.CI = { car, init, homeCopy, towerCopy, roofCopy, placeCopy, ladder, LOW, M, model, PAINT, LAND, EDGE, HILLS, TOWN, TOWN_TREES, HOMES, SHOP, FUEL, PLAZA, PLAY, JOINTS, ROADS, hill, taken, inTown, paved, onPier, roadGap, near, carReach: () => (REACH[lastQ] || REACH.balanced).car, build, update, watch, refresh: () => { lastX = 1e9; }, makeFlood, root };
 })();

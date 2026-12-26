@@ -15,23 +15,13 @@
     family: [[.4, .02], [-.4, .02], [.4, -.82], [-.4, -.82]], offroad: [[.42, .1], [-.42, .1], [.42, -.9], [-.42, -.9]],
     pickup: [[.42, .15], [-.42, .15], [.45, -1.5], [-.45, -1.5]], van: [[.42, .75], [-.42, .75], [.42, -.5], [-.42, -.5]]
   };
-  const E = PI / 2;
-  const CARS = [
-    // city
-    ['family', -69.1, -84, 0], ['offroad', -62.9, -64, PI], ['pickup', -69.1, -26, 0], ['family', -62.9, 42, PI], ['van', -69.1, 80, 0],
-    ['family', 74.9, -80, 0], ['pickup', 81.1, -62, PI], ['family', 81.1, -26, PI], ['offroad', 74.9, 40, 0], ['family', 81.1, 78, PI],
-    ['offroad', -86, -41.9, E], ['van', 100, -48.1, -E], ['family', -22, 65.1, E], ['pickup', 34, 58.9, -E],
-    ['family', 2, 74.4, 0], ['offroad', 9.6, 74.4, PI], ['van', -109.8, 42, 0], ['family', -105.3, 38.6, PI],
-    // ring road, villages and the beach
-    ['offroad', -148.9, -4, 0], ['van', 8, 144.9, E], ['family', -8, -146.9, E],
-    ['pickup', 129.8, -134.6, -PI / 4], ['offroad', -115.5, -119.6, PI * .8], ['pickup', -107.6, 111.3, -.72], ['offroad', 122.5, 102.4, 1.2],
-    ['pickup', 452, 13.1, E], ['offroad', 466, 6.9, -E], ['family', 250, 65.1, E]
-  ].map(([kind, x, z, a], id) => ({ id, kind, x, z, a }));
+  // Where they are parked comes from the land itself.
+  const CARS = (typeof module !== 'undefined' && module.exports ? require('./bigland') : root.BIG).parked;
 
   // TANK is seconds of full gas. Turbo adds speed for a few seconds, burns fuel faster and then has to recover.
-  const TANK = 300, TURBO = { speed: 1.45, pull: 1.9, lasts: 5, rests: 10, burns: 3 };
+  const TANK = 300, share = id => .35 + ((id * 37) % 60) / 100, TURBO = { speed: 1.45, pull: 1.9, lasts: 5, rests: 10, burns: 3 };
   const fuelUp = (c, share = 1) => { c.fuel = TANK * share; if (c.turbo === undefined) c.turbo = 1; return c; };
-  const fresh = q => ({ id: q.id, kind: q.kind, x: q.x, y: 0, z: q.z, a: q.a, vx: 0, vz: 0, v: 0, slip: 0, hp: KINDS[q.kind].hp, dead: false, burn: 0, wet: 0, off: false, pitch: 0, roll: 0 });
+  const fresh = q => ({ id: q.id, kind: q.kind, x: q.x, y: 0, z: q.z, a: q.a, vx: 0, vz: 0, v: 0, slip: 0, hp: KINDS[q.kind].hp, dead: false, burn: 0, wet: 0, off: false, pitch: 0, roll: 0, fuel: TANK * share(q.id || 0), turbo: 1, tired: false });
   // One step of driving. input: { gas -1..1, steer -1..1 (left is +), hand }.
   // env: ground(x, z, y) height, road(x, z) true on hard ground, depth(x, y, z) metres of water over the wheels.
   function step(c, input, dt, env) {
