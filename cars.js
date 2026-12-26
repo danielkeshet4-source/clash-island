@@ -28,6 +28,9 @@
     ['pickup', 452, 13.1, E], ['offroad', 466, 6.9, -E], ['family', 250, 65.1, E]
   ].map(([kind, x, z, a], id) => ({ id, kind, x, z, a }));
 
+  // TANK is seconds of full gas. Turbo adds speed for a few seconds, burns fuel faster and then has to recover.
+  const TANK = 300, TURBO = { speed: 1.45, pull: 1.9, lasts: 5, rests: 10, burns: 3 };
+  const fuelUp = (c, share = 1) => { c.fuel = TANK * share; if (c.turbo === undefined) c.turbo = 1; return c; };
   const fresh = q => ({ id: q.id, kind: q.kind, x: q.x, y: 0, z: q.z, a: q.a, vx: 0, vz: 0, v: 0, slip: 0, hp: KINDS[q.kind].hp, dead: false, burn: 0, wet: 0, off: false, pitch: 0, roll: 0 });
   // One step of driving. input: { gas -1..1, steer -1..1 (left is +), hand }.
   // env: ground(x, z, y) height, road(x, z) true on hard ground, depth(x, y, z) metres of water over the wheels.
@@ -36,9 +39,14 @@
     let fwd = c.vx * sin + c.vz * cos, side = c.vx * cos - c.vz * sin;
     const road = env.road(c.x, c.z), deep = env.depth(c.x, c.y, c.z);
     c.wet = deep; if (deep > 1.05) c.off = true; else if (deep < .5) c.off = false;
-    const live = !c.dead && !c.off && c.hp > 0, top = K.max * (road ? 1 : K.off) * (deep > .25 ? .45 : 1), gas = live ? clamp(input.gas || 0, -1, 1) : 0;
-    if (gas > 0) fwd += fwd < 0 ? 30 * dt : K.acc * gas * dt * clamp(1.15 - fwd / top, -.6, 1);
+    // Cars without a tank (fuel undefined) never run dry.
+    const dry = c.fuel !== undefined && c.fuel <= 0, live = !c.dead && !c.off && c.hp > 0 && !dry, tired = c.tired && c.turbo < .3;
+    const boost = live && !!input.boost && input.gas > 0 && c.turbo > 0 && !tired; c.boosting = boost;
+    if (c.turbo !== undefined) { c.turbo = clamp(c.turbo + (boost ? -dt / TURBO.lasts : dt / TURBO.rests), 0, 1); c.tired = c.turbo <= 0 || tired; }
+    const pull = K.acc * (boost ? TURBO.pull : 1), top = K.max * (boost ? TURBO.speed : 1) * (env.fast && env.fast(c.x, c.z) ? 1.2 : 1) * (road ? 1 : K.off) * (deep > .25 ? .45 : 1), gas = live ? clamp(input.gas || 0, -1, 1) : 0;
+    if (gas > 0) fwd += fwd < 0 ? 30 * dt : pull * gas * dt * clamp(1.15 - fwd / top, -.6, 1);
     else if (gas < 0) fwd += fwd > .5 ? -30 * dt : fwd > -9 ? -K.acc * .8 * dt : 0;
+    if (c.fuel !== undefined) c.fuel = Math.max(0, c.fuel - dt * (.08 + Math.abs(gas) * (boost ? TURBO.burns : 1)) * (live ? 1 : 0));
     const drag = (input.hand ? 20 : 0) + (gas ? 0 : 4) + (deep > .25 ? 8 : 0) + (deep > 1.05 ? 22 : 0) + (c.dead ? 14 : 0) + (fwd > top ? 13 : 0);
     fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), drag * dt);
     side *= Math.exp(-dt * (input.hand ? 2.1 : road ? 9 : 6));
@@ -61,6 +69,6 @@
   // How much a car hurts someone it hits: a little, never more than 15.
   const bump = v => { v = Math.abs(v); return v < 7 ? 0 : Math.round(clamp(3 + v * .34, 5, 15)); };
 
-  const api = { KINDS, SEATS, CARS, BURN: 4, fresh, step, circles, seat, bump };
+  const api = { KINDS, SEATS, CARS, BURN: 4, TANK, TURBO, fuelUp, fresh, step, circles, seat, bump };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CWCARS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

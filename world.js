@@ -523,5 +523,5 @@
     };
   }
 
-  window.CW = { rng, lin, merge, part, lump, textures, forest, heroTree, mountainGeometry, windy, meadow, rockGeometry, bushGeometry, bladeCluster, fernGeometry, houseGeometry, roofGeometry, arenaWorld, arenaTextures, debris, windUniforms };
+  window.CW = { trunkGeometry, crownGeometry, rng, lin, merge, part, lump, textures, forest, heroTree, mountainGeometry, windy, meadow, rockGeometry, bushGeometry, bladeCluster, fernGeometry, houseGeometry, roofGeometry, arenaWorld, arenaTextures, debris, windUniforms };
 })();

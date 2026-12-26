@@ -393,6 +393,12 @@
     return { kind, m: g, body, shape: q.C, show, windows: used => { glass.material = used ? M.carClear : M.carGlass; } };
   }
 
+  // The same car without the island around it, for other maps.
+  function model(kind, color) {
+    const q = carGeometry(kind), g = new T3.Group(); if (!paints.has(color)) paints.set(color, new T3.MeshPhongMaterial({ color: lin(color), specular: 0x9aa4aa, shininess: 95 }));
+    g.add(new T3.Mesh(q.paint, paints.get(color)), new T3.Mesh(q.rest, M.chrome), new T3.Mesh(q.glass, M.carGlass)); g.rotation.order = 'YXZ'; return g;
+  }
+
   // ---------- the town ----------
   function buildTown() {
     const pave = M.ground(paving, -3), flat = (x, z, w, d, y, mat, s = 2) => { const g = uvScale(new T3.PlaneGeometry(w, d), w / s, d / s); g.rotateX(-PI / 2); return mesh(g, mat).position.set(x, y, z); };
@@ -531,5 +537,5 @@
   let lastX = 1e9, lastZ = 0, lastQ = '';
   function update(p, quality) { if (Math.hypot(p.x - lastX, p.z - lastZ) < 3 && quality === lastQ) return; lastX = p.x; lastZ = p.z; lastQ = quality; const q = REACH[quality] || REACH.balanced; for (const n of near) n.m.visible = Math.hypot(p.x - n.x, p.z - n.z) < q[n.far]; }
 
-  window.CI = { LAND, EDGE, HILLS, TOWN, TOWN_TREES, HOMES, SHOP, FUEL, PLAZA, PLAY, JOINTS, ROADS, hill, taken, inTown, paved, onPier, roadGap, near, carReach: () => (REACH[lastQ] || REACH.balanced).car, build, update, watch, refresh: () => { lastX = 1e9; }, makeFlood, root };
+  window.CI = { model, PAINT, LAND, EDGE, HILLS, TOWN, TOWN_TREES, HOMES, SHOP, FUEL, PLAZA, PLAY, JOINTS, ROADS, hill, taken, inTown, paved, onPier, roadGap, near, carReach: () => (REACH[lastQ] || REACH.balanced).car, build, update, watch, refresh: () => { lastX = 1e9; }, makeFlood, root };
 })();

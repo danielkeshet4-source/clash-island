@@ -25,3 +25,13 @@ test('cars: shallow water slows the car, deep water stops the engine', () => {
   const c = run(fresh({ id: 0, kind: 'family', x: 0, z: 0, a: 0 }), { gas: 1 }, 5, wet(1.5)); assert.equal(c.off, true); assert.ok(Math.abs(c.v) < .5);
 });
 test('cars: being hit hurts only a little', () => { assert.equal(bump(3), 0); for (let v = 7; v < 60; v++) assert.ok(bump(v) >= 5 && bump(v) <= 15); });
+test('cars: turbo is faster, runs out and recovers', () => {
+  const { fuelUp } = require('../cars'), W = world(true), car = fuelUp(fresh({ id: 0, kind: 'family', x: 0, z: 0, a: 0 }));
+  run(car, { gas: 1 }, 10, W); const plain = car.v; run(car, { gas: 1, boost: true }, 4, W); assert.ok(car.v > plain * 1.25);
+  run(car, { gas: 1, boost: true }, 2, W); assert.ok(car.turbo < .3 && !car.boosting); run(car, { gas: 1 }, 10, W); assert.ok(car.turbo > .9 && car.v < plain + 1);
+});
+test('cars: an empty tank stops the car, filling it starts it again', () => {
+  const { fuelUp, TANK } = require('../cars'), W = world(true), car = fuelUp(fresh({ id: 0, kind: 'van', x: 0, z: 0, a: 0 }), .01);
+  run(car, { gas: 1 }, 30, W); assert.equal(car.fuel, 0); assert.ok(Math.abs(car.v) < .5);
+  fuelUp(car); run(car, { gas: 1 }, 5, W); assert.ok(car.v > 10); assert.ok(car.fuel < TANK && car.fuel > TANK - 10);
+});
