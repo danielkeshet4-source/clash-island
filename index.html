@@ -246,7 +246,7 @@ body.play #skinRotate{display:none}
  #touchActions [data-touch="gas"]{width:84px;height:84px;right:calc(14px + env(safe-area-inset-right));bottom:calc(60px + env(safe-area-inset-bottom));background:#1f7a4dcc;font-size:14px}
  #touchActions [data-touch="brake"]{width:68px;height:68px;right:calc(108px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));background:#b52d48cc}
  #touchActions [data-touch="drift"]{right:calc(116px + env(safe-area-inset-right));bottom:calc(106px + env(safe-area-inset-bottom))}
- #touchActions [data-touch="boost"]{width:64px;height:64px;right:calc(24px + env(safe-area-inset-right));bottom:calc(152px + env(safe-area-inset-bottom));background:#e8a500e6;color:#1b2126}
+ #touchActions [data-touch="boost"]{width:64px;height:64px;right:calc(24px + env(safe-area-inset-right));bottom:calc(140px + env(safe-area-inset-bottom));background:#e8a500e6;color:#1b2126}
  #touchActions [data-touch="fill"]{width:64px;height:64px;right:calc(180px + env(safe-area-inset-right));bottom:calc(98px + env(safe-area-inset-bottom));background:#1f7a8c}
  body.driving #touchActions [data-touch="interact"]{right:calc(184px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom))}
  #touchActions [data-touch="sprint"]{width:52px;height:52px;left:calc(146px + env(safe-area-inset-left));bottom:calc(92px + env(safe-area-inset-bottom))}
@@ -744,7 +744,7 @@ setInterval(()=>{const on=!document.hidden&&!quickSettingsOpen&&mode!=='over'&&$
 $('quickResume').onclick=()=>closeQuickSettings(true);$('homeSettings').onclick=()=>openQuickSettings();
 $('quickControls').onclick=()=>{const he=quickLanguage==='he';toast(he?'שלט: ג׳ויסטיק שמאלי לתנועה · ימני למצלמה · A קפיצה · RT ירי · B טעינה · START הגדרות':'CONTROLLER: LEFT STICK MOVE · RIGHT STICK CAMERA · A JUMP · RT FIRE · B RELOAD · START SETTINGS')};
 $('quickReset').onclick=()=>{mouseSensitivity=1;$('mouseSensitivity').value='1';localStorage.setItem('icMouseSensitivity','1');localStorage.removeItem('icQuality');$('quickQuality').value=DEFQ;localStorage.setItem('icMusic','on');$('quickMusic').value='on';localStorage.setItem('icControllerEnabled','true');controllerEnabled.checked=true;fit();setQuickLanguage('en');toast('SETTINGS RESET')};
-$('quickExit').onclick=()=>{if(window.DRIVE)DRIVE.quit();if(window.BB)BB.leave();if(window.icNetLeave)window.icNetLeave();if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;flood.visible=false;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;closeQuickSettings(false);hadGamePointerLock=false;showMouseLockPrompt(false);if(typeof fit==='function')fit();mode='lobby';vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;vmG.position.set(0,0,0);vmG.rotation.set(0,0,0);document.body.classList.remove('play','pointer-locked');document.exitPointerLock?.();K={};jp={};down=false;ads=false;bots.forEach(b=>{if(b.m){scene.remove(b.m);const i=T.indexOf(b.m);if(i>=0)T.splice(i,1)}});bots.length=0;plat.visible=false;bus.visible=false;meG.visible=true;$('end').style.display='none';cleanupMatch();toast('BACK TO LOBBY')};
+$('quickExit').onclick=()=>{if(window.DRIVE)DRIVE.quit();if(window.BB)BB.leave();if(window.icNetLeave)window.icNetLeave();if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;flood.visible=false;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;closeQuickSettings(false);hadGamePointerLock=false;showMouseLockPrompt(false);if(typeof fit==='function')fit();mode='lobby';vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;vmG.position.set(0,0,0);vmG.rotation.set(0,0,0);document.body.classList.remove('play','pointer-locked');document.exitPointerLock?.();K={};jp={};down=false;ads=false;bots.forEach(b=>{if(b.m){scene.remove(b.m);freeAvatar(b.m);const i=T.indexOf(b.m);if(i>=0)T.splice(i,1)}});bots.length=0;plat.visible=false;bus.visible=false;meG.visible=true;$('end').style.display='none';cleanupMatch();toast('BACK TO LOBBY')};
 $('quickSettings').addEventListener('pointerdown',e=>{if(e.target===quickSettings)closeQuickSettings(true)});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(mode==='lobby'&&quickSettingsOpen){e.preventDefault();e.stopImmediatePropagation();closeQuickSettings(false);return}if(mode!=='play')return;e.preventDefault();e.stopImmediatePropagation();if(quickSettingsOpen)closeQuickSettings(true);else{if(inventoryOpen)toggleInventory(false);if($('mapScreen').classList.contains('show'))$('mapScreen').classList.remove('show');openQuickSettings()}},true);
 
@@ -2311,7 +2311,7 @@ function openChest(o){if(o.site)o.site.open.add(o.spot);o.from=o.lb||0;o.open=tr
 for(let i=0;i<160;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true}));m.visible=false;m.userData={t:0,l:1,v:new THREE.Vector3(),g:9};scene.add(m);PL.push(m)}
 function burst(p,c,n,sp,sz,g){for(let i=0;i<n;i++){const m=PL[pi=(pi+1)%PL.length],u=m.userData;m.position.copy(p);m.material.color.set(c);m.scale.setScalar(sz*(.6+R()*.8));u.v.set((R()-.5)*sp,R()*sp*.8+sp*.2,(R()-.5)*sp);u.t=u.l=.35+R()*.35;u.g=g;m.visible=true}}
 function fx(dt){mzl.intensity*=Math.max(0,1-dt*30);cfxUpdate(dt);for(const m of PL){if(!m.visible)continue;const u=m.userData;u.t-=dt;if(u.t<=0){m.visible=false;continue}u.v.y-=u.g*dt;m.position.addScaledVector(u.v,dt);m.material.opacity=Math.min(1,u.t/u.l*1.5);m.rotation.x+=dt*8}
-  for(let i=dying.length-1;i>=0;i--){const d=dying[i];d.t+=dt;const fall=Math.min(1,d.t*2.6);d.m.rotation.x=fall*fall*1.5;d.vy-=14*dt;d.m.position.y=Math.max(Math.min(d.m.position.y,.2),d.m.position.y+d.vy*dt);if(d.t<.45){d.m.position.x+=d.back.x*dt*2.6;d.m.position.z+=d.back.z*dt*2.6}if(d.t>1.5)d.m.scale.multiplyScalar(1-dt*4);if(d.t>2){scene.remove(d.m);AVATARS.delete(d.m);dying.splice(i,1)}}
+  for(let i=dying.length-1;i>=0;i--){const d=dying[i];d.t+=dt;const fall=Math.min(1,d.t*2.6);d.m.rotation.x=fall*fall*1.5;d.vy-=14*dt;d.m.position.y=Math.max(Math.min(d.m.position.y,.2),d.m.position.y+d.vy*dt);if(d.t<.45){d.m.position.x+=d.back.x*dt*2.6;d.m.position.z+=d.back.z*dt*2.6}if(d.t>1.5)d.m.scale.multiplyScalar(1-dt*4);if(d.t>2){scene.remove(d.m);AVATARS.delete(d.m);freeAvatar(d.m);dying.splice(i,1)}}
   const c=ck();for(const q of loot){
     if(duelModeActive&&!q.duelLoot)continue;
     if(q.reveal>0){q.reveal=Math.max(0,q.reveal-dt);if(q.reveal===0){q.g.visible=true;if(q.src&&q.k!=='m'){q.fly={t:0,d:.62+R()*.18,x0:q.src[0],z0:q.src[1],y0:q.src[2],x1:q.g.position.x,z1:q.g.position.z,y1:q.by0||0,h:2.3+R()*1.6,ph:0};q.g.position.set(q.fly.x0,q.fly.y0,q.fly.z0);if(q.g.children[1])q.g.children[1].visible=false;spark(q.src[0],q.src[2],q.src[1],0,3,0,.5,.7,RC[q.rt||0])}else burst(new THREE.Vector3(q.g.position.x,.45,q.g.position.z),RC[q.rt||0],9,3,.45,2)}else continue}
@@ -2578,7 +2578,7 @@ function botDie(b,fromNetwork=false){
 function finishDuelRound(playerWon){if(!duelModeActive||duelResetTimer)return;down=false;ads=false;K={};jp={};bm=false;duelWins[playerWon?0:1]++;if(duelWins[playerWon?0:1]>=WIN_ROUNDS){endDuelMatch(playerWon);return}duelRound++;toast((playerWon?'ROUND WON':'ROUND LOST')+' · SCORE '+duelWins[0]+' - '+duelWins[1]);duelResetTimer=setTimeout(()=>{duelResetTimer=null;if(mode==='play'&&duelModeActive)startDuelRound()},2300)}
 function clearDuelLoot(){const sharedGeo=new Set(Object.values(lootGunGeo));for(const q of duelLoot){scene.remove(q.g);q.g.traverse(o=>{if(o.geometry&&!sharedGeo.has(o.geometry)&&o.geometry.dispose)o.geometry.dispose()});const i=loot.indexOf(q);if(i>=0)loot.splice(i,1)}duelLoot=[]}
 function resetDuelLoot(){clearDuelLoot();for(const side of [1,-1])for(const def of duelLootDefs){const [k,x,z,a,rt]=def,q=spawnLoot(k,x,z*side,a,rt);q.duelLoot=true;q.mx=x;q.g.visible=true;if(k==='w'){q.mag=WP[a].ms;q.res=240;q.rt=2}if(k==='a')q.amt=180;duelLoot.push(q)}}
-function clearDuelBots(){for(const b of bots){scene.remove(b.m);const i=T.indexOf(b.m);if(i>=0)T.splice(i,1)}bots.length=0}
+function clearDuelBots(){for(const b of bots){scene.remove(b.m);freeAvatar(b.m);const i=T.indexOf(b.m);if(i>=0)T.splice(i,1)}bots.length=0}
 function spawnDuelBots(){
   const specs=window.icNetActive?(window.icNetMatchBots||[]):[];
   const count=window.icNetActive?specs.length:(M.teams===1?1:3),localTeam=window.icNetActive?Number(window.icNetTeam||0):0;
@@ -2756,9 +2756,16 @@ function end(win){if(mode==='over')return;mode='over';if(window.DRIVE)DRIVE.quit
 // bots
 function botSkin(g,name){let h=2166136261;for(const c of String(name))h=Math.imul(h^c.charCodeAt(0),16777619);setAvatarSkin(g,SK[((h>>>7)%SK.length+SK.length)%SK.length].id)}
 const BOT_LOCAL_A=['Swift','Brave','Lucky','Neon','Shadow','Turbo','Frost','Cosmic','Wild','Silent','Rapid','Mighty','Storm','Clever','Golden','Arctic'];const BOT_LOCAL_B=['Falcon','Panda','Ninja','Comet','Viper','Otter','Rocket','Wolf','Tiger','Pirate','Lynx','Shark','Raven','Fox','Cobra','Ranger'];function randomLocalBotName(i){return BOT_LOCAL_A[Math.floor(R()*BOT_LOCAL_A.length)]+BOT_LOCAL_B[Math.floor(R()*BOT_LOCAL_B.length)]+(10+(i*13+(R()*80|0))%90)}
-const BC=[0x8b1e2d,0x2d2f5a,0x1f4d3a,0x5a2d6b,0x6b4a1f];// Nobody starts the match locked in a house: step out in front of the door.
+const BC=[0x8b1e2d,0x2d2f5a,0x1f4d3a,0x5a2d6b,0x6b4a1f];// Bot characters are kept and used again in the next match, so memory does not grow.
+const botPool=[],botSkinOf=name=>{let h=2166136261;for(const c of String(name))h=Math.imul(h^c.charCodeAt(0),16777619);return SK[((h>>>7)%SK.length+SK.length)%SK.length].id};
+function freeAvatar(g){if(g.userData.pooled&&!botPool.includes(g))botPool.push(g)}
+function takeAvatar(name){
+  const want=botSkinOf(name);let i=botPool.findIndex(g=>g.userData.skinId===want);if(i<0&&botPool.length>12)i=0;
+  const g=i<0?bunnyPlayer():botPool.splice(i,1)[0],u=g.userData;u.pooled=true;g.visible=true;g.scale.setScalar(1);g.rotation.set(0,0,0);g.position.set(0,0,0);
+  u.deadAt=0;u.hitT=0;u.poseAt=0;u.dance='';u.hold=null;u.shootPulse=0;u.seated=false;u.animPhase=undefined;g.traverse(n=>{if(/^shin_[LR]$/.test(n.name))n.visible=true});AVATARS.add(g);return g}
+// Nobody starts the match locked in a house: step out in front of the door.
 function leaveHouse(p){for(const h of houses){if(h.elev||(h.town?Math.abs(p.x-h.x)>h.w/2+.6||Math.abs(p.z-h.z)>h.d/2+.6:Math.hypot(p.x-h.x,p.z-h.z)>4.6*h.scale))continue;const x=h.doorX??h.x,z=h.doorZ??h.z+3.62*h.scale,l=Math.hypot(x-h.x,z-h.z)||1;if(h.town){const v=Math.abs(h.doorCollider.hx)>Math.abs(h.doorCollider.hz);p.x=x+(v?0:Math.sign(x-h.x)*3);p.z=z+(v?Math.sign(z-h.z)*3:0)}else{p.x=x+(x-h.x)/l*3;p.z=z+(z-h.z)/l*3}return}}
-function spawnBots(n,specs=null){tot=window.icNetActive?(window.icNetMatchCapacity||n+1):(n+1);for(let i=0;i<n;i++){const spec=specs&&specs[i],a=spec?0:R()*6.28,d=spec?0:30+Math.sqrt(R())*300,g=bunnyPlayer(),id=spec&&spec.id||('LOCAL_BOT_'+i),name=spec&&spec.name||randomLocalBotName(i),weaponId=spec&&Number.isFinite(Number(spec.weaponId))?Number(spec.weaponId):1+(i%7),weaponTier=spec&&Number.isFinite(Number(spec.weaponTier))?Number(spec.weaponTier):1+(i%2);applyRabbitAppearance(g,spec&&spec.appearance,name);botSkin(g,name);setAvatarHeldWeapon(g,weaponId,weaponTier);g.position.set(spec?Number(spec.x||0):Math.cos(a)*d,0,spec?Number(spec.z||0):Math.sin(a)*d);leaveHouse(g.position);const b={type:'bot',id,name,team:spec&&Number.isFinite(Number(spec.team))?Number(spec.team):null,hp:100,cd:2.0+R(),off:R()*6,weaponId,weaponTier,inventory:spec&&spec.inventory?spec.inventory:makeLocalBotInventory(weaponId,weaponTier,i),reactAt:t+1.0+R()*.8,m:g};g.userData.ref=b;scene.add(g);T.push(g);bots.push(b);if(window.BOTS&&!M.training&&!M.duel)BOTS.board(b,i)}}
+function spawnBots(n,specs=null){tot=window.icNetActive?(window.icNetMatchCapacity||n+1):(n+1);for(let i=0;i<n;i++){const spec=specs&&specs[i],a=spec?0:R()*6.28,d=spec?0:30+Math.sqrt(R())*300,id=spec&&spec.id||('LOCAL_BOT_'+i),name=spec&&spec.name||randomLocalBotName(i),g=takeAvatar(name),weaponId=spec&&Number.isFinite(Number(spec.weaponId))?Number(spec.weaponId):1+(i%7),weaponTier=spec&&Number.isFinite(Number(spec.weaponTier))?Number(spec.weaponTier):1+(i%2);applyRabbitAppearance(g,spec&&spec.appearance,name);botSkin(g,name);setAvatarHeldWeapon(g,weaponId,weaponTier);g.position.set(spec?Number(spec.x||0):Math.cos(a)*d,0,spec?Number(spec.z||0):Math.sin(a)*d);leaveHouse(g.position);const b={type:'bot',id,name,team:spec&&Number.isFinite(Number(spec.team))?Number(spec.team):null,hp:100,cd:2.0+R(),off:R()*6,weaponId,weaponTier,inventory:spec&&spec.inventory?spec.inventory:makeLocalBotInventory(weaponId,weaponTier,i),reactAt:t+1.0+R()*.8,m:g};g.userData.ref=b;scene.add(g);T.push(g);bots.push(b);if(window.BOTS&&!M.training&&!M.duel)BOTS.board(b,i)}}
 // Waves from the sea close the match. The timing and height live in waves.js, shared with the server.
 const flood=CI.makeFlood();scene.add(flood);
 let waves=CWAVE.waveAt(0),matchAt=0,waveHeard='',waveCalled=-1,waveHitAt=0,waveWet=false;
@@ -2836,7 +2843,7 @@ function setArenaScenery(inArena){
 function cleanupMatch(){
   setArenaScenery(false);
   for(const q of trs){scene.remove(q.l);if(q.glow)scene.remove(q.glow)}trs.length=0;
-  for(const d of dying)scene.remove(d.m);dying.length=0;
+  for(const d of dying){scene.remove(d.m);freeAvatar(d.m)}dying.length=0;
   document.querySelectorAll('.dn').forEach(e=>e.remove());
   debris.clear();healT=0;rlT=0;shake=0;dmgT=0;kick=0;emo=-9;danceUntil=0;lw=-1;
   if(inventoryOpen)toggleInventory(false);
@@ -2868,7 +2875,7 @@ function worldTick(dt){
   worldDome.position.set(cam.position.x,0,cam.position.z);
   debris.update(dt);
   if(duelModeActive){ARENA.update(CW.windUniforms.uTime.value,dt);return}
-  const q=$('quickQuality').value,p=cam.position;CW.windUniforms.uPlayer.value.copy(me);const w=wavesOn()&&waves.on?waves.index+1:0;BW.update(ph==='bus'?bus.position:me,q,dt,.35+w*.16,Math.min(4,w*.9));if(scene.fog)scene.fog.far=BW.VIEW[BW.level].far;
+  const q=$('quickQuality').value,p=cam.position;CW.windUniforms.uPlayer.value.copy(me);const w=wavesOn()&&waves.on?waves.index+1:0;BW.update(ph==='bus'?bus.position:me,q,dt,.35+w*.16,Math.min(4,w*.9),wavesOn()?waves:null);if(scene.fog)scene.fog.far=BW.VIEW[BW.level].far;
 
 }
 // The turtle crosses the whole island, every match from another side.

@@ -24,3 +24,8 @@ test('waves: the end covers the park hill and the tallest tower', () => {
   const h = HILLS[0], end = WAVES[14].at + 30; assert.ok(hill(h.x, h.z) > 14);
   assert.ok(surface(waveAt(end + 5), h.x, h.z) < 12); assert.ok(surface(waveAt(end + 230), 0, 0) > Math.max(...BIG.boxes.map(b => b.h)));
 });
+test('waves: when the last one has arrived only roofs and the park hill are dry', () => {
+  const s = waveAt(WAVES[14].at + 30), P = BIG.PARK; let dry = 0, land = 0;
+  for (let x = -1900; x < 1900; x += 23) for (let z = -1900; z < 1900; z += 23) { if (Math.hypot(x - P.x, z - P.z) < P.r) continue; land++; if (surface(s, x, z) < BIG.ground(x, z) + .3) dry++; }
+  assert.equal(dry, 0, dry + ' of ' + land);
+});

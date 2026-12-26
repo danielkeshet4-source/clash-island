@@ -5,13 +5,15 @@ window.BOTS = (() => {
   const T3 = THREE, host = () => !window.icNetActive || !!(window.icNetIsHost && window.icNetIsHost()), ground = p => riverBedHeight(p.x, p.z) + .04;
   // Everyone who can see: this player, and online also the others.
   const watchers = () => { const list = ph === 'bus' ? [bus.position] : [me]; if (window.icNetActive && window.icNetOthers) for (const p of window.icNetOthers.values()) list.push(p.mesh.position); return list; };
-  function board(b, i) { b.air = { state: 'bus', at: 2.5 + (i * 7.3 + R() * 6) % 37 }; b.armed = false; b.m.position.set(0, 600, 0); b.m.visible = false; setAvatarHeldWeapon(b.m, 0, 0); if (!b.kite) { b.kite = new T3.Mesh(glider.geometry, glider.material); b.kite.position.y = 3; b.kite.visible = false; b.m.add(b.kite); } }
+  function board(b, i) { b.air = { state: 'bus', at: 2.5 + (i * 7.3 + R() * 6) % 37 }; b.armed = false; b.m.position.set(0, 600, 0); b.m.visible = false; setAvatarHeldWeapon(b.m, 0, 0); b.kite = b.m.userData.kite; if (!b.kite) { b.kite = b.m.userData.kite = new T3.Mesh(glider.geometry, glider.material); b.kite.position.y = 3; b.m.add(b.kite); } b.kite.visible = false; }
   const limit = () => waves.on || waves.next && waves.next.until < 50 ? Math.max(130, waves.next ? waves.next.reach - 60 : 140) : 1850;
   function leap(b) {
     b.air.state = 'fall'; b.air.vy = -5; b.m.position.copy(bus.position); b.m.position.y -= 4; b.m.visible = true; const p = b.m.position; let best = null; for (let i = 0; i < 6 && !best; i++) { const s = BW.placeNear(p.x, p.z, 620, limit()); if (s && !BW.state(s).taken) best = s; } b.site = best; b.air.to = best ? BW.doorOf(best) : [p.x * .8, p.z * .8]; if (best) BW.state(best).taken = true;
   }
   function fly(b, dt) {
     const a = b.air, p = b.m.position; if (a.state === 'bus') { if (host() && (ph === 'bus' ? busT >= a.at : t > a.at)) { if (ph !== 'bus') { const k = -1960 + Math.min(39.5, a.at) * 98, q = busRoute; bus.position.set(q.c * k - q.s * q.o, 230, q.s * k + q.c * q.o); } leap(b); } return; }
+    // A new host takes over a bot that is already in the air.
+    if (!a.to) { a.to = [p.x * .97, p.z * .97]; a.vy = a.state === 'glide' ? -7 : -30; }
     const dx = a.to[0] - p.x, dz = a.to[1] - p.z, d = Math.hypot(dx, dz) || 1, g = ground(p), high = p.y - g; if (a.state === 'fall' && high < d * .36 + 14) { a.state = 'glide'; b.kite.visible = true; }
     const v = Math.min(d / dt, a.state === 'glide' ? 21 : 26); p.x += dx / d * v * dt; p.z += dz / d * v * dt; a.vy = a.state === 'glide' ? -7 : Math.max(-38, a.vy - 30 * dt); p.y += a.vy * dt; if (d > 2) b.m.rotation.y = Math.atan2(-dx, -dz); anim(b.m, 0, a.state); b.m.rotation.x = a.state === 'fall' ? -1.1 : -.12;
     if (p.y <= g) { p.y = g; b.air = null; b.kite.visible = false; b.m.rotation.x = 0; b.last = null; b.lootAt = 0; }
@@ -42,7 +44,7 @@ window.BOTS = (() => {
     let go = flee; if (!go) { if (b.carGoal) go = { x: b.carGoal.x - p.x, z: b.carGoal.z - p.z }; else { const q = botTravel(b, T); go = q; } } walk(b, go.x, go.z, 8.4, T, false); if (near < 260) anim(b.m, 1, 'ground'); return true;
   }
   // On the other players' screens a bot follows what the host reports.
-  function follow(b, dt) { const n = b.net; if (!n) return; if (n.s === 3) return; if (b.air) { b.m.visible = true; if (!n.s && Math.abs(n.y - b.m.position.y) < 2) { b.air = null; b.kite.visible = false; b.m.rotation.x = 0; } } const k = 1 - Math.exp(-dt * 10), p = b.m.position; if (Math.hypot(n.x - p.x, n.z - p.z) > 60) p.set(n.x, n.y, n.z); p.x += (n.x - p.x) * k; p.z += (n.z - p.z) * k; p.y += (n.y - p.y) * k; b.m.rotation.y += Math.atan2(Math.sin(n.yaw - b.m.rotation.y), Math.cos(n.yaw - b.m.rotation.y)) * k; if (n.s) { b.m.visible = true; b.kite.visible = n.s === 2; anim(b.m, 0, n.s === 2 ? 'glide' : 'fall'); } else { if (b.air && b.air.state !== 'bus') b.kite.visible = false; anim(b.m, Math.hypot(n.x - p.x, n.z - p.z) > .3 ? 1 : 0, 'ground'); } }
+  function follow(b, dt) { const n = b.net; if (!n) return; if (n.s === 3) return; if (b.air) { b.m.visible = true; if (n.s) b.air.state = n.s === 2 ? 'glide' : 'fall'; if (!n.s && Math.abs(n.y - b.m.position.y) < 2) { b.air = null; b.kite.visible = false; b.m.rotation.x = 0; } } const k = 1 - Math.exp(-dt * 10), p = b.m.position; if (Math.hypot(n.x - p.x, n.z - p.z) > 60) p.set(n.x, n.y, n.z); p.x += (n.x - p.x) * k; p.z += (n.z - p.z) * k; p.y += (n.y - p.y) * k; b.m.rotation.y += Math.atan2(Math.sin(n.yaw - b.m.rotation.y), Math.cos(n.yaw - b.m.rotation.y)) * k; if (n.s) { b.m.visible = true; b.kite.visible = n.s === 2; anim(b.m, 0, n.s === 2 ? 'glide' : 'fall'); } else { if (b.air && b.air.state !== 'bus') b.kite.visible = false; anim(b.m, Math.hypot(n.x - p.x, n.z - p.z) > .3 ? 1 : 0, 'ground'); } }
 
   // ---------- lifts ----------
   let ride = 0;

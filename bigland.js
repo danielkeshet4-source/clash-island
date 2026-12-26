@@ -41,7 +41,7 @@
   function height(x, z) {
     const d = inland(x, z), shore = d < 0 ? Math.max(-16, d * .055) : Math.min(BASE, d * .045); if (d < 130) return shore;
     const away = smooth(45, 260, roadFar(x, z)) * smooth(130, 420, d) * smooth(560, 760, Math.hypot(x, z)); if (away <= 0) return shore;
-    const n = noise(x / 230 + 7, z / 230 + 3) * .62 + noise(x / 95, z / 95) * .28 + noise(x / 38, z / 38) * .1; return shore + away * Math.pow(n, 1.6) * 120;
+    const n = noise(x / 230 + 7, z / 230 + 3) * .66 + noise(x / 95, z / 95) * .3 + noise(x / 38, z / 38) * .04; return shore + away * Math.pow(n, 1.6) * 56;
   }
 
   // ---------- buildings, houses and fuel stations ----------

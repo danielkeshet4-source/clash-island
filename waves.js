@@ -39,11 +39,13 @@
   // The edge of the water is not a perfect circle. The same wobble is in the water shader.
   const wobble = (a, t) => Math.sin(a * 7 + t * .35) * 3 + Math.sin(a * 17 - t * .5) * 1.6;
   // Height of the water surface at a point, or -99 where it is dry.
+  // Behind the front the sea runs over the natural hills too: only roofs and the park hill stay dry.
   function surface(s, x, z) {
     if (!s || !s.on) return -99;
     const q = Math.hypot(x, z) - s.front - wobble(Math.atan2(z, x), s.time); if (q <= 0) return -99;
     const body = s.height * (.18 + .82 * ease(clamp(q / 16, 0, 1)));
-    return -.04 + body + s.rise + s.crest * s.height * .75 * Math.exp(-Math.pow((q - 7) / 4.5, 2));
+    const flat = -.04 + body + s.rise + s.crest * s.height * .75 * Math.exp(-Math.pow((q - 7) / 4.5, 2)), land = BIG.height(x, z) - BIG.BASE;
+    return land > .05 ? Math.max(flat, land - .04 + body + s.rise) : flat;
   }
   const api = { WAVES, SEA, HILLS, waveAt, surface, hill };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CWAVE = api;
