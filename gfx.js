@@ -5,9 +5,9 @@ window.GFX = (() => {
   const T3 = THREE;
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const TOUCH = window.matchMedia('(pointer:coarse)').matches;
-  const quality = () => read('icQuality') || (TOUCH ? 'balanced' : 'high');
+  const quality = () => read('icQuality') || 'balanced';
   // Materials are chosen when the island is built, so the preset counts from the next reload.
-  const PBR = quality() !== 'low';
+  const PBR = quality() === 'high';
   const SUN = new T3.Vector3(-.55, .5, .42).normalize();
   const vec = 'vec3(' + SUN.x.toFixed(4) + ',' + SUN.y.toFixed(4) + ',' + SUN.z.toFixed(4) + ')';
 
@@ -51,12 +51,15 @@ window.GFX = (() => {
 
   // ---------- water ----------
   // Several crossing wave trains give a normal; the surface then reflects the sky and catches the sun.
-  const WATER = SKY + `
+  const WATER = (PBR ? '' : '\n#define LITE_WATER\n') + SKY + `
   vec3 waveNormal(vec2 p,float t,float fine){
     vec2 g=vec2(0.);
     vec2 d;float k,a,w;
     #define W(DX,DY,L,H,S) d=normalize(vec2(DX,DY));k=6.2831/L;w=k*dot(d,p)+t*S;a=H*k*cos(w)*exp(sin(w)-1.);g+=d*a;
     W(1.,.3,17.,.20,1.3) W(-.4,1.,9.5,.11,1.7) W(.7,-.8,5.2,.065,2.2)
+    #ifdef LITE_WATER
+    return normalize(vec3(-g.x,1.,-g.y));
+    #endif
     vec2 g2=g;g=vec2(0.);
     W(-1.,-.25,2.7,.036,3.1) W(.2,1.,1.4,.018,4.3) W(.9,.55,.8,.010,5.6)
     g=g2+g*fine;
@@ -143,12 +146,12 @@ window.GFX = (() => {
         }` }));
       qScene.add(quad);
     }
-    const n = q === 'high' ? 10 : 6; if (quad.material.defines.SAMPLES !== n) { quad.material.defines.SAMPLES = n; quad.material.needsUpdate = true; }
+    const n = 8; if (quad.material.defines.SAMPLES !== n) { quad.material.defines.SAMPLES = n; quad.material.needsUpdate = true; }
   }
   // Draws one frame of a match through the lens. draw() renders the world as usual.
   function frame(ren, cam, dt, playing, draw) {
     const q = quality();
-    if (!playing || q === 'low') { fresh = true; draw(); return; }
+    if (!playing || q !== 'high') { fresh = true; draw(); return; }
     build(ren, q);
     ren.setRenderTarget(target); draw(); ren.setRenderTarget(null);
     now.setFromMatrix4(cam.matrixWorld);

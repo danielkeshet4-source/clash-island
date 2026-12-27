@@ -28,7 +28,7 @@ window.BOTS = (() => {
   function step(b, dt) {
     if (M.training || duelModeActive) return false; if (b.armed === undefined) b.armed = true;
     if (b.air) { if (host()) fly(b, dt); else follow(b, dt); return true; }
-    const p = b.m.position; let near = 1e9; for (const w of watchers()) near = Math.min(near, Math.hypot(w.x - p.x, w.z - p.z)); b.near = near; b.m.visible = near < 420;
+    const p = b.m.position; let near = 1e9; for (const w of watchers()) near = Math.min(near, Math.hypot(w.x - p.x, w.z - p.z)); b.near = near; b.m.visible = near < ({ high: 420, low: 170 }[localStorage.getItem('icQuality')] || 250);
     if (!host()) { if (b.net && b.net.g && !b.armed) { b.armed = true; setAvatarHeldWeapon(b.m, b.weaponId, b.weaponTier); } if (b.armed && near < 230) return false; follow(b, dt); return true; }
     if (b.armed && near < 230) return false;
     // Waves hurt far bots too.

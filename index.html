@@ -592,7 +592,7 @@ body{color:#fff}
  <div class="qs-row"><label for="mouseSensitivity">Mouse sensitivity<small>Adjust how fast the camera turns</small></label><input id="mouseSensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></div>
  <div class="qs-row"><label for="quickLanguage">Language<small>Menu language</small></label><select id="quickLanguage"><option value="en">English</option><option value="he">עברית</option></select></div>
  <div class="qs-row"><label for="quickMusic">Dance music<small>Beat while you dance</small></label><select id="quickMusic"><option value="on">On</option><option value="off">Off</option></select></div>
- <div class="qs-row"><label for="quickBlur">Motion blur<small>Blur while turning and driving fast</small></label><select id="quickBlur"><option value="on">On</option><option value="off">Off</option></select></div>
+ <div class="qs-row"><label for="quickBlur">Motion blur<small>High graphics only</small></label><select id="quickBlur"><option value="on">On</option><option value="off">Off</option></select></div>
  <div class="qs-row"><label for="quickQuality">Graphics quality<small>Visual performance preset</small></label><select id="quickQuality"><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Performance</option></select></div>
  <div class="qs-row"><label for="controllerEnabled">Controller support<small>Use a connected Xbox / PlayStation-compatible gamepad</small></label><input id="controllerEnabled" type="checkbox" checked></div>
  <div class="qs-actions"><button class="primary" id="quickResume">RESUME</button><button id="quickControls">CONTROLS</button><button id="quickReset">RESET SETTINGS</button><button class="danger" id="quickExit">EXIT TO LOBBY</button></div>
@@ -728,9 +728,9 @@ $('quickLanguage').value=quickLanguage;
 function closeQuickSettings(resume=true){if(!quickSettingsOpen)return;quickSettingsOpen=false;quickSettings.classList.remove('show');if(typeof fit==='function')fit();if(resume&&mode==='play')requestGamePointerLock();else showMouseLockPrompt(false);}
 function openQuickSettings(){quickSettingsOpen=true;quickSettings.classList.add('show');quickHeadText();$('quickExit').style.display=mode==='play'?'':'none';down=false;ads=false;K={};jp={};if(document.pointerLockElement)document.exitPointerLock();}
 const QTEXT={en:{title:'QUICK SETTINGS',resume:'RESUME',close:'CLOSE',controls:'CONTROLS',reset:'RESET SETTINGS',exit:'EXIT TO LOBBY',paused:'GAME PAUSED · ESC TO RESUME',lobby:'GAME SETTINGS',hint:'Press ESC to close this menu and continue playing',
-  rows:{mouseSensitivity:['Mouse sensitivity','Adjust how fast the camera turns'],quickLanguage:['Language','Menu language'],quickMusic:['Dance music','Beat while you dance'],quickBlur:['Motion blur','Blur while turning and driving fast'],quickQuality:['Graphics quality','Sharpness and speed'],controllerEnabled:['Controller support','Use a connected gamepad']},quality:['High','Balanced','Performance'],music:['On','Off']},
+  rows:{mouseSensitivity:['Mouse sensitivity','Adjust how fast the camera turns'],quickLanguage:['Language','Menu language'],quickMusic:['Dance music','Beat while you dance'],quickBlur:['Motion blur','High graphics only'],quickQuality:['Graphics quality','Sharpness and speed'],controllerEnabled:['Controller support','Use a connected gamepad']},quality:['High','Balanced','Performance'],music:['On','Off']},
  he:{title:'הגדרות מהירות',resume:'המשך משחק',close:'סגירה',controls:'מקשי שליטה',reset:'איפוס הגדרות',exit:'יציאה ללובי',paused:'המשחק מושהה · ESC להמשך',lobby:'הגדרות משחק',hint:'לחץ ESC כדי לסגור ולהמשיך לשחק',
-  rows:{mouseSensitivity:['רגישות עכבר','כמה מהר המצלמה מסתובבת'],quickLanguage:['שפה','שפת התפריט'],quickMusic:['מוזיקת ריקוד','מוזיקה בזמן שרוקדים'],quickBlur:['טשטוש תנועה','טשטוש בסיבוב ובנסיעה מהירה'],quickQuality:['איכות גרפיקה','חדות מול מהירות'],controllerEnabled:['שלט','שימוש בשלט מחובר']},quality:['גבוהה','מאוזנת','ביצועים'],music:['פועל','כבוי']}};
+  rows:{mouseSensitivity:['רגישות עכבר','כמה מהר המצלמה מסתובבת'],quickLanguage:['שפה','שפת התפריט'],quickMusic:['מוזיקת ריקוד','מוזיקה בזמן שרוקדים'],quickBlur:['טשטוש תנועה','רק באיכות גבוהה'],quickQuality:['איכות גרפיקה','חדות מול מהירות'],controllerEnabled:['שלט','שימוש בשלט מחובר']},quality:['גבוהה','מאוזנת','ביצועים'],music:['פועל','כבוי']}};
 function quickHeadText(){const t=QTEXT[quickLanguage]||QTEXT.en,playing=document.body.classList.contains('play');$('quickHead').querySelector('small').textContent=playing?t.paused:t.lobby;$('quickResume').textContent=playing?t.resume:t.close}
 function setQuickLanguage(lang){quickLanguage=lang==='he'?'he':'en';localStorage.setItem('icLanguage',quickLanguage);const t=QTEXT[quickLanguage];$('quickLanguage').value=quickLanguage;
   $('quickCard').dir=quickLanguage==='he'?'rtl':'ltr';$('quickTitle').textContent=t.title;quickHeadText();$('quickControls').textContent=t.controls;$('quickReset').textContent=t.reset;$('quickExit').textContent=t.exit;
@@ -752,9 +752,13 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(mode==='lo
 
 const scene=new THREE.Scene(),vm=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,.15,3600),vmCam=new THREE.PerspectiveCamera(60,1,.05,10);
-const TOUCH=window.matchMedia('(pointer:coarse)').matches,DEFQ=TOUCH?'balanced':'high';
+const TOUCH=window.matchMedia('(pointer:coarse)').matches,DEFQ='balanced';
 function qualityRatio(){const q=localStorage.getItem('icQuality')||DEFQ;// Performance renders noticeably fewer pixels, High uses the screen's full sharpness.
-  const d=devicePixelRatio||1;return q==='low'?Math.min(d,1)*(TOUCH?.75:.6):q==='high'?Math.min(d,TOUCH?1.5:2):Math.min(d,1.25)*(TOUCH?.9:.95)}
+  const d=devicePixelRatio||1;return (q==='low'?Math.min(d,1)*(TOUCH?.7:.6):q==='high'?Math.min(d,TOUCH?1.25:1.5):Math.min(d,1)*(TOUCH?.9:1))*autoScale}
+// Slow devices get fewer pixels until the match runs smoothly; fast ones climb back up.
+let autoScale=1,paceFrames=0,paceTime=0,paceGood=0;
+function pace(ms){if(mode!=='play'||document.hidden||ms>250){paceFrames=paceTime=0;return}paceFrames++;paceTime+=ms;if(paceTime<2500)return;const fps=paceFrames*1000/paceTime,was=autoScale;paceFrames=paceTime=0;
+  if(fps<45){autoScale=Math.max(.55,autoScale*.85);paceGood=0}else if(fps>56&&++paceGood>=4){autoScale=Math.min(1,autoScale*1.1);paceGood=0}if(autoScale!==was)fit()}
 const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:!TOUCH,alpha:true,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=0.82;ren.autoClear=false;ren.setClearColor(0x78c8ff,0);
 function fit(){ren.setPixelRatio(qualityRatio());ren.setSize(innerWidth,innerHeight);cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix()}addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300));$('quickQuality').value=localStorage.getItem('icQuality')||DEFQ;fit();
 scene.add(new THREE.HemisphereLight(0xdcecff,0x6b6a55,GFX.PBR?.8:1.15));
@@ -1432,6 +1436,8 @@ function bunnyPlayer(){
   // Match the hidden rig's joints to the new models so weapons sit in their hands.
   g.arm.position.set(-.29,1.6,0);g.armR.position.set(.29,1.6,0);
   g.userData.skinId='default';AVATARS.add(g);
+  // A character has hundreds of parts: leave them alone while it is hidden.
+  g.updateMatrixWorld=function(force){if(this.visible)THREE.Object3D.prototype.updateMatrixWorld.call(this,force)};
   return sh(g);
 }
 const meG=bunnyPlayer();scene.add(meG);setAvatarNameTag(meG,'PLAYER');const me=new THREE.Vector3();
@@ -2513,7 +2519,9 @@ function trunkHit(o,d,far,fat=0){if(duelModeActive)return null;let best=far,ref=
     const y=o.y+d.y*hit;const h=q.y0||0;if(y<h-.2||y>h+(q.y1-h)*.8)continue;best=hit;ref=q.tree}
   return ref?{p:o.clone().addScaledVector(d,best),r:ref}:null}
 function cast(o,d,far,fat=0){const land=Math.min(hillHit(o,d,far),duelModeActive||far<8?Infinity:BW.blocked(o,d,far));let thing=castThings(o,d,Math.min(far,land));const trunk=trunkHit(o,d,thing?thing.p.distanceTo(o):Math.min(far,land),fat);if(trunk)thing=trunk;return thing||(land<far?{p:o.clone().addScaledVector(d,land),r:{type:'ground'}}:null)}
-function castThings(o,d,far){rc.camera=cam;rc.set(o,d);rc.far=far;for(const i of rc.intersectObjects(T,true)){let n=i.object;while(n&&!n.userData.ref)n=n.parent;if(!n)continue;const r=n.userData.ref;if(r.car&&window.DRIVE&&DRIVE.mine===r.car)continue;if(r.duelSolid&&!duelModeActive)continue;if(duelModeActive&&!r.duelSolid&&r.type!=='bot'&&r.type!=='netplayer'&&!(r.type==='piece'&&r.duelBuild))continue;if(r.type==='netplayer'&&window.icNetTeam===r.team)continue;if(r.type==='bot'&&window.icNetActive&&r.team===window.icNetTeam)continue;return{p:i.point,r}}return null}
+// Hidden characters keep old positions, so rays must pass them by.
+function solid(){return T.filter(o=>o.visible||!o.userData.skinId)}
+function castThings(o,d,far){rc.camera=cam;rc.set(o,d);rc.far=far;for(const i of rc.intersectObjects(solid(),true)){let n=i.object;while(n&&!n.userData.ref)n=n.parent;if(!n)continue;const r=n.userData.ref;if(r.car&&window.DRIVE&&DRIVE.mine===r.car)continue;if(r.duelSolid&&!duelModeActive)continue;if(duelModeActive&&!r.duelSolid&&r.type!=='bot'&&r.type!=='netplayer'&&!(r.type==='piece'&&r.duelBuild))continue;if(r.type==='netplayer'&&window.icNetTeam===r.team)continue;if(r.type==='bot'&&window.icNetActive&&r.team===window.icNetTeam)continue;return{p:i.point,r}}return null}
 
 // Bots have imperfect aim and must have a clear ray to the target. Walls, doors and built pieces stop the shot.
 function botShotCheck(origin,target,targetRef=null,spread=.045){
@@ -3123,7 +3131,7 @@ function resolveCameraObstruction(target,desired){
  cameraRayDir.copy(desired).sub(target);const wanted=cameraRayDir.length();
  if(wanted<.01)return desired;
  cameraRayDir.multiplyScalar(1/wanted);cameraRay.set(target,cameraRayDir);cameraRay.near=.06;cameraRay.far=wanted;
- const hits=cameraRay.intersectObjects(T,true);
+ const hits=cameraRay.intersectObjects(solid(),true);
  for(const hit of hits){
   let node=hit.object,ref=null;
   while(node&&!ref){ref=node.userData&&node.userData.ref;node=node.parent}
@@ -3165,7 +3173,8 @@ function setLobbySceneVisibility(active){
   }
 }
 let last=performance.now(),lastRender=0;const FRAME_MS=1000/60;
-function loop(n){requestAnimationFrame(loop);if(n-lastRender<FRAME_MS)return;const dt=Math.min((n-last)/1000,.05);last=n;lastRender=n;if(mode==='play'&&!quickSettingsOpen)update(dt);worldTick(dt);setLobbySceneVisibility(mode==='lobby');if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
+// Screen refreshes arrive a hair early or late, so allow some slack or every other frame gets dropped.
+function loop(n){requestAnimationFrame(loop);if(n<lastRender+FRAME_MS-3)return;const dt=Math.min((n-last)/1000,.05);pace(n-last);last=n;lastRender=Math.max(lastRender+FRAME_MS,n-3);if(mode==='play'&&!quickSettingsOpen)update(dt);worldTick(dt);setLobbySceneVisibility(mode==='lobby');if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
   // The old 3D lobby dome/platform was covering the CSS space background.
   // Keep it hidden in the lobby; the player avatar remains visible at LB.
   lob.visible=false;
