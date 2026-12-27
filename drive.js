@@ -7,7 +7,7 @@
   const wreck = new T3.MeshLambertMaterial({ color: 0x1b1a19 });
 
   const cars = C.CARS.map((q, i) => {
-    const c = C.fresh(q), view = ISLAND.cars[i]; c.view = view; c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.paint = view.body[0].material; c.trim = view.body[1].material;
+    const c = C.fresh(q), view = ISLAND.cars[i]; c.view = view; c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.mats = view.body.map(m => m.material);
     view.m.rotation.order = 'YXZ'; view.m.matrixAutoUpdate = true; for (const m of view.body) m.userData.ref.car = c;
     const at = CI.near.indexOf(view.show); if (at >= 0) CI.near.splice(at, 1);
     const top = view.shape.body[1][1], K = C.KINDS[c.kind];
@@ -63,11 +63,11 @@
   const botById = id => bots.find(b => b.id === id);
   const seatHeight = (c, i) => c.kind === 'pickup' && i > 1 ? .62 : c.kind === 'family' ? -.08 : .1;
   // Lower legs would stick out under the floor, so they are hidden while seated.
-  const shins = (mesh, on) => { if (mesh.userData.seated === !on && on) return; mesh.userData.seated = !on; mesh.traverse(n => { if (/^shin_[LR]$/.test(n.name)) n.visible = on; }); };
+  const shins = (mesh, on) => { if (on && mesh.userData.legsOff) { mesh.userData.legsOff = false; mesh.userData.lean = 0; mesh.userData.gun = null; mesh.traverse(n => { if (/^leg_[LR]$/.test(n.name)) n.visible = true; }); } if (mesh.userData.seated === !on && on) return; mesh.userData.seated = !on; mesh.traverse(n => { if (/^shin_[LR]$/.test(n.name)) n.visible = on; }); };
   function sit(mesh, c, i) {
     shins(mesh, false);
     const [x, z] = C.seat(c, i), y = seatHeight(c, i);
-    mesh.position.set(x, c.y + y, z); mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(.74);
+    mesh.position.set(x, c.y + y, z); mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(.74); mesh.rotation.y = c.a + PI; lean(mesh, c, i);
   }
   // Would a person bump into something solid here? The car itself does not count.
   function solidAt(x, z, y, r, c) {
@@ -92,7 +92,9 @@
   }
   function enter(c, id) {
     if (online()) { send('carEnter', isBot(id) ? { id: c.id, bot: id } : { id: c.id }); return; }
-    if (c.seats[0]) return; c.seats[0] = id; if (id === 'ME') boarded(c, 0);
+    const i = c.seats.indexOf(null), side = who => who === 'ME' ? 'ME' : (botById(who) || {}).team;
+    // Only squad mates share a car.
+    if (i < 0 || c.seats.some(s => s && side(s) !== side(id))) return; c.seats[i] = id; if (id === 'ME') boarded(c, i);
   }
   function boarded(c, i) {
     const was = api.mine; api.mine = c; api.driving = i === 0; api.seat = i; c.sim = i === 0 || c.sim && was === c; bm = false; ads = false; healT = 0; danceUntil = 0; look = 0; if (was !== c) yaw = c.a + PI;
@@ -117,7 +119,7 @@
   function damage(c, d) { if (c.dead || c.burn > 0) return; if (online()) { send('carDamage', { id: c.id, dmg: d }); return; } c.hp = Math.max(0, c.hp - d); if (c.hp <= 0) ignite(c); }
   function ignite(c) { c.hp = 0; c.burn = C.BURN; if (api.mine === c) toast(TOUCH ? 'THE CAR IS ON FIRE · TAP EXIT!' : 'THE CAR IS ON FIRE · PRESS E TO GET OUT!'); }
   function boom(c) {
-    if (c.dead) return; c.dead = true; c.burn = 0; c.hp = 0; c.vx = c.vz = 0; c.view.body[0].material = c.view.body[1].material = wreck;
+    if (c.dead) return; c.dead = true; c.burn = 0; c.hp = 0; c.vx = c.vz = 0; for (const m of c.view.body) m.material = wreck;
     const p = new T3.Vector3(c.x, c.y + 1, c.z); burst(p, 0xffb13d, 40, 13, 1.1, 8); burst(p, 0x3a3533, 30, 7, 2.2, -2); debris.shatter(p, 0x4a4f54, 26, 6, .4); const d = Math.hypot(me.x - c.x, me.z - c.z); if (d < 60) { shake += 1.6 * (1 - d / 60); noise(.5 * (1 - d / 60), 1.1); }
     const inside = c.seats.slice(), mine = api.mine === c; if (mine) out();
     for (const id of inside) { if (!isBot(id)) continue; const b = botById(id); if (b) stepOut(b, c); }
@@ -197,6 +199,8 @@
   function botOut(b, c) { stepOut(b, c); drop(b.id); if (online()) send('carExit', { bot: b.id }); }
   function botDrive(b, c, dt, d) {
     b.rideT = (b.rideT || 0) + dt;
+    // Wait a moment for squad mates who are on their way in.
+    if (b.rideT < 7 && !c.dead && !c.burn && c.seats.includes(null) && bots.some(o => o !== b && b.team != null && o.team === b.team && !o.dead && !o.air && !carOf(o.id) && Math.hypot(o.m.position.x - c.x, o.m.position.z - c.z) < 30)) { c.input = { gas: 0, steer: 0, hand: true }; return; }
     const flee = Math.hypot(c.x, c.z) > safeReach() - 20;
     if (c.dead || c.burn > 0 || c.hp < c.K.hp * .22 || c.sank > 1 || c.fuel <= 0) { botOut(b, c); return; }
     // Drivers come close, or drive past; they stop to fight when someone is right there or shoots at the car.
@@ -231,13 +235,22 @@
   // True while this bot sits in a car, so the walking code leaves it alone.
   function bot(b, dt, d, flee) {
     const c = carOf(b.id);
-    if (c) { b.rideGoal = null; if (host()) { if (c.seats[0] === b.id) botDrive(b, c, dt, d); else if (!c.seats[0] || isBot(c.seats[0]) || c.dead || c.burn > 0 || c.sank > 1) botOut(b, c); } if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.m.rotation.y = c.a + PI; b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
+    if (c) { b.rideGoal = null; if (host()) { if (c.seats[0] === b.id) botDrive(b, c, dt, d); else if (!c.seats[0] || !isBot(c.seats[0]) && (c.dead || c.burn > 0 || c.sank > 1)) botOut(b, c); } if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
     if (b.seated) { b.seated = false; b.m.scale.setScalar(1); shins(b.m, true); if (!host()) b.m.position.y = riverBedHeight(b.m.position.x, b.m.position.z) + .04; }
     if (!host() || duelModeActive || t < 6) return false;
     if (rideAlong(b)) return false;
+    const p = b.m.position;
+    // Squad members ride with their leader instead of looking for a car of their own.
+    const lead = squadLead(b);
+    if (lead !== b) {
+      const ride = carOf(lead.id);
+      if (!ride || ride.dead || ride.burn > 0 || !ride.seats.includes(null) || Math.hypot(ride.x - p.x, ride.z - p.z) > 60 || Math.abs(ride.v) > 4) { b.carGoal = null; return false; }
+      b.carGoal = ride; if (Math.hypot(ride.x - p.x, ride.z - p.z) < ride.K.half + 1.8) { b.carGoal = null; b.rideT = 0; b.path = null; enter(ride, b.id); }
+      return false;
+    }
     if (b.carCd === undefined) b.carCd = R() * 5;
     b.carCd -= dt; if (b.carCd > 0 || d < 30) { if (d < 24) b.carGoal = null; return false; }
-    const p = b.m.position; let g = b.carGoal;
+    let g = b.carGoal;
     if (!g || g.seats[0] || g.dead || g.burn > 0) {
       b.carGoal = g = null; b.carCd = 1 + R(); if (cars.filter(k => isBot(k.seats[0])).length + bots.filter(x => x.carGoal).length >= 14) return false;
       let best = 150; for (const k of cars) { if (k.seats.some(Boolean) || k.dead || k.burn > 0 || k.off || k.hp < k.K.hp * .5 || k.fuel < 40 || bots.some(x => x.carGoal === k)) continue; const e = Math.hypot(k.x - p.x, k.z - p.z); if (e < best) { best = e; g = k; } }
@@ -247,6 +260,27 @@
     const e = Math.hypot(g.x - p.x, g.z - p.z); if (!flee) { b.goal = [g.x, g.z]; b.goalT = 20; }
     if (e < g.K.half + 1.6) { b.carGoal = null; b.carCd = online() ? 2 : 0; b.rideT = 0; b.rideHp = undefined; b.path = null; b.jams = 0; enter(g, b.id); }
     return false;
+  }
+
+  // ---------- shooting from a car ----------
+  // aim() records where the gun points and holds it; lean() then moves the body, the same way every frame.
+  function aim(mesh, yawTo, pitchTo, weapon, kick, dt) {
+    const u = mesh.userData; u.gun = { yaw: yawTo, kick, at: ck() }; poseWeaponHolder(mesh, weapon, pitchTo, true, kick, dt, 0);
+  }
+  // Each gunner stays at the window on their own side: out past the door from the chest up, legs out of sight
+  // inside. A target on the other side is taken over the roof.
+  function lean(mesh, c, i) {
+    const u = mesh.userData, now = ck(), dt = Math.min(.1, now - (u.leanClock || now)), g = u.gun, on = !!g && now - g.at < .6; u.leanClock = now;
+    u.lean = Math.max(0, Math.min(1, (u.lean || 0) + (on ? dt : -dt) * 3.5)); const legs = u.lean < .05;
+    if (legs === !!u.legsOff) { u.legsOff = !legs; mesh.traverse(n => { if (/^leg_[LR]$/.test(n.name)) n.visible = legs; }); }
+    if (!u.lean) { mesh.rotation.x = 0; u.gunYaw = undefined; u.over = 0; return; }
+    const front = c.a + PI, want = g ? g.yaw : front; u.gunYaw = u.gunYaw === undefined ? want : u.gunYaw + wrap(want - u.gunYaw) * (1 - Math.exp(-dt * 10));
+    const k = u.lean * u.lean * (3 - 2 * u.lean), s = Math.sin(c.a), q = Math.cos(c.a), sideOf = (mesh.position.x - c.x) * q - (mesh.position.z - c.z) * s, out = sideOf >= 0 ? 1 : -1;
+    // The back of a van has no windows: its passengers come up through the roof.
+    const hatch = c.kind === 'van' && i > 1, across = hatch || (-Math.sin(u.gunYaw) * q + Math.cos(u.gunYaw) * s) * out < -.25; u.over = (u.over || 0) + ((across ? 1 : 0) - (u.over || 0)) * (1 - Math.exp(-dt * 6));
+    const off = (out * (c.K.r - .16) * (1 - u.over * .45) - sideOf) * k;
+    mesh.position.x += q * off; mesh.position.z -= s * off; mesh.position.y += (.4 + u.over * (hatch ? .75 : .4) - (g ? g.kick : 0) * .04) * k;
+    mesh.rotation.y = front + wrap(u.gunYaw - front) * k; mesh.rotation.x = (-.1 + (g ? g.kick : 0) * .14) * k;
   }
 
   // ---------- sound ----------
@@ -274,7 +308,7 @@
     for (const c of cars) {
       const driver = c.seats[0], local = driver ? driver === id || isBot(driver) && host() : c.sim;
       if (driver && !driver.includes) c.seats[0] = null;
-      if (!online() && isBot(driver) && !botById(driver)) c.seats[0] = null;
+      if (!online()) c.seats.forEach((s, i) => { if (isBot(s) && !botById(s)) c.seats[i] = null; });
       if (local) { c.sim = true; c.snaps.length = 0; if (driver || Math.abs(c.vx) + Math.abs(c.vz) > .15 || env.depth(c.x, c.y, c.z) > .1 || c.falling) { const y = c.y; simulate(c, dt, driver); c.falling = Math.abs(c.y - y) > .002; } else if (!driver && online()) { c.vx = c.vz = c.v = 0; } }
       else { if (driver) c.sim = false; follow(c); }
       settle(c); if (c.burn > 0) { c.burn -= dt; if (c.burn <= 0) { if (online()) c.burn = .01; else { c.smoulder = ck() + 14; boom(c); } } }
@@ -298,10 +332,10 @@
 
   function reset() {
     api.mine = null; api.driving = false; struck.clear(); meG.scale.setScalar(1); shins(meG, true);
-    cars.forEach((c, i) => { Object.assign(c, C.fresh(C.CARS[i])); c.y = env.ground(c.x, c.z, 1); c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.snaps = []; c.sim = false; c.sank = 0; c.falling = false; c.view.body[0].material = c.paint; c.view.body[1].material = c.trim; settle(c, true); });
+    cars.forEach((c, i) => { Object.assign(c, C.fresh(C.CARS[i])); c.y = env.ground(c.x, c.z, 1); c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.snaps = []; c.sim = false; c.sank = 0; c.falling = false; c.view.body.forEach((m, n) => { m.material = c.mats[n]; }); settle(c, true); });
   }
   function net(ev, d) {
-    if (ev === 'carSync') { for (const q of d.cars || []) { const c = cars[q.id]; if (!c) continue; if (q.x !== undefined) { c.x = q.x; c.y = q.y; c.z = q.z; c.a = q.a; } if (q.f !== undefined) c.fuel = q.f; c.hp = q.hp; c.burn = q.burn || 0; if (q.dead) { c.dead = true; c.view.body[0].material = c.view.body[1].material = wreck; } seats(c, q.seats); settle(c, true); } return; }
+    if (ev === 'carSync') { for (const q of d.cars || []) { const c = cars[q.id]; if (!c) continue; if (q.x !== undefined) { c.x = q.x; c.y = q.y; c.z = q.z; c.a = q.a; } if (q.f !== undefined) c.fuel = q.f; c.hp = q.hp; c.burn = q.burn || 0; if (q.dead) { c.dead = true; for (const m of c.view.body) m.material = wreck; } seats(c, q.seats); settle(c, true); } return; }
     const c = cars[d.id]; if (!c) return;
     if (ev === 'carSeats') seats(c, d.seats);
     else if (ev === 'carState') { if (c.seats[0] === myId() || isBot(c.seats[0]) && host()) return; c.sim = false; if (d.f !== undefined) c.fuel = d.f; c.snaps.push({ time: performance.now(), x: d.x, y: d.y, z: d.z, a: d.a, v: d.v, p: d.p || 0, r: d.r || 0 }); if (c.snaps.length > 10) c.snaps.shift(); }
@@ -331,8 +365,13 @@
     cars, mine: null, driving: false, seat: 0, reset, tick, hint, exit, bot, net, roads,
     ride(dt, pad) { padNow = pad; },
     shot: (c, d) => damage(c, d * .6),
-    sitMe() { myTag(false); sit(meG, api.mine, api.seat); meG.rotation.set(0, api.driving ? api.mine.a + PI : yaw, 0); anim(meG, 0, 'sit'); },
-    sitNet(p, q, dt) { const c = carOf(p.ref.playerId); if (!c) { shins(p.mesh, true); return false; } const i = c.seats.indexOf(p.ref.playerId); sit(p.mesh, c, i); p.mesh.rotation.y = i ? q.yaw : c.a + PI; anim(p.mesh, 0, 'sit'); if (i) poseWeaponHolder(p.mesh, q.weaponId, q.pitch, !!q.aiming, 0, dt, 0); return true; }
+    aim,
+    gunner: b => { const c = carOf(b.id); return !!c && c.seats.indexOf(b.id) > 0; },
+    sitMe() {
+      myTag(false); meG.rotation.set(0, yaw, 0); sit(meG, api.mine, api.seat); if (!api.driving && !meG.userData.lean) meG.rotation.y = yaw; anim(meG, 0, 'sit');
+      const since = ck() - (meG.userData.fireAt || -9); if (!api.driving && wi > 0 && (ads || since < 1.2)) aim(meG, yaw, pitch, sid[wi], Math.max(0, 1 - since * 7), 1 / 60);
+    },
+    sitNet(p, q, dt) { const c = carOf(p.ref.playerId); if (!c) { shins(p.mesh, true); return false; } const i = c.seats.indexOf(p.ref.playerId); sit(p.mesh, c, i); if (i && !p.mesh.userData.lean) p.mesh.rotation.y = q.yaw; anim(p.mesh, 0, 'sit'); if (i) { const since = ck() - (p.mesh.userData.fireAt || -9); if (q.aiming || since < 1.2) aim(p.mesh, q.yaw, q.pitch, q.weaponId, Math.max(0, 1 - since * 7), dt); else poseWeaponHolder(p.mesh, q.weaponId, q.pitch, false, 0, dt, 0); } return true; }
   };
   reset();
 })();

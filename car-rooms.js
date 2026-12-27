@@ -58,8 +58,6 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
       if (data.bot !== undefined) { const b = room.hostId === socket.id && bot(room, String(data.bot)); if (!b || b.alive === false) return; id = b.id; at = { x: num(b.liveX === undefined ? b.x : b.liveX), z: num(b.liveZ === undefined ? b.z : b.liveZ), y: car.y }; }
       if (seatOf(room, id) || Math.hypot(at.x - car.x, at.z - car.z) > 8 || Math.abs(num(at.y) - car.y) > 4) return;
       const taken = car.seats.filter(Boolean); if (taken.length && !pals(room, taken[0], id)) return;
-      // A bot only gets in as a passenger when a real player of its team is driving.
-      if (data.bot !== undefined && taken.length && !room.players.has(car.seats[0])) return;
       const seat = car.seats.indexOf(null); if (seat < 0) return;
       car.seats[seat] = id; if (seat === 0) { car.at = 0; car.pace = []; } tell(room, car);
     });

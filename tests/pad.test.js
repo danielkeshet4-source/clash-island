@@ -23,7 +23,8 @@ test('a game controller can run the menus, a whole match and a car', { timeout: 
 
   // Menus: START opens the settings, the frame moves, B closes; the controls panel opens and closes too.
   assert.equal(await run(async () => { await tap(12); await tap(9); return quickSettingsOpen; }), true); await shot('settings');
-  assert.equal(await run(async () => { const a = padRing.style.top; await tap(12); return padRing.style.display === 'block' && padRing.style.top !== a; }), true, 'the frame moves');
+  assert.equal(await run(async () => { const a = padRing.style.top; await tap(13); return padRing.style.display === 'block' && padRing.style.top !== a; }), true, 'the frame moves');
+  assert.equal(await run(async () => { const on = () => { const r = $('quickResume').getBoundingClientRect(), q = padRing.getBoundingClientRect(); return Math.abs(r.left - q.left) < 12 && Math.abs(r.top - q.top) < 12; }; for (let i = 0; i < 24 && !on(); i++) await tap(i % 3 === 2 ? 14 : 13); return on(); }), true, 'the close button can be reached');
   assert.equal(await run(async () => { await tap(1); return quickSettingsOpen; }), false);
   await run(async () => { document.querySelector('.tab[data-t="ctrl"]').click(); await frames2(3); }); await shot('controls');
   assert.equal(await run(async () => { await tap(1); return document.getElementById('ct').hidden; }), true);
