@@ -12,6 +12,12 @@ const DEFAULTS = {
 const LIMITS = { waitSec: [3, 60], winRounds: [1, 50], playerDamage: [0, 5], botDamage: [0, 5], storm: [0, 5], gravity: [0.15, 1.5], speed: [0.5, 2.5], size: [0.4, 2.5], kbucks: [1, 10], xp: [1, 10] };
 const SKIES = ['day', 'night', 'disco', 'sunset'];
 const MIN_PASSWORD = 10;
+// Another way in, without an environment variable: the owner's site makes a random password of 24
+// signs (120 bits) and only its fingerprint is written here. The password cannot be worked out from it.
+// Shorter or self-made passwords are never accepted this way, because this file is public.
+const OWNER_KEY = '';
+const MADE = /^[A-HJ-NP-Z2-9]{24}$/;
+const keyOf = v => crypto.createHash('sha256').update('clash-island-owner|' + v).digest('hex');
 const TOKEN_MS = 12 * 3600 * 1000;
 const MAX_USERS = 1000;
 
@@ -55,7 +61,13 @@ module.exports = function createControl(ctx) {
   const tokens = new Map();
   const failures = new Map();
   const password = String(process.env.ADMIN_PASSWORD || '');
-  const enabled = password.length >= MIN_PASSWORD;
+  const byWord = password.length >= MIN_PASSWORD, ownerKey = String(ctx.ownerKey === undefined ? OWNER_KEY : ctx.ownerKey), byKey = /^[a-f0-9]{64}$/.test(ownerKey);
+  const enabled = byWord || byKey;
+  const right = typed => {
+    if (byWord && crypto.timingSafeEqual(digest(typed), digest(password))) return true;
+    const made = typed.toUpperCase().replace(/[\s-]/g, '');
+    return byKey && MADE.test(made) && crypto.timingSafeEqual(Buffer.from(keyOf(made), 'hex'), Buffer.from(ownerKey, 'hex'));
+  };
   const site = io.of('/admin');
 
   const log = message => { events.unshift({ at: Date.now(), message }); if (events.length > 60) events.pop(); };
@@ -255,7 +267,7 @@ module.exports = function createControl(ctx) {
     if (typeof auth.password !== 'string') return next(new Error('login'));
     const ip = addressOf(socket);
     if (tooMany(ip, 8) || tooMany('*', 100)) return next(new Error('wait'));
-    if (!crypto.timingSafeEqual(digest(auth.password), digest(password))) { fail(ip); fail('*'); return next(new Error('wrong')); }
+    if (!right(auth.password.slice(0, 200))) { fail(ip); fail('*'); return next(new Error('wrong')); }
     for (const [t, until] of tokens) if (until < Date.now()) tokens.delete(t);
     socket.data.token = crypto.randomBytes(32).toString('hex');
     tokens.set(socket.data.token, Date.now() + TOKEN_MS);
@@ -367,6 +379,7 @@ module.exports = function createControl(ctx) {
 
 const ACTION_NAMES = { kick: 'הוצאה מהמשחק', message: 'הודעה אישית', heal: 'ריפוי', kill: 'הדחה', freeze: 'הקפאה', god: 'חסינות', hide: 'היעלמות', fly: 'תעופה', size: 'שינוי גודל', launch: 'שיגור לשמיים', dance: 'ריקוד', gear: 'ציוד מלא', goto: 'קפיצה אל שחקן', bring: 'הבאת שחקן' };
 const ROOM_NAMES = { loot: 'מטר ציוד', bots: 'חיסול הבוטים', fireworks: 'זיקוקים', dance: 'כולם רוקדים', launch: 'שיגור כולם', heal: 'ריפוי כולם', message: 'הודעה למשחק', end: 'סיום משחק' };
+module.exports.keyOf = keyOf;
 module.exports.cleanSettings = cleanSettings;
 module.exports.cleanGift = cleanGift;
 module.exports.DEFAULTS = DEFAULTS;
