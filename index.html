@@ -592,6 +592,7 @@ body{color:#fff}
  <div class="qs-row"><label for="mouseSensitivity">Mouse sensitivity<small>Adjust how fast the camera turns</small></label><input id="mouseSensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></div>
  <div class="qs-row"><label for="quickLanguage">Language<small>Menu language</small></label><select id="quickLanguage"><option value="en">English</option><option value="he">עברית</option></select></div>
  <div class="qs-row"><label for="quickMusic">Dance music<small>Beat while you dance</small></label><select id="quickMusic"><option value="on">On</option><option value="off">Off</option></select></div>
+ <div class="qs-row"><label for="quickBlur">Motion blur<small>Blur while turning and driving fast</small></label><select id="quickBlur"><option value="on">On</option><option value="off">Off</option></select></div>
  <div class="qs-row"><label for="quickQuality">Graphics quality<small>Visual performance preset</small></label><select id="quickQuality"><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Performance</option></select></div>
  <div class="qs-row"><label for="controllerEnabled">Controller support<small>Use a connected Xbox / PlayStation-compatible gamepad</small></label><input id="controllerEnabled" type="checkbox" checked></div>
  <div class="qs-actions"><button class="primary" id="quickResume">RESUME</button><button id="quickControls">CONTROLS</button><button id="quickReset">RESET SETTINGS</button><button class="danger" id="quickExit">EXIT TO LOBBY</button></div>
@@ -706,6 +707,7 @@ body{color:#fff}
 <script src="/node_modules/three/examples/js/loaders/GLTFLoader.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <div id="duelScore" class="ui" hidden><div class="ds-side ds-mine"><small>YOU</small><b id="dsMine">0</b><span><i id="dsMineBar"></i></span></div><div class="ds-mid"><small id="dsRound">ROUND 1</small><strong>FIRST TO 25</strong></div><div class="ds-side ds-theirs"><small>ENEMY</small><b id="dsTheirs">0</b><span><i id="dsTheirsBar"></i></span></div></div>
+<script src="/gfx.js"></script>
 <script src="/world.js"></script>
 <script src="/bigland.js"></script>
 <script src="/waves.js"></script>
@@ -726,24 +728,24 @@ $('quickLanguage').value=quickLanguage;
 function closeQuickSettings(resume=true){if(!quickSettingsOpen)return;quickSettingsOpen=false;quickSettings.classList.remove('show');if(typeof fit==='function')fit();if(resume&&mode==='play')requestGamePointerLock();else showMouseLockPrompt(false);}
 function openQuickSettings(){quickSettingsOpen=true;quickSettings.classList.add('show');quickHeadText();$('quickExit').style.display=mode==='play'?'':'none';down=false;ads=false;K={};jp={};if(document.pointerLockElement)document.exitPointerLock();}
 const QTEXT={en:{title:'QUICK SETTINGS',resume:'RESUME',close:'CLOSE',controls:'CONTROLS',reset:'RESET SETTINGS',exit:'EXIT TO LOBBY',paused:'GAME PAUSED · ESC TO RESUME',lobby:'GAME SETTINGS',hint:'Press ESC to close this menu and continue playing',
-  rows:{mouseSensitivity:['Mouse sensitivity','Adjust how fast the camera turns'],quickLanguage:['Language','Menu language'],quickMusic:['Dance music','Beat while you dance'],quickQuality:['Graphics quality','Sharpness and speed'],controllerEnabled:['Controller support','Use a connected gamepad']},quality:['High','Balanced','Performance'],music:['On','Off']},
+  rows:{mouseSensitivity:['Mouse sensitivity','Adjust how fast the camera turns'],quickLanguage:['Language','Menu language'],quickMusic:['Dance music','Beat while you dance'],quickBlur:['Motion blur','Blur while turning and driving fast'],quickQuality:['Graphics quality','Sharpness and speed'],controllerEnabled:['Controller support','Use a connected gamepad']},quality:['High','Balanced','Performance'],music:['On','Off']},
  he:{title:'הגדרות מהירות',resume:'המשך משחק',close:'סגירה',controls:'מקשי שליטה',reset:'איפוס הגדרות',exit:'יציאה ללובי',paused:'המשחק מושהה · ESC להמשך',lobby:'הגדרות משחק',hint:'לחץ ESC כדי לסגור ולהמשיך לשחק',
-  rows:{mouseSensitivity:['רגישות עכבר','כמה מהר המצלמה מסתובבת'],quickLanguage:['שפה','שפת התפריט'],quickMusic:['מוזיקת ריקוד','מוזיקה בזמן שרוקדים'],quickQuality:['איכות גרפיקה','חדות מול מהירות'],controllerEnabled:['שלט','שימוש בשלט מחובר']},quality:['גבוהה','מאוזנת','ביצועים'],music:['פועל','כבוי']}};
+  rows:{mouseSensitivity:['רגישות עכבר','כמה מהר המצלמה מסתובבת'],quickLanguage:['שפה','שפת התפריט'],quickMusic:['מוזיקת ריקוד','מוזיקה בזמן שרוקדים'],quickBlur:['טשטוש תנועה','טשטוש בסיבוב ובנסיעה מהירה'],quickQuality:['איכות גרפיקה','חדות מול מהירות'],controllerEnabled:['שלט','שימוש בשלט מחובר']},quality:['גבוהה','מאוזנת','ביצועים'],music:['פועל','כבוי']}};
 function quickHeadText(){const t=QTEXT[quickLanguage]||QTEXT.en,playing=document.body.classList.contains('play');$('quickHead').querySelector('small').textContent=playing?t.paused:t.lobby;$('quickResume').textContent=playing?t.resume:t.close}
 function setQuickLanguage(lang){quickLanguage=lang==='he'?'he':'en';localStorage.setItem('icLanguage',quickLanguage);const t=QTEXT[quickLanguage];$('quickLanguage').value=quickLanguage;
   $('quickCard').dir=quickLanguage==='he'?'rtl':'ltr';$('quickTitle').textContent=t.title;quickHeadText();$('quickControls').textContent=t.controls;$('quickReset').textContent=t.reset;$('quickExit').textContent=t.exit;
   $('quickCard').querySelector('.qs-hint').textContent=t.hint;
   for(const [id,[name,note]] of Object.entries(t.rows)){const label=$('quickCard').querySelector('label[for="'+id+'"]');label.firstChild.textContent=name;label.querySelector('small').textContent=note}
-  [...$('quickQuality').options].forEach((o,i)=>o.textContent=t.quality[i]);[...$('quickMusic').options].forEach((o,i)=>o.textContent=t.music[i])}
+  [...$('quickQuality').options].forEach((o,i)=>o.textContent=t.quality[i]);[...$('quickMusic').options].forEach((o,i)=>o.textContent=t.music[i]);[...$('quickBlur').options].forEach((o,i)=>o.textContent=(quickLanguage==='he'?['פועל','כבוי']:['On','Off'])[i])}
 setQuickLanguage(quickLanguage);
 $('mouseSensitivity').addEventListener('input',e=>{mouseSensitivity=Number(e.target.value);localStorage.setItem('icMouseSensitivity',String(mouseSensitivity))});
 $('quickLanguage').addEventListener('change',e=>setQuickLanguage(e.target.value));
 $('quickQuality').addEventListener('change',e=>{localStorage.setItem('icQuality',e.target.value);fit();toast(e.target.value==='low'?'PERFORMANCE PRESET APPLIED':e.target.value==='balanced'?'BALANCED PRESET APPLIED':'HIGH QUALITY PRESET APPLIED')});
-$('quickMusic').value=localStorage.getItem('icMusic')||'on';$('quickMusic').addEventListener('change',e=>localStorage.setItem('icMusic',e.target.value));
+$('quickBlur').value=localStorage.getItem('icBlur')||'on';$('quickBlur').addEventListener('change',e=>localStorage.setItem('icBlur',e.target.value));$('quickMusic').value=localStorage.getItem('icMusic')||'on';$('quickMusic').addEventListener('change',e=>localStorage.setItem('icMusic',e.target.value));
 setInterval(()=>{const on=!document.hidden&&!quickSettingsOpen&&mode!=='over'&&$('quickMusic').value==='on'&&typeof danceUntil!=='undefined'&&danceUntil>performance.now()/1000&&(mode==='lobby'||ph==='ground');CF.music(on?activeDance:'')},100);
 $('quickResume').onclick=()=>closeQuickSettings(true);$('homeSettings').onclick=()=>openQuickSettings();
 $('quickControls').onclick=()=>{const he=quickLanguage==='he';toast(he?'שלט: ג׳ויסטיק שמאלי לתנועה · ימני למצלמה · A קפיצה · RT ירי · B טעינה · START הגדרות':'CONTROLLER: LEFT STICK MOVE · RIGHT STICK CAMERA · A JUMP · RT FIRE · B RELOAD · START SETTINGS')};
-$('quickReset').onclick=()=>{mouseSensitivity=1;$('mouseSensitivity').value='1';localStorage.setItem('icMouseSensitivity','1');localStorage.removeItem('icQuality');$('quickQuality').value=DEFQ;localStorage.setItem('icMusic','on');$('quickMusic').value='on';localStorage.setItem('icControllerEnabled','true');controllerEnabled.checked=true;fit();setQuickLanguage('en');toast('SETTINGS RESET')};
+$('quickReset').onclick=()=>{mouseSensitivity=1;$('mouseSensitivity').value='1';localStorage.setItem('icMouseSensitivity','1');localStorage.removeItem('icQuality');localStorage.removeItem('icBlur');$('quickBlur').value='on';$('quickQuality').value=DEFQ;localStorage.setItem('icMusic','on');$('quickMusic').value='on';localStorage.setItem('icControllerEnabled','true');controllerEnabled.checked=true;fit();setQuickLanguage('en');toast('SETTINGS RESET')};
 $('quickExit').onclick=()=>{if(window.DRIVE)DRIVE.quit();if(window.BB)BB.leave();if(window.icNetLeave)window.icNetLeave();if(duelResetTimer){clearTimeout(duelResetTimer);duelResetTimer=null}duelModeActive=false;duelArena.visible=false;flood.visible=false;clearDuelBots();clearDuelLoot();for(const q of loot)if(!q.duelLoot)q.g.visible=true;closeQuickSettings(false);hadGamePointerLock=false;showMouseLockPrompt(false);if(typeof fit==='function')fit();mode='lobby';vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;vmG.position.set(0,0,0);vmG.rotation.set(0,0,0);document.body.classList.remove('play','pointer-locked');document.exitPointerLock?.();K={};jp={};down=false;ads=false;bots.forEach(b=>{if(b.m){scene.remove(b.m);freeAvatar(b.m);const i=T.indexOf(b.m);if(i>=0)T.splice(i,1)}});bots.length=0;plat.visible=false;bus.visible=false;meG.visible=true;$('end').style.display='none';cleanupMatch();toast('BACK TO LOBBY')};
 $('quickSettings').addEventListener('pointerdown',e=>{if(e.target===quickSettings)closeQuickSettings(true)});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(mode==='lobby'&&quickSettingsOpen){e.preventDefault();e.stopImmediatePropagation();closeQuickSettings(false);return}if(mode!=='play')return;e.preventDefault();e.stopImmediatePropagation();if(quickSettingsOpen)closeQuickSettings(true);else{if(inventoryOpen)toggleInventory(false);if($('mapScreen').classList.contains('show'))$('mapScreen').classList.remove('show');openQuickSettings()}},true);
@@ -755,10 +757,10 @@ function qualityRatio(){const q=localStorage.getItem('icQuality')||DEFQ;// Perfo
   const d=devicePixelRatio||1;return q==='low'?Math.min(d,1)*(TOUCH?.75:.6):q==='high'?Math.min(d,TOUCH?1.5:2):Math.min(d,1.25)*(TOUCH?.9:.95)}
 const ren=new THREE.WebGLRenderer({canvas:$('gl'),antialias:!TOUCH,alpha:true,powerPreference:'high-performance',stencil:false,depth:true,preserveDrawingBuffer:false});ren.shadowMap.enabled=false;ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=0.82;ren.autoClear=false;ren.setClearColor(0x78c8ff,0);
 function fit(){ren.setPixelRatio(qualityRatio());ren.setSize(innerWidth,innerHeight);cam.aspect=vmCam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();vmCam.updateProjectionMatrix()}addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300));$('quickQuality').value=localStorage.getItem('icQuality')||DEFQ;fit();
-scene.add(new THREE.HemisphereLight(0xffffff,0x52647d,1.15));
+scene.add(new THREE.HemisphereLight(0xdcecff,0x6b6a55,GFX.PBR?.8:1.15));
 const fillLight=new THREE.DirectionalLight(0xffffff,.55);fillLight.position.set(-90,65,70);scene.add(fillLight);
 vm.add(new THREE.HemisphereLight(0xffffff,0x888899,.9));const vl=new THREE.DirectionalLight(0xffffff,.8);vl.position.set(1,2,1);vm.add(vl);
-const sun=new THREE.DirectionalLight(0xffffff,1.35);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00018;sun.shadow.radius=4;
+const sun=new THREE.DirectionalLight(0xfff0d8,1.45);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00018;sun.shadow.radius=4;
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:200});sun.shadow.camera.updateProjectionMatrix();scene.add(sun,sun.target);
 const sh=m=>m;
 function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attributes.position,col=[],a=new THREE.Color(top),b=new THREE.Color(bot);
@@ -767,7 +769,7 @@ function dome(r,top,bot,fog){const g=new THREE.SphereGeometry(r,24,16),p=g.attri
 // NEW WORLD: four distinct villages woven into one lush forest island.
 R=CW.rng(20261225); // every player generates exactly the same island
 const cld=[];
-const worldDome=dome(3300,0x168bff,0x617a9d);worldDome.userData.dyn=1;scene.add(worldDome);
+const worldDome=GFX.skyDome(3300);worldDome.frustumCulled=false;worldDome.userData.dyn=1;scene.add(worldDome);
 // SPACE LOBBY: deep black starfield, a luminous moon and soft nebula glow.
 const lobbyBackdrop=new THREE.Group();lobbyBackdrop.position.set(3000,0,3000);
 const lobbySky=new THREE.Mesh(new THREE.SphereGeometry(1050,32,24),new THREE.MeshBasicMaterial({color:0x02030b,side:THREE.BackSide,fog:false}));
@@ -3167,9 +3169,9 @@ function loop(n){requestAnimationFrame(loop);if(n-lastRender<FRAME_MS)return;con
   // The old 3D lobby dome/platform was covering the CSS space background.
   // Keep it hidden in the lobby; the player avatar remains visible at LB.
   lob.visible=false;
-  jp={};fx(dt);camera(dt);const fp=mode==='lobby'?meG.position:me;sun.position.set(fp.x+40,fp.y+80,fp.z+20);sun.target.position.copy(fp);
+  jp={};fx(dt);camera(dt);const fp=mode==='lobby'?meG.position:me;sun.position.copy(GFX.SUN).multiplyScalar(90).add(fp);scene.environment=mode==='play'&&!duelModeActive?GFX.environment(ren):null;sun.target.position.copy(fp);
   $('focus').style.display='none';
-  syncAvatars();ren.clear();ren.render(scene,cam);if(vmG.visible){ren.clearDepth();ren.render(vm,vmCam)}}
+  syncAvatars();GFX.frame(ren,cam,dt,mode==='play',()=>{ren.clear();ren.render(scene,cam);if(vmG.visible){ren.clearDepth();ren.render(vm,vmCam)}})}
 requestAnimationFrame(loop);
 // ---- accounts: unique name + password, remembered on this device ----
 const AK='ic_users_v1',SSK='ic_session_v1',mem={};let am=0,busy=false;

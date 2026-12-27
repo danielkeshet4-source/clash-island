@@ -95,14 +95,16 @@
     }
   });
   const paving = tex(128, 128, (x, w, h, R) => { x.fillStyle = '#8f8d88'; x.fillRect(0, 0, w, h); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const v = 176 + R() * 40 | 0; x.fillStyle = `rgb(${v},${v - 3},${v - 9})`; x.fillRect(a * 32 + 1, b * 32 + 1, 30, 30); } noise(x, w, h, R, 1200, 100, 230, .2); }, true);
-  const vc = (map, extra) => new T3.MeshLambertMaterial(Object.assign({ vertexColors: true, map: map || null }, extra));
+  // Glass, paint and chrome: physically based when the preset allows, classic highlights otherwise.
+  const shiny = (params, specular, shininess, surface) => GFX.PBR ? GFX.mat(params, surface) : new T3.MeshPhongMaterial(Object.assign({ specular, shininess }, params));
+  const vc = (map, extra, surface) => GFX.mat(Object.assign({ vertexColors: true, map: map || null }, extra), surface);
   const M = {
-    trim: vc(), siding: vc(siding), brick: vc(brick), tiles: vc(tiles), inside: vc(null, { side: T3.DoubleSide }),
-    glass: new T3.MeshPhongMaterial({ color: 0x86b4c8, specular: 0xffffff, shininess: 130, transparent: true, opacity: .34, depthWrite: false, side: T3.DoubleSide }),
-    carGlass: new T3.MeshPhongMaterial({ color: 0x141e27, specular: 0xb9d9ee, shininess: 150 }),
-    carClear: new T3.MeshPhongMaterial({ color: 0x5d7684, specular: 0xb9d9ee, shininess: 150, transparent: true, opacity: .3, depthWrite: false }),
-    lamp: new T3.MeshBasicMaterial({ color: 0xfff0c4 }), chrome: new T3.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 70 }),
-    ground: (map, o = -2) => new T3.MeshLambertMaterial({ map, polygonOffset: true, polygonOffsetFactor: o, polygonOffsetUnits: o * 2 })
+    trim: vc(), siding: vc(siding, null, { roughness: .78, relief: 2 }), brick: vc(brick, null, { roughness: .9, relief: 3 }), tiles: vc(tiles, null, { roughness: .55, relief: 2.6 }), inside: vc(null, { side: T3.DoubleSide }, { env: .15 }),
+    glass: shiny({ color: 0x86b4c8, transparent: true, opacity: .42, depthWrite: false, side: T3.DoubleSide }, 0xffffff, 130, { roughness: .05, metalness: .5, env: 1 }),
+    carGlass: shiny({ color: 0x141e27 }, 0xb9d9ee, 150, { roughness: .06, metalness: .6, env: 1 }),
+    carClear: shiny({ color: 0x5d7684, transparent: true, opacity: .34, depthWrite: false }, 0xb9d9ee, 150, { roughness: .05, metalness: .5, env: 1 }),
+    lamp: new T3.MeshBasicMaterial({ color: 0xfff0c4 }), chrome: shiny({ vertexColors: true }, 0x777777, 70, { roughness: .24, metalness: .8, env: .9 }),
+    ground: (map, o = -2) => GFX.mat({ map, polygonOffset: true, polygonOffsetFactor: o, polygonOffsetUnits: o * 2 }, { roughness: .85 })
   };
   const uvScale = (g, u, v) => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v); return g; };
 
@@ -387,7 +389,7 @@
   // One car as a movable group. Driving and collision live in drive.js.
   function car(kind, x, z, a, color) {
     const q = carGeometry(kind), g = new T3.Group(); g.position.set(x, .05, z); g.rotation.y = a; root.add(g);
-    if (!paints.has(color)) paints.set(color, new T3.MeshPhongMaterial({ color: lin(color), specular: 0x9aa4aa, shininess: 95 }));
+    if (!paints.has(color)) paints.set(color, shiny({ color: lin(color) }, 0x9aa4aa, 95, { roughness: .28, metalness: .35, env: .8 }));
     const ref = { type: 'car' }, body = [mesh(q.paint, paints.get(color), g, ref), mesh(q.rest, M.chrome, g, { type: 'car' })]; const glass = mesh(q.glass, M.carGlass, g);
     const show = { m: g, x, z, far: 'car' }; near.push(show);
     return { kind, m: g, body, shape: q.C, show, windows: used => { glass.material = used ? M.carClear : M.carGlass; } };
@@ -395,7 +397,7 @@
 
   // The same car without the island around it, for other maps.
   function model(kind, color) {
-    const q = carGeometry(kind), g = new T3.Group(); if (!paints.has(color)) paints.set(color, new T3.MeshPhongMaterial({ color: lin(color), specular: 0x9aa4aa, shininess: 95 }));
+    const q = carGeometry(kind), g = new T3.Group(); if (!paints.has(color)) paints.set(color, shiny({ color: lin(color) }, 0x9aa4aa, 95, { roughness: .28, metalness: .35, env: .8 }));
     g.add(new T3.Mesh(q.paint, paints.get(color)), new T3.Mesh(q.rest, M.chrome), new T3.Mesh(q.glass, M.carGlass)); g.rotation.order = 'YXZ'; return g;
   }
 
@@ -507,10 +509,10 @@
       fragmentShader: `uniform float time,crest,wall;varying vec3 vW;varying float vQ;varying float vTop;
         float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
         float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+        ${GFX.WATER}
         float h(vec2 p){return noise(p*.35+time*.4)*.6+noise(p*.9-time*.55)*.3+noise(p*2.3+time*.8)*.1;}
-        void main(){vec2 p=vW.xz;float e=.2,c=h(p);vec3 n=normalize(vec3((c-h(p+vec2(e,0.)))*1.8,.5,(c-h(p+vec2(0.,e)))*1.8)),v=normalize(cameraPosition-vW),s=normalize(vec3(-.45,.75,.35));
-         vec3 col=mix(vec3(.16,.60,.66),vec3(.02,.24,.42),smoothstep(2.,60.,vQ));col=mix(col,vec3(.70,.86,.98),pow(1.-clamp(dot(n,v),0.,1.),3.)*.6);
-         col+=vec3(1.,.96,.85)*pow(max(dot(reflect(-s,n),v),0.),70.)*.9;col+=(c-.45)*.14;
+        void main(){vec2 p=vW.xz;float e=.2,c=h(p);vec3 n=normalize(vec3((c-h(p+vec2(e,0.)))*.9,.7,(c-h(p+vec2(0.,e)))*.9)),v=normalize(cameraPosition-vW);vec3 rip=waveNormal(p,time,smoothstep(300.,30.,length(cameraPosition-vW)));n=normalize(n+vec3(rip.x,0.,rip.z));
+         vec3 col=mix(vec3(.16,.60,.66),vec3(.02,.24,.42),smoothstep(2.,60.,vQ));col=waterShade(col,n,v,clamp(vTop,0.,1.)+crest*.4);col+=(c-.45)*.1;
          float face=wall*smoothstep(8.,1.5,vQ);col=mix(col,mix(vec3(.012,.10,.17),vec3(.05,.36,.42),clamp(vTop*.8,0.,1.))+(noise(vec2(atan(p.y,p.x)*170.,vW.y*1.1-time*2.6))-.5)*.16,face*.94);
          float lip=wall*smoothstep(.70,.93,vTop+(noise(p*1.3-time*1.2)-.5)*.34);
          float f=smoothstep(mix(3.6,1.1,wall),.1,vQ+noise(p*1.1+time*.9)*mix(2.2,1.2,wall)-mix(1.,.35,wall))+crest*(1.-wall)*smoothstep(4.,1.,abs(vQ-7.)+noise(p*.8-time)*2.4)*.75+smoothstep(.74,.9,noise(p*.55+vec2(time*.25,-time*.2)))*.16*smoothstep(70.,8.,vQ);

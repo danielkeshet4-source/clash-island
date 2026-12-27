@@ -38,10 +38,23 @@
 
   // ---------- height ----------
   const inland = (x, z) => coast(Math.atan2(z, x)) - Math.hypot(x, z);
+  // Value noise together with its slope, so that the next layers know how steep the ground already is.
+  const noiseD = (x, z) => { const a = Math.floor(x), b = Math.floor(z), u = x - a, v = z - b, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v), h00 = hash(a, b), h10 = hash(a + 1, b), h01 = hash(a, b + 1), h11 = hash(a + 1, b + 1), k = h00 - h10 - h01 + h11;
+    return [h00 + (h10 - h00) * p + (h01 - h00) * q + k * p * q, 6 * u * (1 - u) * (h10 - h00 + k * q), 6 * v * (1 - v) * (h01 - h00 + k * p)]; };
+  // Erosion noise: detail is washed off steep slopes and settles in the flats, and water cuts
+  // branching gullies down the hillsides. Returns 0..1.
+  function eroded(x, z) {
+    let px = x / 230 + 7, pz = z / 230 + 3, amp = .62, sum = 0, gx = 0, gz = 0;
+    for (let i = 0; i < 4; i++) { const [n, dx, dz] = noiseD(px, pz); gx += dx; gz += dz; sum += amp * n / (1 + .55 * (gx * gx + gz * gz)); amp *= .52; const nx = 1.7 * px - 1.1 * pz, nz = 1.1 * px + 1.7 * pz; px = nx; pz = nz; }
+    const base = clamp((sum - .08) * 1.35, 0, 1), wx = x + (noise(x / 90, z / 90) - .5) * 70, wz = z + (noise(x / 90 + 31, z / 90 + 17) - .5) * 70;
+    const gully = 1 - Math.abs(noise(wx / 74, wz / 74) * 2 - 1), fine = 1 - Math.abs(noise(wx / 34 + 5, wz / 34 + 9) * 2 - 1);
+    const cut = (gully * gully * gully * .22 + fine * fine * fine * .07) * smooth(.12, .5, base);
+    return Math.max(0, Math.pow(base, 1.45) * 1.12 - cut * .75);
+  }
   function height(x, z) {
     const d = inland(x, z), shore = d < 0 ? Math.max(-16, d * .055) : Math.min(BASE, d * .045); if (d < 130) return shore;
     const away = smooth(45, 260, roadFar(x, z)) * smooth(130, 420, d) * smooth(560, 760, Math.hypot(x, z)); if (away <= 0) return shore;
-    const n = noise(x / 230 + 7, z / 230 + 3) * .66 + noise(x / 95, z / 95) * .3 + noise(x / 38, z / 38) * .04; return shore + away * Math.pow(n, 1.6) * 56;
+    return shore + away * eroded(x, z) * 56;
   }
 
   // ---------- buildings, houses and fuel stations ----------
