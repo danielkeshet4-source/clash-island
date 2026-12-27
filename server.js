@@ -323,9 +323,11 @@ function assignHumanTeams(tickets, config) {
   const assignments = [];
   const teamCount = Math.max(1, Math.ceil(config.capacity / config.teamSize));
   const counts = Array(teamCount).fill(0);
-  let soloCursor = 0;
+  let soloCursor = 0, group = 0;
   for (const ticket of tickets) {
     const members = ticket.members;
+    // Friends who came together can share a car, even in modes where everyone fights alone.
+    if (members.length > 1) { group++; for (const member of members) member.group = group; }
     if (config.teamSize === 1) {
       for (const member of members) {
         const team = assignments.length;
@@ -433,7 +435,7 @@ function buildMatch(mode, tickets) {
     const p = {
       id: socket.id,
       name: assignment.member.name,
-      team: assignment.team,
+      team: assignment.team, group: assignment.member.group || 0,
       slot: assignment.slot, teamSlot: assignment.teamSlot || 0,
       appearance: cleanAppearance(assignment.member.appearance), weaponId: 0, weaponTier: 0,
       hp: 100, alive: true, lastBotDamage: 0, walking: false, moveSpeed: 0, phase: 'ground', aiming: false,
@@ -445,7 +447,7 @@ function buildMatch(mode, tickets) {
       inventory: cleanInventorySnapshot(null), lootDropped: false
     };
     players.set(socket.id, p);
-    matchPlayers.push({ id: p.id, name: p.name, team: p.team, slot: p.slot, teamSlot: assignment.teamSlot || 0, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, appearance: p.appearance, weaponId: p.weaponId, weaponTier: p.weaponTier });
+    matchPlayers.push({ id: p.id, name: p.name, team: p.team, group: p.group, slot: p.slot, teamSlot: assignment.teamSlot || 0, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, appearance: p.appearance, weaponId: p.weaponId, weaponTier: p.weaponTier });
     socket.data.roomCode = roomCode;
     socket.data.queueTicketId = null;
     socket.data.queueMode = null;
@@ -1118,4 +1120,4 @@ if (require.main === module) {
   server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));
 }
 
-module.exports = { app, server, io, MODE_CONFIG, assignHumanTeams, createBotRoster };
+module.exports = { app, server, io, rooms, MODE_CONFIG, assignHumanTeams, createBotRoster };

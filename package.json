@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test tests/*.test.js",
-    "test:browser": "node --test tests/auth-smoke.test.js tests/pad.test.js"
+    "test:browser": "node --test --test-concurrency=1 tests/auth-smoke.test.js tests/pad.test.js tests/ride-together.test.js"
   },
   "engines": {
     "node": ">=18"

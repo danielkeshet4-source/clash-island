@@ -13,6 +13,8 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
   const tell = (room, car) => io.to(room.code).emit('carSeats', { id: car.id, seats: car.seats });
   const bot = (room, id) => room.bots.find(b => b.id === id);
   const teamOf = (room, id) => { const p = room.players.get(id) || bot(room, id); return p ? p.team : null; };
+  // Who may share a car: teammates, and friends who came to the match in one party.
+  const pals = (room, a, b) => { const p = room.players.get(a), q = room.players.get(b); return teamOf(room, a) === teamOf(room, b) || !!(p && q && p.group && p.group === q.group); };
   const seatOf = (room, id) => carsOf(room).find(c => c.seats.includes(id));
 
   function leave(room, id) {
@@ -55,7 +57,9 @@ module.exports = ({ io, roomFor, hurtPlayer, hurtBot }) => {
       // Only the page that runs the bots may seat them.
       if (data.bot !== undefined) { const b = room.hostId === socket.id && bot(room, String(data.bot)); if (!b || b.alive === false) return; id = b.id; at = { x: num(b.liveX === undefined ? b.x : b.liveX), z: num(b.liveZ === undefined ? b.z : b.liveZ), y: car.y }; }
       if (seatOf(room, id) || Math.hypot(at.x - car.x, at.z - car.z) > 8 || Math.abs(num(at.y) - car.y) > 4) return;
-      const taken = car.seats.filter(Boolean); if (taken.some(s => teamOf(room, s) !== teamOf(room, id)) || data.bot !== undefined && taken.length) return;
+      const taken = car.seats.filter(Boolean); if (taken.length && !pals(room, taken[0], id)) return;
+      // A bot only gets in as a passenger when a real player of its team is driving.
+      if (data.bot !== undefined && taken.length && !room.players.has(car.seats[0])) return;
       const seat = car.seats.indexOf(null); if (seat < 0) return;
       car.seats[seat] = id; if (seat === 0) { car.at = 0; car.pace = []; } tell(room, car);
     });

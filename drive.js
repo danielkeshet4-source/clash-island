@@ -216,12 +216,25 @@
     // Leaving a jam by driving on clears the count.
     if (c.v > 12) b.jams = 0;
   }
+  // A teammate bot runs to the car you are waiting in and rides with you.
+  function rideAlong(b) {
+    b.rideGoal = null; if (!online()) return false; const p = b.m.position; let best = 45;
+    for (const c of cars) {
+      const driver = c.seats[0]; if (!driver || isBot(driver) || c.dead || c.burn > 0 || Math.abs(c.v) > 3 || !c.seats.includes(null)) continue;
+      if (Number(driver === myId() ? window.icNetTeam : netPlayersTeam(driver)) !== Number(b.team)) continue;
+      const e = Math.hypot(c.x - p.x, c.z - p.z); if (e < best) { best = e; b.rideGoal = c; }
+    }
+    const c = b.rideGoal; if (!c) return false; b.carGoal = null;
+    if (best < c.K.half + 2.2 && ck() > (b.askAt || 0)) { b.askAt = ck() + 1; enter(c, b.id); }
+    return true;
+  }
   // True while this bot sits in a car, so the walking code leaves it alone.
   function bot(b, dt, d, flee) {
     const c = carOf(b.id);
-    if (c) { if (host()) botDrive(b, c, dt, d); if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.m.rotation.y = c.a + PI; b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
+    if (c) { b.rideGoal = null; if (host()) { if (c.seats[0] === b.id) botDrive(b, c, dt, d); else if (!c.seats[0] || isBot(c.seats[0]) || c.dead || c.burn > 0 || c.sank > 1) botOut(b, c); } if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.m.rotation.y = c.a + PI; b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
     if (b.seated) { b.seated = false; b.m.scale.setScalar(1); shins(b.m, true); if (!host()) b.m.position.y = riverBedHeight(b.m.position.x, b.m.position.z) + .04; }
     if (!host() || duelModeActive || t < 6) return false;
+    if (rideAlong(b)) return false;
     if (b.carCd === undefined) b.carCd = R() * 5;
     b.carCd -= dt; if (b.carCd > 0 || d < 30) { if (d < 24) b.carGoal = null; return false; }
     const p = b.m.position; let g = b.carGoal;
@@ -306,8 +319,8 @@
     if (api.mine) { $('hint').textContent = TOUCH ? '' : (api.pump ? 'HOLD  R  TO FILL UP · ' : '') + 'E  -  GET OUT'; return; }
     if (busy || ph !== 'ground' || bm || duelModeActive || meSwam) return; let best = null, bestD = 2.3;
     for (const c of cars) { if (c.dead || c.burn > 0 || Math.abs(me.y - c.y) > 1.6) continue; const s = Math.sin(c.a), q = Math.cos(c.a), dx = me.x - c.x, dz = me.z - c.z, f = Math.max(0, Math.abs(dx * s + dz * q) - c.K.half), l = Math.max(0, Math.abs(dx * q - dz * s) - c.K.r), d = Math.hypot(f, l); if (d < bestD) { bestD = d; best = c; } }
-    if (!best) return; const taken = best.seats.filter(Boolean), friend = id => online() && (isBot(id) ? (botById(id) || {}).team : netPlayersTeam(id)) === Number(window.icNetTeam);
-    if (taken.length && !taken.every(friend) || taken.length > 3) { $('hint').textContent = 'THIS CAR IS TAKEN'; return; }
+    if (!best) return; const taken = best.seats.filter(Boolean), groups = window.icNetGroups, group = groups && groups.get(myId()), friend = id => online() && ((isBot(id) ? (botById(id) || {}).team : netPlayersTeam(id)) === Number(window.icNetTeam) || !!group && groups.get(id) === group);
+    if (taken.length && !friend(taken[0]) || taken.length > 3) { $('hint').textContent = 'THIS CAR IS TAKEN'; return; }
     $('hint').textContent = best.off ? 'THE ENGINE IS UNDER WATER' : best.seats[0] ? 'E  -  RIDE ALONG' : 'E  -  DRIVE THE ' + best.K.name;
     if (jp.e && !eLock && !best.off) { eLock = true; K.e = 0; jp.e = 0; enter(best, myId()); }
   }

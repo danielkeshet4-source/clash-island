@@ -3038,6 +3038,7 @@ function update(dt){
     const friendly=!!window.icNetActive&&Number(b.team)===Number(window.icNetTeam),st=botStyle();
     let vx=0,vz=0,roam=false;
     if(bo){vx=bo.x;vz=bo.z}
+    else if(b.rideGoal){vx=b.rideGoal.x-p.x;vz=b.rideGoal.z-p.z;roam=true}
     else if(b.carGoal&&!friendly&&d>24){vx=b.carGoal.x-p.x;vz=b.carGoal.z-p.z;roam=true}
     else if(friendly){if(d>14){vx=dx;vz=dz}else{vx=Math.cos(b.off+t*.4);vz=Math.sin(b.off+t*.4)}}else if(d>st.far){if(d<110){vx=dx;vz=dz}else{const go=botTravel(b,dt);vx=go.x;vz=go.z;roam=true}}else if((b.blind||0)>1){vx=dx;vz=dz}else if(d<st.near){vx=-dx;vz=-dz}
     // Walking into a wall or a tree on the way: go around it for a moment.
@@ -3376,6 +3377,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
       hideWait();started=true;roomCode=d.matchId||d.roomCode||'';roomMode=Number(d.mode);
       const roster=Array.isArray(d.players)?d.players:[];
       aliveHumans.clear();for(const p of roster)aliveHumans.set(p.id,Number(p.team)||0);
+      window.icNetGroups=new Map(roster.map(p=>[p.id,Number(p.group)||0]));
       const mine=roster.find(p=>p.id===sock.id);
       team=mine?Number(mine.team)||0:0;slot=mine?Number(mine.slot)||0:0;teamSlot=mine?Number(mine.teamSlot)||0:0;
       netSeatOffset=seatOffsetForSlot(slot);window.icNetSeatOffset=netSeatOffset;hostId=d.hostId||(roster[0]&&roster[0].id)||'';
