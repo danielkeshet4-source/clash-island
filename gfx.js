@@ -107,6 +107,107 @@ window.GFX = (() => {
     const tm = ren.toneMapping; ren.toneMapping = T3.NoToneMapping; envTex = gen.fromScene(s, .02).texture; ren.toneMapping = tm; gen.dispose(); return envTex;
   }
 
+  // A copy of the sky to reflect, whatever the preset: used by the few things that must shine.
+  function reflections(ren) {
+    if (envTex) return envTex;
+    const gen = new T3.PMREMGenerator(ren), s = new T3.Scene(), ground = new T3.Mesh(new T3.CircleGeometry(60, 24), new T3.MeshBasicMaterial({ color: 0x6f7f55 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -2; s.add(skyDome(80, true), ground);
+    const tm = ren.toneMapping; ren.toneMapping = T3.NoToneMapping; envTex = gen.fromScene(s, .02).texture; ren.toneMapping = tm; gen.dispose(); return envTex;
+  }
+
+  // ---------- building fronts ----------
+  // Masonry, floor ledges and windows drawn by the shader, so every building has them at no cost in triangles.
+  // Styles: 0 red brick, 1 sandstone, 2 concrete panels, 3 white render, 4 glass tower, 5 brown brick, 6 house boards.
+  const FRONTS = [0x8f4a37, 0xbfa57c, 0x9b9a95, 0xd8d2c4, 0x50687a, 0x6e4c3c];
+  const FACADE = `
+    float line(float v,float at,float half_,float w){return 1.-smoothstep(half_-w,half_+w,abs(v-at));}
+    float band(float v,float a,float b,float w){return smoothstep(a-w,a+w,v)*(1.-smoothstep(b-w,b+w,v));}
+    float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+    vec3 masonry(vec3 c,float st,float u,float y){
+      float w=max(fwidth(u),fwidth(y))+.001;
+      if(st<.5||abs(st-5.)<.5){ // bricks
+        vec2 q=vec2(u/.5,y/.17);q.x+=mod(floor(q.y),2.)*.5;vec2 f=fract(q);float detail=clamp(1.-w*9.,0.,1.);
+        float m=max(1.-band(f.x,.04,.96,w*2.),1.-band(f.y,.1,.9,w*6.));
+        c*=1.+(rnd(floor(q))-.5)*.36*detail;c=mix(c,vec3(.55,.5,.44),m*.7*detail);
+      }else if(st<1.5){ // stone blocks
+        vec2 q=vec2(u/1.35,y/.62);q.x+=mod(floor(q.y),2.)*.5;vec2 f=fract(q);float detail=clamp(1.-w*3.,0.,1.);
+        c*=1.+(rnd(floor(q))-.5)*.22*detail;c*=1.-.3*max(1.-band(f.x,.012,.988,w),1.-band(f.y,.03,.97,w*2.))*detail;
+      }else if(st<2.5){ // concrete panels
+        vec2 q=vec2(u/2.7,(y-.15)/3.1);c*=1.+(rnd(floor(q*vec2(1.,2.)))-.5)*.1;c*=1.-.32*line(fract(q.x+.5),0.,.006,w*.4)-.2*line(fract(q.x),.0,.004,w*.4);
+      }else if(st>5.5){ // boards
+        float f=fract(y/.24);c*=1.-.22*(1.-band(f,.1,1.,w*4.))*clamp(1.-w*6.,0.,1.);
+      }
+      c*=1.+(rnd(floor(vec2(u,y)*7.))-.5)*.08*clamp(1.-w*7.,0.,1.);
+      return c;
+    }`;
+  // instanced: the far shape of every building (windows are drawn too). Otherwise: real walls with real holes.
+  function facade(m, instanced, style) {
+    m.extensions = { derivatives: true };
+    m.onBeforeCompile = s => {
+      if (!instanced) s.uniforms.uStyle = { value: style };
+      s.vertexShader = 'varying vec3 vP,vWN,vW;varying float vSt,vTop;' + (instanced ? 'attribute float aStyle;' : 'uniform float uStyle;') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        ${instanced ? `vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vec3 sc=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        vP=vec3(position.x*sc.x,wp.y,position.z*sc.z);vWN=normalize(mat3(instanceMatrix)*(normal/(sc*sc)));vSt=aStyle;vTop=instanceMatrix[3].y+sc.y*.5;`
+        : `vec4 wp=modelMatrix*vec4(position,1.);vP=vec3(position.x,wp.y,position.z);vWN=normalize(mat3(modelMatrix)*normal);vSt=uStyle;vTop=999.;`}
+        vW=wp.xyz;`);
+      s.fragmentShader = 'varying vec3 vP,vWN,vW;varying float vSt,vTop;float vGlass=0.;vec3 vShine=vec3(0.);\n' + SKY + FACADE + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        if(abs(vWN.y)<.5){
+          // in the building's own frame, u runs along the wall
+          float u=abs(vWN.x)>abs(vWN.z)?vW.z:vW.x;if(vSt<5.5)u=abs(vWN.x)>abs(vWN.z)?vP.z:vP.x;
+          float y=vP.y,st=floor(vSt+.5);vec3 base=diffuseColor.rgb;
+          base=masonry(base,st,u,y);
+          vec2 q=vec2(u/2.7+.5,(y-.15)/3.1),g=fract(q),id=floor(q),w=fwidth(q)+.001;float blur=clamp(1.7-max(w.x,w.y)*2.6,0.,1.);
+          ${instanced ? `
+          float roofLine=vTop-y,win=0.,frame=0.,sill=0.,shadow=0.;
+          if(st>3.5&&st<4.5){ // glass curtain wall
+            win=1.;frame=max(line(fract(q.x*2.),0.,.025,w.x*2.),line(g.y,0.,.02,w.y))*blur;
+            float spandrel=band(g.y,0.,.2,w.y);win-=spandrel*.7*blur;base=mix(base,base*.55,spandrel*blur);
+          }else{
+            vec2 lo=vec2(.2,.3),hi=vec2(.8,.8);
+            if(st==2.){lo=vec2(.07,.34);hi=vec2(.93,.78);}else if(st==1.){lo=vec2(.27,.22);hi=vec2(.73,.84);}else if(st==6.){lo=vec2(.3,.34);hi=vec2(.7,.76);}
+            if(y<3.2&&st<5.5){lo=vec2(.06,.04);hi=vec2(.94,.76);} // shop fronts
+            float hole=band(g.x,lo.x,hi.x,w.x)*band(g.y,lo.y,hi.y,w.y),outer=band(g.x,lo.x-.035,hi.x+.035,w.x)*band(g.y,lo.y-.03,hi.y+.03,w.y);
+            frame=(outer-hole)+hole*max(line(g.x,(lo.x+hi.x)*.5,.008,w.x),line(g.y,mix(lo.y,hi.y,.68),.007,w.y));
+            win=hole;sill=band(g.x,lo.x-.07,hi.x+.07,w.x)*band(g.y,lo.y-.085,lo.y-.03,w.y);
+            shadow=band(g.x,lo.x-.06,hi.x+.06,w.x)*band(g.y,lo.y-.17,lo.y-.085,w.y)+hole*band(g.y,hi.y-.09,hi.y,w.y);
+          }
+          float lit=rnd(id+st);
+          vec3 room=mix(vec3(.015,.03,.05),vec3(.09,.13,.17),lit);
+          room=mix(room,vec3(.62,.58,.48),step(.72,fract(lit*7.3))*band(g.y,.55+fract(lit*3.7)*.2,1.,w.y)); // blinds
+          room=mix(room,vec3(.95,.72,.36),step(.93,fract(lit*13.1))*.55);
+          if(y<3.2&&st<5.5){float awn=band(g.y,.78,.9,w.y)*band(g.x,.04,.96,w.x);vec3 cloth=rnd(vec2(id.x,3.))<.5?vec3(.35,.04,.03):vec3(.02,.12,.2);base=mix(base,cloth*(1.+.5*step(.5,fract(g.x*8.))),awn*blur);}
+          vec3 wall=base;
+          wall*=1.-.45*clamp(shadow,0.,1.)*blur;
+          wall=mix(wall,vec3(.66,.63,.56),clamp(sill,0.,1.)*blur);
+          if(st<5.5){ // floor ledges, parapet and the dark foot of the wall
+            float ledge=line(g.y,.985,.02,w.y)*(st==4.?0.:1.);wall=mix(wall,vec3(.6,.57,.5),ledge*blur*.8);
+            wall*=1.-.25*line(g.y,.945,.018,w.y)*blur;
+            if(roofLine<.75){wall=mix(vec3(.62,.6,.55),base*.7,step(.45,roofLine));win=0.;frame=0.;}
+          }
+          if(y<.5)wall*=.55;
+          vec3 frameCol=st==4.?vec3(.06,.08,.09):st==0.||st==5.||st==6.?vec3(.78,.76,.7):vec3(.12,.13,.14);
+          vec3 glassCol=mix(room,frameCol,clamp(frame,0.,1.));
+          float area=clamp(win,0.,1.),far_=mix(.34,area,blur);
+          diffuseColor.rgb=mix(wall,glassCol,far_);
+          if(st==4.&&roofLine>=.75)diffuseColor.rgb=mix(wall*.5,glassCol,mix(.8,area,blur));
+          vGlass=far_*(1.-clamp(frame,0.,1.));
+          ` : `
+          diffuseColor.rgb=base*(y<.5?.55:1.);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.6,.57,.5),line(g.y,.985,.022,w.y)*blur*.8);
+          `}
+          // soft darkening near the ground and grime under the ledges
+          diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,4.,y))*(1.-.1*smoothstep(.7,.98,g.y)*rnd(floor(vec2(u*3.,id.y))));
+          if(vGlass>0.){
+            vec3 v=normalize(cameraPosition-vW),n=normalize(vWN),r=reflect(-v,n);
+            r.y=abs(r.y)*(st==4.?1.:.8)+.02;
+            float fres=(st==4.?.3:.14)+.7*pow(1.-clamp(dot(n,v),0.,1.),4.);
+            vShine=pow(skyColor(r),vec3(2.2))*fres*vGlass*(.8+.4*rnd(id*3.+1.));
+          }
+        }else diffuseColor.rgb*=.6;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vShine;');
+    };
+    return m;
+  }
+
   // ---------- the lens: motion blur and colour grade ----------
   let target = null, quad = null, qScene = null, qCam = null, tw = 0, th = 0, level = '';
   const last = new T3.Matrix3(), now = new T3.Matrix3(), lastPos = new T3.Vector3(); let fresh = true, speed = 0;
@@ -166,5 +267,5 @@ window.GFX = (() => {
     last.copy(now); lastPos.copy(cam.position); fresh = false;
     ren.render(qScene, qCam);
   }
-  return { PBR, SUN, SKY, WATER, skyDome, mat, normalFrom, environment, frame };
+  return { PBR, SUN, SKY, WATER, FRONTS, skyDome, mat, normalFrom, environment, reflections, facade, frame };
 })();

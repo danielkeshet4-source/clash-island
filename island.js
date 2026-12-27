@@ -359,46 +359,109 @@
     van: { L: 4.9, W: 1.95, wheel: .36, axle: [-1.55, 1.62], body: [[-2.44, .5], [-2.44, 1.2], [1.2, 1.18], [2.2, 1.0], [2.44, .75], [2.42, .36]], cabin: [[1.62, 1.12], [.98, 1.92], [-2.3, 1.97], [-2.42, 1.18]], roof: [1.02, -2.32, 1.96], cargo: true }
   };
   const carCache = {};
+  // Vertex normals that stay sharp at real edges and round everywhere else.
+  function smoothNormals(g) {
+    const P = g.attributes.position, faces = [], at = new Map(), a = new T3.Vector3(), b = new T3.Vector3(), c = new T3.Vector3(), key = i => (P.getX(i) * 500 | 0) + ',' + (P.getY(i) * 500 | 0) + ',' + (P.getZ(i) * 500 | 0);
+    for (let i = 0; i < P.count; i += 3) { a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2); const n = c.sub(b).cross(a.sub(b)).clone(), u = n.clone().normalize(); faces.push({ n, u }); for (let k = 0; k < 3; k++) { const id = key(i + k); if (!at.has(id)) at.set(id, []); at.get(id).push(faces.length - 1); } }
+    const N = new Float32Array(P.count * 3), sum = new T3.Vector3();
+    for (let i = 0; i < P.count; i++) { const own = faces[i / 3 | 0].u; sum.set(0, 0, 0); for (const f of at.get(key(i))) if (faces[f].u.dot(own) > .74) sum.add(faces[f].n); sum.normalize(); N[i * 3] = sum.x; N[i * 3 + 1] = sum.y; N[i * 3 + 2] = sum.z; }
+    g.setAttribute('normal', new T3.BufferAttribute(N, 3)); return g;
+  }
   function carGeometry(kind) {
     if (carCache[kind]) return carCache[kind];
-    const C = CARS[kind], W = C.W, r = C.wheel, base = C.body[C.body.length - 1][1], paint = [], rest = [], glass = [];
-    const shape = new T3.Shape(); shape.moveTo(C.body[0][0], base);
-    for (const a of C.axle) { shape.lineTo(a - r - .07, base); shape.absarc(a, r, r + .07, PI, 0, true); shape.lineTo(a + r + .07, base); }
-    for (let i = C.body.length - 1; i >= 0; i--) shape.lineTo(...C.body[i]); shape.lineTo(C.body[0][0], base);
-    const side = (s, width, bevel) => { const g = new T3.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * .7, bevelSegments: 3, curveSegments: 14 }); g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(-PI / 2); return g; }; // length runs along z
-    paint.push(part(side(shape, W, .1), 0xffffff));
-    const cab = new T3.Shape(); C.cabin.forEach((p, i) => i ? cab.lineTo(...p) : cab.moveTo(...p)); cab.lineTo(...C.cabin[0]);
-    glass.push(part(side(cab, W - .26, .07), 0xffffff));
-    const [f, b, top] = C.roof, bar = (z0, y0, z1, y1, x, w, c = 0xffffff, t = .06) => { const L = Math.hypot(z1 - z0, y1 - y0); paint.push(part(box(w, t, L), c, [x, (y0 + y1) / 2, (z0 + z1) / 2], [-Math.atan2(y1 - y0, z1 - z0), 0, 0])); };
-    paint.push(part(box(W - .3, .075, f - b + .1), 0xffffff, [0, top + .035, (f + b) / 2]));
-    const cb = C.cabin, hx = W / 2 - .15;
-    for (const s of [-1, 1]) { bar(cb[0][0], cb[0][1], cb[1][0], cb[1][1], s * hx, .09); bar(cb[3][0], cb[3][1], cb[2][0], cb[2][1], s * hx, .11, 0xffffff, .1); const mz = (cb[1][0] + cb[2][0]) / 2; if (kind !== 'pickup') paint.push(part(box(.05, top - cb[0][1], .1), 0xffffff, [s * (hx + .015), (top + cb[0][1]) / 2, mz])); if (C.cargo) paint.push(part(box(.05, top - 1.1, 2.4), 0xffffff, [s * (hx + .02), (top + 1.14) / 2, -1.12])); if (kind === 'offroad') paint.push(part(box(.05, .06, 2.3), 0x3a4146, [s * (hx - .1), top + .12, (f + b) / 2])); }
-    const e = C.L / 2, seam = 0x22272a, front = C.body[C.body.length - 2], hoodY = front[1];
+    const C = CARS[kind], W = C.W, r = C.wheel, base = C.body[C.body.length - 1][1], paint = [], rest = [], metal = [], glass = [];
+    const e = C.L / 2, [f, b, top] = C.roof, cb = C.cabin, belt = cb[0][1], V = (x, y) => new T3.Vector2(x, y), ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    // Seen from above the nose and tail are narrower, and the cabin leans in toward the roof.
+    const narrow = (y, z) => (1 - .15 * ease((Math.abs(z) / e - .55) / .45)) * (1 - .17 * Math.max(0, Math.min(1, (y - belt) / (top - belt)))) * (1 - .06 * ease((base + .22 - y) / .22));
+    const shell = (g, p = [0, 0, 0], rot = [0, 0, 0]) => { const n = g.index ? g.toNonIndexed() : g.clone(); n.applyMatrix4(new T3.Matrix4().compose(new T3.Vector3(...p), new T3.Quaternion().setFromEuler(new T3.Euler(...rot)), new T3.Vector3(1, 1, 1))); const P = n.attributes.position; for (let i = 0; i < P.count; i++) P.setX(i, P.getX(i) * narrow(P.getY(i), P.getZ(i))); return smoothNormals(n); };
+    const put = (list, g, color, p, rot) => list.push(part(shell(g, p, rot), color));
+    const slab = (w, h, d) => new T3.BoxGeometry(w, h, d, 8, 1, Math.max(1, Math.ceil(d * 4)));
+    // A closed outline with soft corners and points close enough together to bend.
+    const outline = (pts, soft) => {
+      const out = [], n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const p = V(...pts[i]), a = V(...pts[(i + n - 1) % n]), c = V(...pts[(i + 1) % n]), ra = Math.min(soft, p.distanceTo(a) * .45), rc = Math.min(soft, p.distanceTo(c) * .45);
+        const from = p.clone().lerp(a, ra / p.distanceTo(a)), to = p.clone().lerp(c, rc / p.distanceTo(c)), last = out[out.length - 1];
+        if (last) { const steps = Math.ceil(last.distanceTo(from) / .22); const start = last.clone(); for (let k = 1; k < steps; k++) out.push(start.clone().lerp(from, k / steps)); }
+        for (let k = 0; k <= 5; k++) { const t = k / 5; out.push(V((1 - t) * (1 - t) * from.x + 2 * t * (1 - t) * p.x + t * t * to.x, (1 - t) * (1 - t) * from.y + 2 * t * (1 - t) * p.y + t * t * to.y)); }
+      }
+      return out;
+    };
+    const side = (points, width, bevel) => { const g = new T3.ExtrudeGeometry(new T3.Shape(points), { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * .65, bevelOffset: -bevel * .45, bevelSegments: 5, curveSegments: 4 }); g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(-PI / 2); return g; }; // length runs along z
+    // body: the upper outline, then back along the bottom with the two wheel arches
+    const low = [[C.body[0][0], base]];
+    for (const a of C.axle) { const R = r + .08; low.push([a - R, base]); for (let k = 1; k < 10; k++) { const q = PI - k * PI / 10; low.push([a + Math.cos(q) * R, Math.max(base, r + Math.sin(q) * R)]); } low.push([a + R, base]); }
+    const upper = outline([[C.body[0][0], base], ...C.body], .3).filter(p => p.y > base + .03);
+    const lower = low.map(p => V(...p)).reverse(), body = upper.concat([V(C.body[C.body.length - 1][0], base)], lower);
+    put(paint, side(body, W, .2), 0xffffff);
+    put(glass, side(outline(cb, .16), W - .2, .1), 0xffffff);
+    const bar = (list, z0, y0, z1, y1, x, w, c, t) => { const L = Math.hypot(z1 - z0, y1 - y0); put(list, slab(w, t, L), c, [x, (y0 + y1) / 2, (z0 + z1) / 2], [-Math.atan2(y1 - y0, z1 - z0), 0, 0]); };
+    put(paint, side(outline([[f + .08, top - .05], [f - .06, top + .06], [(f + b) / 2, top + .1], [b + .1, top + .06], [b - .06, top - .05]], .12), W - .22, .08), 0xffffff);
+    const hx = W / 2 - .1;
     for (const s of [-1, 1]) {
-      for (const a of C.axle) { const wx = s * (W / 2 - .12); rest.push(part(cyl(r, r, .23, 22), 0x1b1d1f, [wx, r, a], [0, 0, PI / 2]), part(cyl(r * .64, r * .64, .24, 18), 0xb9c0c5, [wx, r, a], [0, 0, PI / 2]), part(cyl(r * .5, r * .5, .25, 18), 0x4a5054, [wx, r, a], [0, 0, PI / 2])); for (let i = 0; i < 5; i++) { const q = i * PI * .4; rest.push(part(box(.26, r * .56, .06), 0xc9d0d4, [wx, r + Math.cos(q) * r * .3, a + Math.sin(q) * r * .3], [q, 0, 0])); } }
-      rest.push(part(box(.44, .17, .12), 0x20262a, [s * (W / 2 - .36), hoodY + .02, e + .03]), part(box(.38, .12, .13), 0xfdfbee, [s * (W / 2 - .36), hoodY + .025, e + .035]), part(box(.12, .1, .13), 0xf0a02c, [s * (W / 2 - .1), hoodY + .01, e - .01]), part(box(.34, .19, .1), 0xc91f27, [s * (W / 2 - .29), C.body[1][1] - .2, -e - .035]), part(box(.12, .19, .105), 0xf3efe6, [s * (W / 2 - .52), C.body[1][1] - .2, -e - .035]));
-      rest.push(part(box(.2, .15, .1), 0x2a2f33, [s * (W / 2 + .06), cb[0][1] + .12, cb[0][0] - .22]));
-      const doors = kind === 'family' || kind === 'offroad' ? [.78, -.14, -1.02] : [.98, -.42]; for (const q of doors) rest.push(part(box(.012, cb[0][1] - base - .14, .018), seam, [s * (W / 2 + .003), (cb[0][1] + base) / 2, q])); for (const q of doors.slice(1)) rest.push(part(box(.03, .035, .17), 0xaab1b5, [s * (W / 2 + .012), cb[0][1] - .14, q + .17]));
-      rest.push(part(box(.05, .07, C.axle[1] - C.axle[0] - r * 2.4), 0x24282b, [s * (W / 2 - .01), base + .03, (C.axle[0] + C.axle[1]) / 2]));
+      bar(paint, cb[0][0], cb[0][1], cb[1][0], cb[1][1], s * hx, .08, 0xffffff, .08); bar(paint, cb[3][0], cb[3][1], cb[2][0], cb[2][1], s * hx, .08, 0xffffff, .14);
+      const mz = (cb[1][0] + cb[2][0]) / 2; if (kind !== 'pickup') bar(rest, mz, belt, mz - .04, top, s * (hx + .006), .05, 0x101214, .1);
+      if (C.cargo) put(paint, slab(.05, top - 1.12, 2.4), 0xffffff, [s * (hx + .012), (top + 1.14) / 2, -1.12]);
+      if (kind === 'offroad') { put(metal, slab(.05, .05, 2.3), 0x9aa1a6, [s * (hx - .16), top + .17, (f + b) / 2]); for (const z of [f - .25, b + .25]) put(rest, slab(.05, .1, .06), 0x15181a, [s * (hx - .16), top + .11, z]); }
+      // the chrome line under the windows, the crease along the flank and the sill
+      put(metal, slab(.02, .025, cb[0][0] - cb[3][0]), 0xdfe4e7, [s * (hx + .02), belt + .02, (cb[0][0] + cb[3][0]) / 2]);
+      put(rest, slab(.07, .12, C.axle[1] - C.axle[0] - r * 2.3), 0x14171a, [s * (W / 2 - .03), base + .07, (C.axle[0] + C.axle[1]) / 2]);
+      const doors = kind === 'family' || kind === 'offroad' ? [.78, -.14, -1.02] : [.98, -.42]; for (const q of doors) put(rest, slab(.008, belt - base - .24, .012), 0x1b1f22, [s * (W / 2 + .001), (belt + base) / 2 + .02, q]); for (const q of doors.slice(1)) put(metal, slab(.035, .035, .16), 0xd3d9dc, [s * (W / 2 + .012), belt - .15, q + .17]);
+      // mirrors
+      put(rest, slab(.16, .05, .08), 0x15181a, [s * (W / 2 + .03), belt + .07, cb[0][0] - .2]); put(paint, side(outline([[-.1, -.06], [.1, -.06], [.07, .09], [-.08, .09]], .05), .14, .05), 0xffffff, [s * (W / 2 + .14), belt + .14, cb[0][0] - .2]); put(metal, slab(.1, .1, .01), 0xbfd6e4, [s * (W / 2 + .14), belt + .15, cb[0][0] - .3]);
+      for (const a of C.axle) {
+        const wx = s * (W / 2 - .13), tyre = new T3.LatheGeometry([V(r * .64, -.12), V(r * .84, -.14), V(r * .96, -.12), V(r, -.07), V(r, .07), V(r * .96, .12), V(r * .84, .14), V(r * .64, .12)], 28); tyre.rotateZ(PI / 2);
+        rest.push(part(tyre, 0x111213, [wx, r, a])); for (const g of [-.045, .045]) rest.push(part(new T3.TorusGeometry(r * .995, .006, 4, 28), 0x050505, [wx + g, r, a], [0, PI / 2, 0]));
+        rest.push(part(cyl(r * .64, r * .64, .2, 24), 0x23272a, [wx, r, a], [0, 0, PI / 2]));
+        metal.push(part(new T3.TorusGeometry(r * .61, r * .05, 8, 28), 0xe4e8ea, [wx + s * .115, r, a], [0, PI / 2, 0]), part(cyl(r * .17, r * .19, .06, 14), 0xd7dcdf, [wx + s * .12, r, a], [0, 0, PI / 2]), part(cyl(r * .42, r * .42, .02, 20), 0x6b7378, [wx + s * .085, r, a], [0, 0, PI / 2]));
+        for (let i = 0; i < 5; i++) for (const d of [-.11, .11]) { const q = i * PI * .4 + d; metal.push(part(box(.035, r * .46, r * .09), 0xdde2e4, [wx + s * .11, r + Math.cos(q) * r * .37, a + Math.sin(q) * r * .37], [q + d * .5, 0, 0])); }
+        const lip = new T3.TorusGeometry(r + .085, .04, 6, 20, PI); lip.rotateY(PI / 2); put(rest, lip, 0x17191b, [s * (W / 2 - .015), r, a]);
+      }
     }
-    rest.push(part(box(W - .14, .2, .16), 0x2b3034, [0, base + .13, e + .03]), part(box(W - .14, .2, .16), 0x2b3034, [0, base + .13, -e - .03]), part(box(.8, .15, .08), 0x181b1d, [0, hoodY + .01, e + .045]), ...[-.05, 0, .05].map(y => part(box(.76, .012, .085), 0x8f979c, [0, hoodY + .01 + y, e + .05])), part(box(.48, .12, .03), 0xf2f2ec, [0, base + .15, e + .12]), part(box(.48, .12, .03), 0xf2f2ec, [0, base + .15, -e - .12]), part(cyl(.035, .035, .18, 8), 0x8b9195, [W * .28, base - .02, -e], [PI / 2, 0, 0]));
-    if (C.bed) { const [z0, z1] = C.bed; rest.push(part(box(W - .3, .02, z1 - z0), 0x1f2325, [0, C.body[1][1] + .075, (z0 + z1) / 2])); for (const s of [-1, 1]) paint.push(part(box(.12, .16, z1 - z0 + .1), 0xffffff, [s * (W / 2 - .1), C.body[1][1] + .1, (z0 + z1) / 2])); paint.push(part(box(W - .1, .16, .1), 0xffffff, [0, C.body[1][1] + .1, z0])); }
-    return carCache[kind] = { C, paint: merge(paint), rest: merge(rest), glass: merge(glass) };
+    // lamps, grille, bumpers, plates and exhaust
+    const hoodY = C.body[C.body.length - 2][1], tailY = C.body[1][1];
+    for (const s of [-1, 1]) {
+      put(rest, side(outline([[-.06, -.1], [.06, -.1], [.06, .1], [-.06, .1]], .05), .5, .04), 0x0d0f10, [s * (W / 2 - .42), hoodY - .02, e - .02]);
+      for (const k of [-.11, .1]) { const lens = new T3.SphereGeometry(.075, 14, 10); lens.scale(1.15, .9, .55); put(metal, lens, 0xf4fbff, [s * (W / 2 - .4 + k), hoodY - .02, e + .045]); }
+      put(metal, slab(.14, .07, .05), 0xffa62b, [s * (W / 2 - .15), hoodY - .02, e - .01]);
+      put(rest, slab(.34, .2, .07), 0xb3101a, [s * (W / 2 - .3), tailY - .18, -e - .025]); put(metal, slab(.3, .04, .02), 0xff5a5a, [s * (W / 2 - .3), tailY - .14, -e - .065]); put(metal, slab(.1, .07, .02), 0xf3f3ef, [s * (W / 2 - .3), tailY - .23, -e - .065]);
+      put(rest, cyl(.055, .055, .2, 10), 0x6f767b, [s * W * .28, base + .02, -e + .02], [PI / 2, 0, 0]);
+    }
+    for (const z of [e, -e]) { put(rest, side(outline([[-.1, -.13], [.1, -.13], [.1, .11], [-.1, .11]], .08), W - .06, .08), 0x1c2023, [0, base + .13, z - Math.sign(z) * .03]); put(metal, slab(W - .5, .025, .02), 0xc9cfd3, [0, base + .17, z + Math.sign(z) * .1]); put(metal, slab(.5, .13, .015), 0xf6f6ef, [0, base + .07, z + Math.sign(z) * .105]); }
+    put(rest, slab(.72, .2, .06), 0x0c0e0f, [0, hoodY - .03, e + .02]); for (const y of [-.06, -.01, .04]) put(metal, slab(.66, .016, .02), 0xaeb5ba, [0, hoodY - .02 + y, e + .058]); put(metal, new T3.CylinderGeometry(.05, .05, .02, 16), 0xe9eef1, [0, hoodY - .02, e + .072], [PI / 2, 0, 0]);
+    // wipers and aerial
+    for (const s of [.1, -.45]) bar(rest, cb[0][0] - .06, belt + .07, cb[0][0] - .2, belt + .17, s, .5, 0x14171a, .02);
+    put(rest, cyl(.006, .012, .42, 5), 0x17191b, [-W * .24, top + .26, b + .25], [-.4, 0, 0]);
+    if (C.bed) { const [z0, z1] = C.bed; put(rest, slab(W - .34, .02, z1 - z0), 0x1a1d1f, [0, C.body[1][1] + .03, (z0 + z1) / 2]); for (const s of [-1, 1]) put(paint, slab(.13, .2, z1 - z0 + .1), 0xffffff, [s * (W / 2 - .12), C.body[1][1] + .1, (z0 + z1) / 2]); put(paint, slab(W - .16, .2, .1), 0xffffff, [0, C.body[1][1] + .1, z0]); }
+    return carCache[kind] = { C, paint: merge(paint), rest: merge(rest), metal: merge(metal), glass: merge(glass) };
   }
   const paints = new Map(), PAINT = [0xb3282d, 0x2c5f9e, 0xe8e9e6, 0x2e3438, 0x7d8b94, 0x2f6b4f, 0xd59a2b, 0x8fa9b8];
+  // Cars carry their own reflection of the sky, so the paint, glass and rims shine in every preset except Low.
+  let carM = null, shade = null;
+  function carMaterials() {
+    if (carM) return carM;
+    const env = typeof ren !== 'undefined' && localStorage.getItem('icQuality') !== 'low' ? GFX.reflections(ren) : null;
+    const std = o => new T3.MeshStandardMaterial(Object.assign({ envMap: env }, o)), phong = o => new T3.MeshPhongMaterial(o);
+    carM = env ? { paint: c => std({ color: c, metalness: .45, roughness: .22, envMapIntensity: 1 }), rest: std({ vertexColors: true, roughness: .72, metalness: 0, envMapIntensity: .35 }), metal: std({ vertexColors: true, roughness: .2, metalness: .75, envMapIntensity: 1.2 }), glass: std({ color: lin(0x3d566a), metalness: .85, roughness: .04, envMapIntensity: 1.5 }), clear: std({ color: lin(0x4c687c), transparent: true, opacity: .3, depthWrite: false, metalness: .8, roughness: .04, envMapIntensity: 1.4 }) }
+      : { paint: c => phong({ color: c, specular: 0x9aa4aa, shininess: 95 }), rest: GFX.mat({ vertexColors: true }), metal: phong({ vertexColors: true, specular: 0x999999, shininess: 70 }), glass: M.carGlass, clear: M.carClear };
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const q = cv.getContext('2d'), g = q.createRadialGradient(32, 32, 8, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(.65, 'rgba(0,0,0,.4)'); g.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = g; q.fillRect(0, 0, 64, 64);
+    shade = { geo: new T3.PlaneGeometry(1, 1).rotateX(-PI / 2), mat: new T3.MeshBasicMaterial({ map: new T3.CanvasTexture(cv), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }) };
+    return carM;
+  }
+  const paintOf = color => { if (!paints.has(color)) paints.set(color, carMaterials().paint(lin(color))); return paints.get(color); };
+  const underShadow = (g, C) => { const m = new T3.Mesh(shade.geo, shade.mat); m.scale.set(C.W * 1.45, 1, C.L * 1.18); m.position.y = -.01; m.raycast = () => {}; m.userData.noPlatform = true; g.add(m); };
   // One car as a movable group. Driving and collision live in drive.js.
   function car(kind, x, z, a, color) {
-    const q = carGeometry(kind), g = new T3.Group(); g.position.set(x, .05, z); g.rotation.y = a; root.add(g);
-    if (!paints.has(color)) paints.set(color, shiny({ color: lin(color) }, 0x9aa4aa, 95, { roughness: .28, metalness: .35, env: .8 }));
-    const ref = { type: 'car' }, body = [mesh(q.paint, paints.get(color), g, ref), mesh(q.rest, M.chrome, g, { type: 'car' })]; const glass = mesh(q.glass, M.carGlass, g);
+    const q = carGeometry(kind), K = carMaterials(), g = new T3.Group(); g.position.set(x, .05, z); g.rotation.y = a; root.add(g);
+    const ref = { type: 'car' }, body = [mesh(q.paint, paintOf(color), g, ref), mesh(q.rest, K.rest, g, { type: 'car' }), mesh(q.metal, K.metal, g, { type: 'car' })]; const glass = mesh(q.glass, K.glass, g); underShadow(g, q.C);
     const show = { m: g, x, z, far: 'car' }; near.push(show);
-    return { kind, m: g, body, shape: q.C, show, windows: used => { glass.material = used ? M.carClear : M.carGlass; } };
+    return { kind, m: g, body, shape: q.C, show, windows: used => { glass.material = used ? K.clear : K.glass; } };
   }
 
   // The same car without the island around it, for other maps.
   function model(kind, color) {
-    const q = carGeometry(kind), g = new T3.Group(); if (!paints.has(color)) paints.set(color, shiny({ color: lin(color) }, 0x9aa4aa, 95, { roughness: .28, metalness: .35, env: .8 }));
-    g.add(new T3.Mesh(q.paint, paints.get(color)), new T3.Mesh(q.rest, M.chrome), new T3.Mesh(q.glass, M.carGlass)); g.rotation.order = 'YXZ'; return g;
+    const q = carGeometry(kind), K = carMaterials(), g = new T3.Group();
+    g.add(new T3.Mesh(q.paint, paintOf(color)), new T3.Mesh(q.rest, K.rest), new T3.Mesh(q.metal, K.metal), new T3.Mesh(q.glass, K.glass)); underShadow(g, q.C); g.rotation.order = 'YXZ'; return g;
   }
 
   // ---------- the town ----------
@@ -548,7 +611,9 @@
   const towerCopy = (w, d, office) => copies[w + 'x' + d + office] || (copies[w + 'x' + d + office] = capture(() => {
     const g = new T3.Group(); root.add(g); const W = w / 2, D = d / 2, th = .3, walls = [], trim = [], inner = [], glass = [], y = k => .15 + FLAT * k;
     const wall = (L, p, r, doors) => { const holes = []; for (let k = 0; k < 3; k++) for (let u = -Math.floor((L / 2 - 1.1) / 2.7); u <= Math.floor((L / 2 - 1.1) / 2.7); u++) { const x = u * 2.7; if (k === 0 && doors.some(q => Math.abs(x - q[0]) < q[1] / 2 + 1)) continue; holes.push({ x, y: y(k) + (k ? .93 : .6), w: k ? 1.62 : 2.1, h: k ? 1.55 : 1.95 }); } for (const [x, dw] of doors) holes.push({ x, y: .15, w: dw, h: 2.6 });
-      const out = panel(L, LOW, holes, th); walls.push(part(out, 0xffffff, p, [0, r, 0])); for (const q of holes) if (q.y > .2) { const n = [p[0] + Math.cos(r) * q.x + Math.sin(r) * th * .5, q.y + q.h / 2, p[2] - Math.sin(r) * q.x + Math.cos(r) * th * .5]; glass.push(part(new T3.PlaneGeometry(q.w, q.h), 0xffffff, n, [0, r, 0])); trim.push(part(box(q.w + .1, .09, .2), 0xe9e7e0, [p[0] + Math.cos(r) * q.x + Math.sin(r) * th, q.y - .04, p[2] - Math.sin(r) * q.x + Math.cos(r) * th], [0, r, 0])); } };
+      const out = panel(L, LOW, holes, th); walls.push(part(out, 0xffffff, p, [0, r, 0])); for (const q of holes) if (q.y > .2) { const n = [p[0] + Math.cos(r) * q.x + Math.sin(r) * th * .5, q.y + q.h / 2, p[2] - Math.sin(r) * q.x + Math.cos(r) * th * .5]; glass.push(part(new T3.PlaneGeometry(q.w, q.h), 0xffffff, n, [0, r, 0])); const on = (u, yy, out, bw, bh, bd, c) => trim.push(part(box(bw, bh, bd), c, [p[0] + Math.cos(r) * (q.x + u) + Math.sin(r) * out, yy, p[2] - Math.sin(r) * (q.x + u) + Math.cos(r) * out], [0, r, 0]));
+        // a stone sill and lintel that stand out from the wall, a painted frame and a centre bar
+        on(0, q.y - .05, th + .03, q.w + .26, .11, .24, 0xd9d4c8); on(0, q.y + q.h + .09, th + .01, q.w + .22, .18, .14, 0xcfc8ba); for (const s of [-1, 1]) on(s * (q.w / 2 - .035), q.y + q.h / 2, th * .72, .09, q.h, .12, 0xf1efe9); on(0, q.y + q.h - .04, th * .72, q.w, .08, .12, 0xf1efe9); on(0, q.y + q.h / 2, th * .55, .055, q.h, .05, 0xf1efe9); if (q.h < 1.9) on(0, q.y + q.h * .68, th * .55, q.w, .045, .05, 0xf1efe9); } };
     wall(w, [0, 0, D - th], 0, [[0, 3.2]]); wall(w, [0, 0, -D + th], PI, [[0, 1.7]]); wall(d, [-W + th, 0, 0], -PI / 2, []); wall(d, [W - th, 0, 0], PI / 2, []);
     const side = (z, half) => { wallBox((-W - half) / 2, z, (W - half) / 2, th / 2, 0, LOW); wallBox((W + half) / 2, z, (W - half) / 2, th / 2, 0, LOW); wallBox(0, z, half, th / 2, 2.75, LOW); }; side(D - th / 2, 1.6); side(-D + th / 2, .85); for (const s of [-1, 1]) wallBox(s * (W - th / 2), 0, th / 2, D, 0, LOW);
     for (let k = 1; k < 4; k++) trim.push(part(box(w + .16, .16, d + .16), 0xdedbd2, [0, y(k) - .1, 0], [0, 0, 0], [1, 1, 1]));

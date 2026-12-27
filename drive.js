@@ -7,7 +7,7 @@
   const wreck = new T3.MeshLambertMaterial({ color: 0x1b1a19 });
 
   const cars = C.CARS.map((q, i) => {
-    const c = C.fresh(q), view = ISLAND.cars[i]; c.view = view; c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.paint = view.body[0].material; c.trim = view.body[1].material;
+    const c = C.fresh(q), view = ISLAND.cars[i]; c.view = view; c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.mats = view.body.map(m => m.material);
     view.m.rotation.order = 'YXZ'; view.m.matrixAutoUpdate = true; for (const m of view.body) m.userData.ref.car = c;
     const at = CI.near.indexOf(view.show); if (at >= 0) CI.near.splice(at, 1);
     const top = view.shape.body[1][1], K = C.KINDS[c.kind];
@@ -63,11 +63,11 @@
   const botById = id => bots.find(b => b.id === id);
   const seatHeight = (c, i) => c.kind === 'pickup' && i > 1 ? .62 : c.kind === 'family' ? -.08 : .1;
   // Lower legs would stick out under the floor, so they are hidden while seated.
-  const shins = (mesh, on) => { if (mesh.userData.seated === !on && on) return; mesh.userData.seated = !on; mesh.traverse(n => { if (/^shin_[LR]$/.test(n.name)) n.visible = on; }); };
+  const shins = (mesh, on) => { if (on && mesh.userData.legsOff) { mesh.userData.legsOff = false; mesh.userData.lean = 0; mesh.userData.gun = null; mesh.traverse(n => { if (/^leg_[LR]$/.test(n.name)) n.visible = true; }); } if (mesh.userData.seated === !on && on) return; mesh.userData.seated = !on; mesh.traverse(n => { if (/^shin_[LR]$/.test(n.name)) n.visible = on; }); };
   function sit(mesh, c, i) {
     shins(mesh, false);
     const [x, z] = C.seat(c, i), y = seatHeight(c, i);
-    mesh.position.set(x, c.y + y, z); mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(.74); relax(mesh);
+    mesh.position.set(x, c.y + y, z); mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(.74); mesh.rotation.y = c.a + PI; lean(mesh, c, i);
   }
   // Would a person bump into something solid here? The car itself does not count.
   function solidAt(x, z, y, r, c) {
@@ -119,7 +119,7 @@
   function damage(c, d) { if (c.dead || c.burn > 0) return; if (online()) { send('carDamage', { id: c.id, dmg: d }); return; } c.hp = Math.max(0, c.hp - d); if (c.hp <= 0) ignite(c); }
   function ignite(c) { c.hp = 0; c.burn = C.BURN; if (api.mine === c) toast(TOUCH ? 'THE CAR IS ON FIRE · TAP EXIT!' : 'THE CAR IS ON FIRE · PRESS E TO GET OUT!'); }
   function boom(c) {
-    if (c.dead) return; c.dead = true; c.burn = 0; c.hp = 0; c.vx = c.vz = 0; c.view.body[0].material = c.view.body[1].material = wreck;
+    if (c.dead) return; c.dead = true; c.burn = 0; c.hp = 0; c.vx = c.vz = 0; for (const m of c.view.body) m.material = wreck;
     const p = new T3.Vector3(c.x, c.y + 1, c.z); burst(p, 0xffb13d, 40, 13, 1.1, 8); burst(p, 0x3a3533, 30, 7, 2.2, -2); debris.shatter(p, 0x4a4f54, 26, 6, .4); const d = Math.hypot(me.x - c.x, me.z - c.z); if (d < 60) { shake += 1.6 * (1 - d / 60); noise(.5 * (1 - d / 60), 1.1); }
     const inside = c.seats.slice(), mine = api.mine === c; if (mine) out();
     for (const id of inside) { if (!isBot(id)) continue; const b = botById(id); if (b) stepOut(b, c); }
@@ -223,7 +223,7 @@
   // True while this bot sits in a car, so the walking code leaves it alone.
   function bot(b, dt, d, flee) {
     const c = carOf(b.id);
-    if (c) { if (host()) { if (c.seats[0] === b.id) botDrive(b, c, dt, d); else if (!c.seats[0]) botOut(b, c); } if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.m.rotation.y = c.a + PI; b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
+    if (c) { if (host()) { if (c.seats[0] === b.id) botDrive(b, c, dt, d); else if (!c.seats[0]) botOut(b, c); } if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
     if (b.seated) { b.seated = false; b.m.scale.setScalar(1); shins(b.m, true); if (!host()) b.m.position.y = riverBedHeight(b.m.position.x, b.m.position.z) + .04; }
     if (!host() || duelModeActive || t < 6) return false;
     const p = b.m.position;
@@ -250,19 +250,25 @@
   }
 
   // ---------- shooting from a car ----------
-  // The gunner twists toward the target and climbs half out of the window, gun in both hands.
+  // aim() records where the gun points and holds it; lean() then moves the body, the same way every frame.
   function aim(mesh, yawTo, pitchTo, weapon, kick, dt) {
-    const c = api.cars.find(k => Math.hypot(k.x - mesh.position.x, k.z - mesh.position.z) < 3); if (!c) return;
-    const u = mesh.userData; u.leanAt = ck(); u.lean = Math.min(1, (u.lean || 0) + dt * 4);
-    const k = u.lean * u.lean * (3 - 2 * u.lean), s = Math.sin(c.a), q = Math.cos(c.a), lat = -Math.sin(yawTo) * q + Math.cos(yawTo) * s, out = lat >= 0 ? 1 : -1;
-    // Far enough past the door for the chest and the gun to be outside the car.
-    const off = (out * (c.K.r + .18) - ((mesh.position.x - c.x) * q - (mesh.position.z - c.z) * s)) * k;
-    mesh.position.x += q * off; mesh.position.z -= s * off; mesh.position.y += (.55 - kick * .06) * k;
-    mesh.rotation.y += wrap(yawTo - mesh.rotation.y) * k; mesh.rotation.x = (-.16 + kick * .2) * k;
-    poseWeaponHolder(mesh, weapon, pitchTo, true, kick, dt, 0);
+    const u = mesh.userData; u.gun = { yaw: yawTo, kick, at: ck() }; poseWeaponHolder(mesh, weapon, pitchTo, true, kick, dt, 0);
   }
-  // Called after sit(): settle back into the seat when the shooting stops.
-  function relax(mesh) { const u = mesh.userData; if (ck() - (u.leanAt || -9) > .6) { u.lean = 0; mesh.rotation.x = 0; } }
+  // Each gunner stays at the window on their own side: out past the door from the chest up, legs out of sight
+  // inside. A target on the other side is taken over the roof.
+  function lean(mesh, c, i) {
+    const u = mesh.userData, now = ck(), dt = Math.min(.1, now - (u.leanClock || now)), g = u.gun, on = !!g && now - g.at < .6; u.leanClock = now;
+    u.lean = Math.max(0, Math.min(1, (u.lean || 0) + (on ? dt : -dt) * 3.5)); const legs = u.lean < .05;
+    if (legs === !!u.legsOff) { u.legsOff = !legs; mesh.traverse(n => { if (/^leg_[LR]$/.test(n.name)) n.visible = legs; }); }
+    if (!u.lean) { mesh.rotation.x = 0; u.gunYaw = undefined; u.over = 0; return; }
+    const front = c.a + PI, want = g ? g.yaw : front; u.gunYaw = u.gunYaw === undefined ? want : u.gunYaw + wrap(want - u.gunYaw) * (1 - Math.exp(-dt * 10));
+    const k = u.lean * u.lean * (3 - 2 * u.lean), s = Math.sin(c.a), q = Math.cos(c.a), sideOf = (mesh.position.x - c.x) * q - (mesh.position.z - c.z) * s, out = sideOf >= 0 ? 1 : -1;
+    // The back of a van has no windows: its passengers come up through the roof.
+    const hatch = c.kind === 'van' && i > 1, across = hatch || (-Math.sin(u.gunYaw) * q + Math.cos(u.gunYaw) * s) * out < -.25; u.over = (u.over || 0) + ((across ? 1 : 0) - (u.over || 0)) * (1 - Math.exp(-dt * 6));
+    const off = (out * (c.K.r - .16) * (1 - u.over * .45) - sideOf) * k;
+    mesh.position.x += q * off; mesh.position.z -= s * off; mesh.position.y += (.4 + u.over * (hatch ? .75 : .4) - (g ? g.kick : 0) * .04) * k;
+    mesh.rotation.y = front + wrap(u.gunYaw - front) * k; mesh.rotation.x = (-.1 + (g ? g.kick : 0) * .14) * k;
+  }
 
   // ---------- sound ----------
   let A = null, voices = [], noiseBuf = null;
@@ -313,10 +319,10 @@
 
   function reset() {
     api.mine = null; api.driving = false; struck.clear(); meG.scale.setScalar(1); shins(meG, true);
-    cars.forEach((c, i) => { Object.assign(c, C.fresh(C.CARS[i])); c.y = env.ground(c.x, c.z, 1); c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.snaps = []; c.sim = false; c.sank = 0; c.falling = false; c.view.body[0].material = c.paint; c.view.body[1].material = c.trim; settle(c, true); });
+    cars.forEach((c, i) => { Object.assign(c, C.fresh(C.CARS[i])); c.y = env.ground(c.x, c.z, 1); c.seats = [null, null, null, null]; c.input = { gas: 0, steer: 0, hand: false }; c.snaps = []; c.sim = false; c.sank = 0; c.falling = false; c.view.body.forEach((m, n) => { m.material = c.mats[n]; }); settle(c, true); });
   }
   function net(ev, d) {
-    if (ev === 'carSync') { for (const q of d.cars || []) { const c = cars[q.id]; if (!c) continue; if (q.x !== undefined) { c.x = q.x; c.y = q.y; c.z = q.z; c.a = q.a; } if (q.f !== undefined) c.fuel = q.f; c.hp = q.hp; c.burn = q.burn || 0; if (q.dead) { c.dead = true; c.view.body[0].material = c.view.body[1].material = wreck; } seats(c, q.seats); settle(c, true); } return; }
+    if (ev === 'carSync') { for (const q of d.cars || []) { const c = cars[q.id]; if (!c) continue; if (q.x !== undefined) { c.x = q.x; c.y = q.y; c.z = q.z; c.a = q.a; } if (q.f !== undefined) c.fuel = q.f; c.hp = q.hp; c.burn = q.burn || 0; if (q.dead) { c.dead = true; for (const m of c.view.body) m.material = wreck; } seats(c, q.seats); settle(c, true); } return; }
     const c = cars[d.id]; if (!c) return;
     if (ev === 'carSeats') seats(c, d.seats);
     else if (ev === 'carState') { if (c.seats[0] === myId() || isBot(c.seats[0]) && host()) return; c.sim = false; if (d.f !== undefined) c.fuel = d.f; c.snaps.push({ time: performance.now(), x: d.x, y: d.y, z: d.z, a: d.a, v: d.v, p: d.p || 0, r: d.r || 0 }); if (c.snaps.length > 10) c.snaps.shift(); }
@@ -349,10 +355,10 @@
     aim,
     gunner: b => { const c = carOf(b.id); return !!c && c.seats.indexOf(b.id) > 0; },
     sitMe() {
-      myTag(false); sit(meG, api.mine, api.seat); meG.rotation.set(0, api.driving ? api.mine.a + PI : yaw, 0); anim(meG, 0, 'sit');
+      myTag(false); meG.rotation.set(0, yaw, 0); sit(meG, api.mine, api.seat); if (!api.driving && !meG.userData.lean) meG.rotation.y = yaw; anim(meG, 0, 'sit');
       const since = ck() - (meG.userData.fireAt || -9); if (!api.driving && wi > 0 && (ads || since < 1.2)) aim(meG, yaw, pitch, sid[wi], Math.max(0, 1 - since * 7), 1 / 60);
     },
-    sitNet(p, q, dt) { const c = carOf(p.ref.playerId); if (!c) { shins(p.mesh, true); return false; } const i = c.seats.indexOf(p.ref.playerId); sit(p.mesh, c, i); p.mesh.rotation.y = i ? q.yaw : c.a + PI; anim(p.mesh, 0, 'sit'); if (i) { const since = ck() - (p.mesh.userData.fireAt || -9); if (q.aiming || since < 1.2) aim(p.mesh, q.yaw, q.pitch, q.weaponId, Math.max(0, 1 - since * 7), dt); else poseWeaponHolder(p.mesh, q.weaponId, q.pitch, false, 0, dt, 0); } return true; }
+    sitNet(p, q, dt) { const c = carOf(p.ref.playerId); if (!c) { shins(p.mesh, true); return false; } const i = c.seats.indexOf(p.ref.playerId); sit(p.mesh, c, i); if (i && !p.mesh.userData.lean) p.mesh.rotation.y = q.yaw; anim(p.mesh, 0, 'sit'); if (i) { const since = ck() - (p.mesh.userData.fireAt || -9); if (q.aiming || since < 1.2) aim(p.mesh, q.yaw, q.pitch, q.weaponId, Math.max(0, 1 - since * 7), dt); else poseWeaponHolder(p.mesh, q.weaponId, q.pitch, false, 0, dt, 0); } return true; }
   };
   reset();
 })();

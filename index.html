@@ -1266,7 +1266,9 @@ function syncSkin(g){
   }
   // Secondary motion.
   turn('scarf_tails',-run*.12-air01*.35+Math.sin(c*6.5)*.04,Math.sin(c*7.3+(u.animOffset||0))*(.1+run*.14),Math.sin(c*5.1)*.05);
-  if(n.katana){turn('katana',0,0,Math.sin(phase*2)*.03*run);n.katana.o.visible=true}
+  // Loose tails and the sword would poke through a car's doors.
+  if(n.scarf_tails)n.scarf_tails.o.visible=!u.seated;
+  if(n.katana){turn('katana',0,0,Math.sin(phase*2)*.03*run);n.katana.o.visible=!u.seated}
   const shooting=(u.shootPulse||0)>0;u.shootPulse=Math.max(0,(u.shootPulse||0)-dt*5);
   turn('jaw',dancing?Math.abs(w)*.25-.1:shooting||hit>0?.16:-.22+Math.sin(c*2.2+(u.animOffset||0))*.05,0,0);
   u.swimK=(u.swimK||0)+((swim?(run>.15?1:.25):0)-(u.swimK||0))*(1-Math.exp(-dt*6));
@@ -2775,7 +2777,7 @@ function freeAvatar(g){if(g.userData.pooled&&!botPool.includes(g))botPool.push(g
 function takeAvatar(name){
   const want=botSkinOf(name);let i=botPool.findIndex(g=>g.userData.skinId===want);if(i<0&&botPool.length>12)i=0;
   const g=i<0?bunnyPlayer():botPool.splice(i,1)[0],u=g.userData;u.pooled=true;g.visible=true;g.scale.setScalar(1);g.rotation.set(0,0,0);g.position.set(0,0,0);
-  u.deadAt=0;u.hitT=0;u.poseAt=0;u.dance='';u.hold=null;u.shootPulse=0;u.seated=false;u.animPhase=undefined;g.traverse(n=>{if(/^shin_[LR]$/.test(n.name))n.visible=true});AVATARS.add(g);return g}
+  u.deadAt=0;u.hitT=0;u.poseAt=0;u.dance='';u.hold=null;u.shootPulse=0;u.seated=false;u.animPhase=undefined;u.lean=0;u.legsOff=false;u.gun=null;g.traverse(n=>{if(/^(shin|leg)_[LR]$/.test(n.name))n.visible=true});AVATARS.add(g);return g}
 // Nobody starts the match locked in a house: step out in front of the door.
 function leaveHouse(p){for(const h of houses){if(h.elev||(h.town?Math.abs(p.x-h.x)>h.w/2+.6||Math.abs(p.z-h.z)>h.d/2+.6:Math.hypot(p.x-h.x,p.z-h.z)>4.6*h.scale))continue;const x=h.doorX??h.x,z=h.doorZ??h.z+3.62*h.scale,l=Math.hypot(x-h.x,z-h.z)||1;if(h.town){const v=Math.abs(h.doorCollider.hx)>Math.abs(h.doorCollider.hz);p.x=x+(v?0:Math.sign(x-h.x)*3);p.z=z+(v?Math.sign(z-h.z)*3:0)}else{p.x=x+(x-h.x)/l*3;p.z=z+(z-h.z)/l*3}return}}
 function spawnBots(n,specs=null){tot=window.icNetActive?(window.icNetMatchCapacity||n+1):(n+1);for(let i=0;i<n;i++){const spec=specs&&specs[i],a=spec?0:R()*6.28,d=spec?0:30+Math.sqrt(R())*300,id=spec&&spec.id||('LOCAL_BOT_'+i),name=spec&&spec.name||randomLocalBotName(i),g=takeAvatar(name),weaponId=spec&&Number.isFinite(Number(spec.weaponId))?Number(spec.weaponId):1+(i%7),weaponTier=spec&&Number.isFinite(Number(spec.weaponTier))?Number(spec.weaponTier):1+(i%2);applyRabbitAppearance(g,spec&&spec.appearance,name);botSkin(g,name);setAvatarHeldWeapon(g,weaponId,weaponTier);g.position.set(spec?Number(spec.x||0):Math.cos(a)*d,0,spec?Number(spec.z||0):Math.sin(a)*d);leaveHouse(g.position);const b={type:'bot',id,name,team:spec&&Number.isFinite(Number(spec.team))?Number(spec.team):M.training||M.duel?null:100+Math.floor(i/3),hp:100,cd:2.0+R(),off:R()*6,weaponId,weaponTier,inventory:spec&&spec.inventory?spec.inventory:makeLocalBotInventory(weaponId,weaponTier,i),reactAt:t+1.0+R()*.8,m:g};g.userData.ref=b;scene.add(g);T.push(g);bots.push(b);if(window.BOTS&&!M.training&&!M.duel)BOTS.board(b,i)}}
