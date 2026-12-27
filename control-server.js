@@ -140,7 +140,7 @@ module.exports = function createControl(ctx) {
     } else if (action === 'freeze') { player.frozen = !player.frozen; }
     else if (action === 'god') { player.god = !player.god; }
     else if (action === 'hide') { player.hidden = !player.hidden; }
-    else if (action === 'fly') { player.fly = !player.fly; }
+    else if (action === 'fly') { player.fly = typeof value === 'boolean' ? value : !player.fly; }
     else if (action === 'size') { player.size = num(value, 0.3, 4, 1); }
     else if (action === 'launch') { player.syncUntil = Date.now() + 2500; socket.emit('ctl:launch', {}); return ''; }
     else if (action === 'dance') { socket.emit('ctl:dance', { id: ['groove', ...DANCE_IDS].includes(value) ? value : 'disco' }); return ''; }

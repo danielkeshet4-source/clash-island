@@ -2734,14 +2734,14 @@ function restoreTrees(){debris.clear();felled.clear();BW.reset()}
 function muzzlePoint(F,aim,rx,rz){
   if(F){const m=models[sid[wi]];if(m&&m.fl){vm.updateMatrixWorld(true);const v=m.fl.getWorldPosition(new THREE.Vector3()).project(vmCam);
     if(Number.isFinite(v.x)&&Math.abs(v.x)<1.2&&Math.abs(v.y)<1.2){cam.updateMatrixWorld(true);const ray=new THREE.Vector3(v.x,v.y,.5).unproject(cam).sub(cam.position).normalize();return cam.position.clone().addScaledVector(ray,1.2)}}
-    return new THREE.Vector3(me.x+rx*.24,me.y+1.34,me.z+rz*.24).addScaledVector(aim,.8)}
+    return new THREE.Vector3(me.x+rx*.24,me.y+1.34*(window.icSize?icSize():1),me.z+rz*.24).addScaledVector(aim,.8)}
   const held=meG.userData.heldWeapon;
   if(held){meG.updateMatrixWorld(true);return held.getWorldPosition(new THREE.Vector3()).addScaledVector(aim,.55)}
-  return new THREE.Vector3(me.x+rx*.4,me.y+1.32,me.z+rz*.4).addScaledVector(aim,.45);
+  return new THREE.Vector3(me.x+rx*.4,me.y+1.32*(window.icSize?icSize():1),me.z+rz*.4).addScaledVector(aim,.45);
 }
 // A spark where the bullet lands.
 function impact(p){burst(p,0xfff1a8,6,3.2,.3,7)}
-function fire(){const w=WP[sid[wi]],f=dirF(),F=fpv(),head=new THREE.Vector3(me.x,me.y+1.5,me.z),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+function fire(){const w=WP[sid[wi]],f=dirF(),F=fpv(),head=new THREE.Vector3(me.x,me.y+1.5*(window.icSize?icSize():1),me.z),rx=Math.cos(yaw),rz=-Math.sin(yaw);
   meG.userData.shootPulse=wi>0?1:0;if(wi>0&&!(own[wi]&&sid[wi]===8))meG.userData.fireAt=ck();if(wi===0){swing=1;const h=cast(F?cam.position:head,f,5.5,.3);if(h)hitObj(h.r,h.p,25,true);fireCd=.5;return}if(own[wi]&&sid[wi]===8){fireCd=.3;if(healT>0)return;if(hp>=100){toast('HEALTH IS FULL');return}healT=3.5;toast('USING MEDKIT...');return}if(rlT>0||!own[wi])return;if(mag[wi]<=0){fireCd=.25;if(res[wi]>0||(ammoStock[sid[wi]]||0)>0)reload();else toast('OUT OF AMMO - FIND AMMO');return}mag[wi]--;
   debris.casing(new THREE.Vector3(me.x+rx*.35+f.x*.4,me.y+1.3,me.z+rz*.35+f.z*.4),{x:rx,z:rz});
   // The bullet goes exactly where the crosshair is: rays come from the camera through the middle of the screen.
@@ -3154,14 +3154,14 @@ function camera(dt){
   if(mode==='lobby'){const c=ck();setAvatarHeldWeapon(meG,-1);meG.visible=true;meG.position.set(LB.x,Math.sin(c*1.6)*.025,LB.z);if(!lobbyDrag)lobbyYaw+=dt*.12;meG.rotation.y=lobbyYaw;meG.arm.rotation.z=c-emo<2.6?-2.6+Math.sin(c*11)*.35:Math.sin(c*1.6)*.025;anim(meG,0);capeAnim(meG,0);
     fl.forEach((f,i)=>{const a=c*.15*(i%2?1:-1)+i;f.position.set(Math.cos(a)*f.userData.d,f.userData.h+Math.sin(c+i)*.4,Math.sin(a)*f.userData.d);f.rotation.x=c*.3;f.rotation.y=c*.2});
     cam.position.set(LB.x+2.45,1.85,LB.z-5.7);cam.lookAt(LB.x,1.25,LB.z);return}
-  const f=dirF(),F=fpv(),rx=Math.cos(yaw),rz=-Math.sin(yaw),hy=me.y+1.6,emoting=!F&&ph==='ground'&&danceUntil>ck(),riding=window.DRIVE&&DRIVE.mine,D=riding?(DRIVE.driving?8.2:ads?3.6:6.4):emoting?4.3:ph==='ground'?4:8,sh=emoting||riding&&DRIVE.driving?0:1;
+  const f=dirF(),F=fpv(),rx=Math.cos(yaw),rz=-Math.sin(yaw),bz=window.icSize&&!(window.DRIVE&&DRIVE.mine)?icSize():1,hy=me.y+1.6*bz,emoting=!F&&ph==='ground'&&danceUntil>ck(),riding=window.DRIVE&&DRIVE.mine,D=riding?(DRIVE.driving?8.2:ads?3.6:6.4):emoting?4.3:ph==='ground'?4*bz:8*bz,sh=emoting||riding&&DRIVE.driving?0:bz;
   const tf=F?(ads&&!bm?((WP[sid[wi]]||{}).zoom||55):(mv>1?81:75)):(mv>1?76:70);{const tf2=tf+fovK;if(Math.abs(cam.fov-tf2)>.1){cam.fov+=(tf2-cam.fov)*Math.min(1,14*dt);cam.updateProjectionMatrix()}}
   cameraTarget.set(me.x,hy+(riding?.95:0),me.z);
   if(F)cameraDesired.copy(cameraTarget);
   else cameraDesired.set(me.x-f.x*D+rx*sh,Math.max(riding?me.y+1.2:riverBedHeight(me.x,me.z)+.4,hy-f.y*D+(riding?1.35:.3)),me.z-f.z*D+rz*sh);
   if(!F){resolveCameraObstruction(cameraTarget,cameraDesired);if(!duelModeActive)cameraDesired.y=Math.max(cameraDesired.y,CI.hill(cameraDesired.x,cameraDesired.z)+.45)}
   cam.position.copy(cameraDesired);
-  if(F)cam.lookAt(me.x+f.x*20,hy+f.y*20,me.z+f.z*20);else if(emoting)cam.lookAt(me.x,me.y+1.15,me.z);else cam.lookAt(me.x+f.x*20+rx*sh,hy+f.y*20,me.z+f.z*20+rz*sh);
+  if(F)cam.lookAt(me.x+f.x*20,hy+f.y*20,me.z+f.z*20);else if(emoting)cam.lookAt(me.x,me.y+1.15*bz,me.z);else cam.lookAt(me.x+f.x*20+rx*sh,hy+f.y*20,me.z+f.z*20+rz*sh);
   // On the sky turtle the camera circles the whole ride; look around to choose where to jump.
   if(mode==='play'&&ph==='bus'){const d=27,up=cl(.22-pitch,-.15,1);cam.position.set(bus.position.x+Math.sin(yaw+.9)*Math.cos(up)*d,bus.position.y+4+Math.sin(up)*d,bus.position.z+Math.cos(yaw+.9)*Math.cos(up)*d);cam.lookAt(bus.position.x,bus.position.y+4.5,bus.position.z);meG.visible=false;vmG.visible=false;for(const m of models)m.visible=false}
   cr+=((((K.d?1:0)-(K.a?1:0))*-.02)-cr)*Math.min(1,8*dt);if(F)cam.rotation.z+=cr+(dmgT>0?Math.sin(dmgT*40)*.02:0);if(F&&mv)cam.position.y+=Math.sin(ck()*(mv>1?13:9))*(mv>1?.025:.014);else if(F&&ph==='ground')cam.position.y+=Math.sin(ck()*1.7)*.008;const sk=shake;if(sk>0){shake=Math.max(0,sk-dt*3);cam.position.x+=(R()-.5)*sk*.12;cam.position.y+=(R()-.5)*sk*.12}dip=Math.max(0,dip-dt*2.5);cam.position.y-=dip*.18;meG.visible=!F&&!bus.visible;if(meG.userData.nameTag)meG.userData.nameTag.visible=!emoting;const gid=mode!=='play'||bm||ph!=='ground'&&ph!=='jump'?-1:wi===0?0:own[wi]?sid[wi]:-1;setAvatarHeldWeapon(meG,gid,rar[wi]);if(!F){kick=Math.max(0,kick-dt*.9);swing=Math.max(0,swing-dt*3.5)}meG.position.copy(me);meG.rotation.y=yaw;meG.arm.rotation.z=0;const swimNow=ph==='ground'&&vy<8&&inWater(me);anim(meG,mv,swimNow?'swim':ph);meG.userData.localShootKick=Math.max(0,(meG.userData.localShootKick||0)-dt*9);if(!swimNow&&meG.visible&&gid>=0)poseWeaponHolder(meG,gid,pitch,!!ads,meG.userData.localShootKick,dt,mv);if(swimNow){meG.position.y+=.12+Math.sin(ck()*4)*.045;meG.rotation.x=-.2;}meG.rotation.order='YXZ';const air=ph==='fall'||ph==='glide';lean+=((ph==='fall'?-1.15:air?-.15:0)-lean)*Math.min(1,6*dt);bank+=((air?-((K.d?1:0)-(K.a?1:0))*.35:0)-bank)*Math.min(1,6*dt);meG.rotation.x=lean;meG.rotation.z=bank;meG.scale.y=1-dip*.08;capeAnim(meG,air?2:mv);if(riding)DRIVE.sitMe();

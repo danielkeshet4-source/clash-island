@@ -100,33 +100,56 @@
 
   // ---- movement powers ----
   const flying = () => mode === 'play' && !mine.frozen && (mine.fly || (freeFly && rules.flyAll));
+  // Like creative mode: press jump twice to start or stop flying.
+  let lastJump = 0;
+  const canFly = () => admin || rules.flyAll;
+  function setFly(on) {
+    if (admin) { mine.fly = on; if (!on) freeFly = false; act('fly', { value: on }); }
+    else if (rules.flyAll) freeFly = on;
+    paint();
+  }
+  // Counted on the press itself, not per frame, so a slow phone cannot miss the second press.
+  function jumpTap(e) {
+    if (mode !== 'play' || !canFly() || ph === 'bus' || (window.DRIVE && DRIVE.mine)) return;
+    const now = e.timeStamp;
+    if (now - lastJump < 400) { lastJump = 0; setFly(!flying()); } else lastJump = now;
+  }
+  addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !(e.target && (e.target.tagName === 'INPUT' || panel.contains(e.target)))) jumpTap(e); }, true);
+  document.querySelector('[data-touch="jump"]')?.addEventListener('pointerdown', jumpTap, true);
   const baseUpdate = update;
   update = dt => {
     const playing = mode === 'play';
+    if (playing && flying()) { jp[' '] = 0; sprintEnergy = 13; }
+    // Immortal also covers the damage this browser works out by itself (storm and waves).
+    if (playing && mine.god && hp > 0) hp = 100;
     if (playing && ph === 'ground' && !flying()) {
       if (rules.gravity !== 1) vy += 62 * dt * (1 - rules.gravity);
       if (rules.speed !== 1 && !mine.frozen) moveWithCollision(me, moveVel.x * dt * (rules.speed - 1), moveVel.z * dt * (rules.speed - 1), .5, me.y);
     }
     if (playing && rules.ammo) for (let i = 1; i < 5; i++) if (own[i] && sid[i] >= 1 && sid[i] <= 7) mag[i] = WP[sid[i]].ms;
     baseUpdate(dt);
+    if (playing && mine.god && hp > 0) hp = 100;
   };
+  window.icSize = () => (mode === 'play' ? mine.size * rules.size : 1);
   const baseCamera = camera;
   camera = dt => {
     if (mode === 'play') {
       if (mine.frozen) { if (!frozenAt) frozenAt = me.clone(); me.copy(frozenAt); vy = 0; moveVel.x = moveVel.z = 0; } else frozenAt = null;
       if (flying()) {
-        if (!flyAt) { flyAt = me.clone(); flyAt.y += 2; if (ph !== 'ground') { ph = 'ground'; glider.visible = false; bus.visible = false; } }
-        const f = dirF(), fw = (K.w ? 1 : 0) - (K.s ? 1 : 0), sd = (K.d ? 1 : 0) - (K.a ? 1 : 0), up = (K[' '] ? 1 : 0) - (K.h ? 1 : 0);
+        if (!flyAt) { flyAt = me.clone(); flyAt.y += .6; if (ph !== 'ground') { ph = 'ground'; glider.visible = false; bus.visible = false; } }
+        const f = dirF(), fw = (K.w ? 1 : 0) - (K.s ? 1 : 0), sd = (K.d ? 1 : 0) - (K.a ? 1 : 0), up = (K[' '] ? 1 : 0) - (K.Shift || K.h ? 1 : 0);
         const v = new THREE.Vector3(f.x * fw + Math.cos(yaw) * sd, f.y * fw + up, f.z * fw - Math.sin(yaw) * sd);
-        if (v.lengthSq() > 0) flyAt.addScaledVector(v.normalize(), (K.Shift || sprintActive ? 75 : 38) * (duelModeActive ? .5 : 1) * dt);
-        const edge = duelModeActive ? 32 : 355, r = Math.hypot(flyAt.x, flyAt.z);
+        if (v.lengthSq() > 0) flyAt.addScaledVector(v.normalize(), (sprintActive ? 95 : 42) * (duelModeActive ? .5 : 1) * dt);
+        const edge = duelModeActive ? 32 : 2200, r = Math.hypot(flyAt.x, flyAt.z);
         if (duelModeActive) { flyAt.x = cl(flyAt.x, -edge, edge); flyAt.z = cl(flyAt.z, -edge, edge); } else if (r > edge) { flyAt.x *= edge / r; flyAt.z *= edge / r; }
-        flyAt.y = cl(flyAt.y, gy(flyAt.x, flyAt.z, flyAt.y), duelModeActive ? 22 : 170);
+        flyAt.y = cl(flyAt.y, gy(flyAt.x, flyAt.z, flyAt.y), duelModeActive ? 22 : 400);
         me.copy(flyAt); vy = 0; moveVel.x = moveVel.z = 0;
+        // Flying down into the ground lands, as in creative mode.
+        if (up < 0 && flyAt.y <= gy(flyAt.x, flyAt.z, flyAt.y) + .05) { flyAt = null; setFly(false); }
       } else if (flyAt) { flyAt = null; vy = 0; if (me.y > 12 && !duelModeActive) { ph = 'glide'; glider.visible = true; } }
     }
     baseCamera(dt);
-    const s = mode === 'play' ? mine.size * rules.size : 1; meG.scale.x = meG.scale.z = s; meG.scale.y = mode === 'play' ? meG.scale.y * s : 1;
+    const s = window.icSize(); meG.scale.x = meG.scale.z = s; meG.scale.y = mode === 'play' ? meG.scale.y * s : 1;
   };
   function teleport(p) { if (mode !== 'play') return; me.set(Number(p.x) || 0, Number(p.y) || 0, Number(p.z) || 0); flyAt = flyAt && me.clone(); frozenAt = null; vy = 0; if (ph !== 'ground') { ph = 'ground'; glider.visible = false; bus.visible = false; } }
   function launch() { if (mode !== 'play' || flying() || mine.frozen) return; if (duelModeActive) { vy = 34; me.y += .3; return; } ph = 'glide'; glider.visible = true; bus.visible = false; me.y = Math.min(170, me.y + 110); say(L('עפת לשמיים!', 'UP YOU GO!')); }
@@ -138,17 +161,24 @@
 
   // ---- in-game admin panel ----
   const bar = el('div'); bar.id = 'ctlOpen'; const openB = el('button'), flyB = el('button'); bar.append(openB, flyB);
+  const downB = el('button', '', L('רד', 'DOWN')); bar.append(downB); downB.style.display = 'none';
+  downB.addEventListener('pointerdown', e => { e.preventDefault(); downB.setPointerCapture?.(e.pointerId); K.Shift = 1; });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) downB.addEventListener(type, () => { K.Shift = 0; });
   const panel = el('aside'); panel.id = 'ctlPanel'; panel.hidden = true; document.body.append(bar, panel);
   for (const n of [bar, panel]) for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel', 'keydown']) n.addEventListener(type, e => e.stopPropagation());
   const act = (action, extra) => sock && sock.emit('ctl:act', { action, ...extra }, r => { const err = $('ctlErr'); if (err) err.textContent = (r && r.error) || ''; refresh(); });
-  const toggleFly = () => { if (admin) act('fly'); else if (rules.flyAll) { freeFly = !freeFly; paint(); } };
-  const togglePanel = on => { if (!admin || mode !== 'play') on = false; panel.hidden = !on; if (on) { document.exitPointerLock?.(); K = {}; down = false; build(); refresh(); } };
+  const toggleFly = () => setFly(!flying());
+  const togglePanel = on => { if (!admin || mode !== 'play') on = false; panel.hidden = !on; if (!on && panel.contains(document.activeElement)) document.activeElement.blur(); if (on) { document.exitPointerLock?.(); K = {}; down = false; build(); refresh(); } };
   openB.onclick = () => togglePanel(panel.hidden); flyB.onclick = toggleFly;
   document.addEventListener('keydown', e => {
     if (mode !== 'play' || e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
-    if (e.code === 'KeyO' && admin) togglePanel(panel.hidden);
-    if (e.code === 'KeyL' && (admin || rules.flyAll)) toggleFly();
+    if (e.code === 'KeyL' && canFly()) toggleFly();
   });
+  // 5 opens the panel. Caught first, so for an admin it does not also switch to weapon slot 5.
+  addEventListener('keydown', e => {
+    if ((e.code !== 'Digit5' && e.code !== 'Numpad5') || !admin || mode !== 'play' || (e.target && e.target.tagName === 'INPUT')) return;
+    e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) togglePanel(panel.hidden);
+  }, true);
   let selfBox, listBox;
   const button = (box, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; box.append(b); return b; };
   function build() {
@@ -165,7 +195,7 @@
   function paint() {
     const playing = mode === 'play';
     bar.style.display = playing && (admin || rules.flyAll) ? 'flex' : 'none'; openB.style.display = admin ? '' : 'none';
-    openB.textContent = TOUCH ? L('אדמין', 'ADMIN') : L('אדמין (O)', 'ADMIN (O)'); flyB.textContent = TOUCH ? L('עוף', 'FLY') : L('עוף (L)', 'FLY (L)'); flyB.classList.toggle('on', flying());
+    openB.textContent = TOUCH ? L('אדמין', 'ADMIN') : L('אדמין (5)', 'ADMIN (5)'); flyB.textContent = TOUCH ? L('עוף', 'FLY') : L('עוף (L)', 'FLY (L)'); flyB.classList.toggle('on', flying()); downB.style.display = TOUCH && flying() ? '' : 'none'; downB.textContent = L('רד', 'DOWN');
     if (panel.hidden || !selfBox) return;
     selfBox.textContent = '';
     for (const [id, h, e] of [['fly', 'לעוף', 'Fly'], ['god', 'חסינות', 'God mode'], ['hide', 'רואה ואינו נראה', 'Invisible']]) { const on = mine[id === 'hide' ? 'hidden' : id]; button(selfBox, L(h, e), () => act(id), on ? 'on' : '').setAttribute('aria-pressed', on); }
@@ -203,7 +233,7 @@
     if (sock) return; sock = s;
     s.on('connect', () => hello(true));
     s.on('ctl:settings', d => { for (const k of Object.keys(rules)) if (d && typeof d[k] === typeof rules[k]) rules[k] = d[k]; sky.className = rules.sky; if (!rules.flyAll) freeFly = false; paint(); });
-    s.on('ctl:you', d => { const was = admin; admin = !!(d && d.admin); if (admin && !was) say(L('קיבלת פאנל אדמין! במשחק לחץ O או על הכפתור אדמין', 'You are an admin now! Press O or the ADMIN button in a match')); if (!admin) panel.hidden = true; paint(); });
+    s.on('ctl:you', d => { const was = admin; admin = !!(d && d.admin); if (admin && !was) say(L('קיבלת פאנל אדמין! במשחק לחץ 5. לתעופה לחץ פעמיים על רווח', 'You are an admin now! Press 5 in a match. Press Space twice to fly')); if (!admin) panel.hidden = true; paint(); });
     s.on('ctl:fx', d => { for (const k of Object.keys(mine)) if (d && typeof d[k] === typeof mine[k]) mine[k] = d[k]; if (mine.frozen) toast(L('הוקפאת', 'FROZEN')); paint(); });
     s.on('ctl:say', d => say(String(d && d.message || '')));
     s.on('ctl:gift', list => { for (const g of Array.isArray(list) ? list : []) { if (applyGift(g)) waiting.push(g); s.emit('ctl:giftOk', g.id); } hello(); if (waiting.length && mode === 'play') say(L('קיבלת מתנה! היא מחכה לך בלובי', 'You got a gift! It is waiting in the lobby')); showGifts(); });
