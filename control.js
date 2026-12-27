@@ -28,14 +28,27 @@
 @keyframes ctlShake{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 #ctlOpen{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(150px);display:none;gap:6px;z-index:2147483005}
 #ctlOpen button{background:#7b3fe4;color:#fff;padding:0 14px}#ctlOpen button.on{background:#ffd23f;color:#132238}
-#ctlPanel{position:fixed;top:0;bottom:0;right:0;width:min(400px,100vw);z-index:2147483008;background:#0f3357f2;color:#fff;font:500 15px Rubik,sans-serif;padding:16px;overflow:auto;box-sizing:border-box;overscroll-behavior:contain}
-#ctlPanel[hidden]{display:none}#ctlPanel header{display:flex;justify-content:space-between;align-items:center}
-#ctlPanel h2{font:26px 'Lilita One',Rubik,sans-serif;margin:0}#ctlPanel h3{font-size:16px;font-weight:800;margin:18px 0 8px}
-#ctlPanel .g{display:flex;flex-wrap:wrap;gap:6px}#ctlPanel button{background:#2b6ca8;color:#fff;padding:0 12px}
-#ctlPanel button.on{background:#ffd23f;color:#132238}#ctlPanel button.bad{background:#b8323a}
-#ctlPanel .p{padding:10px 0;border-top:1px solid #ffffff2e}#ctlPanel .p b{display:block;margin-bottom:6px;overflow-wrap:anywhere}
-#ctlPanel form{display:flex;gap:6px}#ctlPanel input{flex:1;min-width:0;font:500 16px Rubik,sans-serif;border:0;border-radius:10px;padding:0 12px}
-#ctlErr{color:#ffd0d0;min-height:20px;margin:6px 0 0}
+#ctlPanel{position:fixed;top:10px;bottom:10px;right:10px;width:min(420px,calc(100vw - 20px));z-index:2147483008;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;color:#eef4ff;font:500 14px Rubik,sans-serif;background:linear-gradient(165deg,#141d3df5,#0b1128f5);border:1px solid #8f7bff55;border-radius:18px;box-shadow:0 24px 70px #000a;animation:ctlIn .18s ease-out}
+#ctlPanel[hidden]{display:none}@keyframes ctlIn{from{opacity:0;transform:translateX(24px)}}
+#ctlPanel header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;background:linear-gradient(100deg,#6d35d9,#2866c9)}
+#ctlPanel h2{font:24px 'Lilita One',Rubik,sans-serif;margin:0;letter-spacing:.5px}#ctlPanel header small{display:block;font-weight:500;opacity:.85}
+#ctlPanel button{font:700 14px Rubik,sans-serif;background:#ffffff14;color:#eef4ff;border:1px solid #ffffff1f;border-radius:10px;padding:0 12px;min-height:40px;cursor:pointer;transition:background .12s,transform .06s}
+#ctlPanel button:hover{background:#ffffff2b}#ctlPanel button:active{transform:scale(.97)}#ctlPanel button:focus-visible{outline:2px solid #ffd23f;outline-offset:1px}
+#ctlPanel button.on{background:#ffd23f;border-color:#ffd23f;color:#132238}#ctlPanel button.bad{background:#b8323a55;border-color:#ff6b7566}#ctlPanel button.bad:hover,#ctlPanel button.sure{background:#d23b45;color:#fff}
+#ctlPanel nav{display:flex;gap:4px;padding:10px 12px 0}#ctlPanel nav button{flex:1;border-radius:10px 10px 0 0;border-bottom:3px solid transparent}#ctlPanel nav button.on{background:#ffffff1f;color:#fff;border-color:transparent;border-bottom-color:#ffd23f}
+#ctlPanel .body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 14px 16px;border-top:1px solid #ffffff22}
+#ctlPanel h3{font-size:12px;font-weight:800;letter-spacing:1px;color:#9fb4e8;margin:16px 0 8px}
+#ctlPanel .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}#ctlPanel .g.three{grid-template-columns:1fr 1fr 1fr}
+#ctlPanel .sw{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-bottom:6px;min-height:52px;text-align:start}
+#ctlPanel .sw small{display:block;font-weight:500;color:#9fb4e8}#ctlPanel .sw i{flex:none;width:42px;height:24px;border-radius:12px;background:#0006;position:relative;direction:ltr}
+#ctlPanel .sw i::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#cfd8ee;transition:left .15s}
+#ctlPanel .sw.on{background:#2f7d5a55;border-color:#4fe09a88;color:#fff}#ctlPanel .sw.on i{background:#34c77b}#ctlPanel .sw.on i::after{left:21px;background:#fff}
+#ctlPanel .row{display:flex;justify-content:space-between;font-weight:800}#ctlPanel input[type=range]{width:100%;accent-color:#ffd23f;height:32px;margin:0 0 6px}
+#ctlPanel form{display:flex;gap:6px}#ctlPanel input:not([type=range]){flex:1;width:100%;min-width:0;min-height:40px;box-sizing:border-box;font:500 16px Rubik,sans-serif;border:1px solid #ffffff2b;border-radius:10px;background:#0006;color:#fff;padding:0 12px}
+#ctlPanel .p{background:#ffffff0d;border-radius:12px;padding:10px;margin-top:8px}#ctlPanel .p b{overflow-wrap:anywhere}
+#ctlPanel .hp{height:6px;border-radius:3px;background:#0007;margin:6px 0 8px;overflow:hidden}#ctlPanel .hp span{display:block;height:100%;background:#34c77b}
+#ctlPanel .none{color:#9fb4e8;text-align:center;margin:24px 0}#ctlErr{color:#ffb3b3;margin:0;padding:0 16px}#ctlErr:not(:empty){padding:8px 16px;background:#b8323a44}
+@media(prefers-reduced-motion:reduce){#ctlPanel{animation:none}}
 @media(max-width:900px){#ctlOpen{transform:none;left:calc(8px + env(safe-area-inset-left,0px));top:calc(54px + env(safe-area-inset-top,0px))}}
 @media(max-width:600px){#ctlOpen{top:calc(138px + env(safe-area-inset-top,0px));flex-direction:column}}
 @media(prefers-reduced-motion:reduce){#ctlSky.disco,.ctlBox{animation:none}}`;
@@ -124,7 +137,9 @@
     if (playing && mine.god && hp > 0) hp = 100;
     if (playing && ph === 'ground' && !flying()) {
       if (rules.gravity !== 1) vy += 62 * dt * (1 - rules.gravity);
-      if (rules.speed !== 1 && !mine.frozen) moveWithCollision(me, moveVel.x * dt * (rules.speed - 1), moveVel.z * dt * (rules.speed - 1), .5, me.y);
+      const sp = rules.speed * (admin ? boost.speed : 1);
+      if (sp !== 1 && !mine.frozen && !(window.DRIVE && DRIVE.mine)) moveWithCollision(me, moveVel.x * dt * (sp - 1), moveVel.z * dt * (sp - 1), .5, me.y);
+      if (admin && boost.jump && vy > 0 && !me.stuck) vy += 37 * dt;
     }
     if (playing && rules.ammo) for (let i = 1; i < 5; i++) if (own[i] && sid[i] >= 1 && sid[i] <= 7) mag[i] = WP[sid[i]].ms;
     baseUpdate(dt);
@@ -174,49 +189,128 @@
     if (mode !== 'play' || e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
     if (e.code === 'KeyL' && canFly()) toggleFly();
   });
-  // 5 opens the panel. Caught first, so for an admin it does not also switch to weapon slot 5.
+  // 6 opens the panel, Esc closes it. Caught first, so Esc does not also open the settings.
   addEventListener('keydown', e => {
-    if ((e.code !== 'Digit5' && e.code !== 'Numpad5') || !admin || mode !== 'play' || (e.target && e.target.tagName === 'INPUT')) return;
+    if (mode !== 'play') return;
+    if (e.code === 'Escape' && !panel.hidden) { e.stopImmediatePropagation(); e.preventDefault(); togglePanel(false); return; }
+    if ((e.code !== 'Digit6' && e.code !== 'Numpad6') || !admin || (e.target && e.target.tagName === 'INPUT')) return;
     e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) togglePanel(panel.hidden);
   }, true);
-  let selfBox, listBox;
-  const button = (box, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; box.append(b); return b; };
+  // Powers that only this browser needs to know about.
+  const boost = { speed: 1, jump: false };
+  let tab = 'me', painters = [], listBox = null, search = '', listKey = '';
+  const open = new Set();
+  const button = (box, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; if (fn) b.onclick = fn; box.append(b); return b; };
+  // A button that asks for a second press before doing something that cannot be undone.
+  function careful(box, label, fn) {
+    let timer = 0;
+    const b = button(box, label, () => {
+      if (!timer) { b.textContent = L('בטוח? לחץ שוב', 'Sure? Press again'); b.classList.add('sure'); timer = setTimeout(reset, 2500); }
+      else { reset(); fn(); }
+    }, 'bad');
+    const reset = () => { clearTimeout(timer); timer = 0; b.textContent = label; b.classList.remove('sure'); };
+    return b;
+  }
+  const grid = (box, cls = '') => { const g = el('div', 'g ' + cls); box.append(g); return g; };
+  const title = (box, h, e) => box.append(el('h3', '', L(h, e)));
+  function toggle(box, name, hint, isOn, press) {
+    const b = button(box, '', press, 'sw'), words = el('span', '', name); words.append(el('small', '', hint)); b.append(words, el('i'));
+    painters.push(() => { const on = !!isOn(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  }
+  function slider(box, name, min, max, step, read, write) {
+    const row = el('div', 'row'), out = el('span'), input = el('input'); row.append(el('span', '', name), out);
+    Object.assign(input, { type: 'range', min, max, step }); input.setAttribute('aria-label', name);
+    const show = () => { out.textContent = 'x' + Number(input.value).toFixed(1); };
+    input.oninput = show; input.onchange = () => write(Number(input.value)); box.append(row, input);
+    painters.push(() => { if (document.activeElement !== input) { input.value = read(); show(); } });
+  }
+  // The server is told first, so it accepts the long jump.
+  function warp(x, z) {
+    if (mode !== 'play' || duelModeActive) return;
+    if (window.DRIVE && DRIVE.mine) return toast(L('צא קודם מהרכב', 'Leave the car first'));
+    sock.emit('ctl:act', { action: 'warp' }, r => {
+      if (!r || !r.ok) { const err = $('ctlErr'); if (err) err.textContent = (r && r.error) || ''; return; }
+      if (typeof BW !== 'undefined' && BW.jump) BW.jump(x, z);
+      teleport({ x, z, y: gy(x, z, 380) + .5 });
+    });
+  }
+  function meTab(box) {
+    title(box, 'כוחות', 'POWERS');
+    toggle(box, L('תעופה', 'Fly'), L('פעמיים רווח', 'Press Space twice'), () => flying(), () => setFly(!flying()));
+    toggle(box, L('חסינות', 'God mode'), L('שום דבר לא פוגע בך', 'Nothing can hurt you'), () => mine.god, () => act('god'));
+    toggle(box, L('בלתי נראה', 'Invisible'), L('אחרים לא רואים אותך', 'Others cannot see you'), () => mine.hidden, () => act('hide'));
+    toggle(box, L('קפיצת על', 'Super jump'), L('קופצים גבוה פי שניים וחצי', 'Jump much higher'), () => boost.jump, () => { boost.jump = !boost.jump; paint(); });
+    title(box, 'גוף ותנועה', 'BODY AND MOVEMENT');
+    slider(box, L('גובה', 'Height'), .4, 2.5, .1, () => mine.size, v => act('size', { value: v }));
+    const sizes = grid(box, 'three');
+    for (const [v, h, e] of [[.4, 'קטנטן', 'Tiny'], [1, 'רגיל', 'Normal'], [2.5, 'ענק', 'Giant']]) { const b = button(sizes, L(h, e), () => act('size', { value: v })); painters.push(() => b.classList.toggle('on', mine.size === v)); }
+    slider(box, L('מהירות ריצה', 'Run speed'), 1, 3, .5, () => boost.speed, v => { boost.speed = v; });
+    title(box, 'ציוד', 'SUPPLIES');
+    const g = grid(box); button(g, L('ציוד מלא', 'Full gear'), () => act('gear')); button(g, L('רפא אותי', 'Heal me'), () => act('heal'));
+    if (duelModeActive || !window.BIG) return;
+    title(box, 'קפוץ למקום', 'TELEPORT');
+    const places = grid(box);
+    button(places, L('לסימון במפה', 'To my map marker'), () => marker ? warp(marker.x, marker.z) : toast(L('סמן קודם נקודה במפה (M)', 'Mark a spot on the map first (M)')));
+    button(places, L('מרכז העיר', 'City centre'), () => warp(0, 200));
+    button(places, L('פארק הגבעה', 'Hill park'), () => warp(BIG.PARK.x, BIG.PARK.z));
+    button(places, L('חוף הים', 'Beach'), () => { const p = BIG.beaches[Math.floor(Math.random() * BIG.beaches.length)]; warp(p.x, p.z); });
+    for (const v of BIG.villages) button(places, he() ? v.name : v.en, () => warp(v.x, v.z));
+  }
+  function matchTab(box) {
+    const room = (id, value) => act(id, { scope: 'room', value });
+    title(box, 'כיף לכולם', 'FUN FOR EVERYONE');
+    const fun = grid(box);
+    for (const [id, h, e] of [['loot', 'מטר ציוד', 'Loot rain'], ['fireworks', 'זיקוקים', 'Fireworks'], ['dance', 'כולם רוקדים', 'Everyone dance'], ['launch', 'שגר את כולם', 'Launch everyone']]) button(fun, L(h, e), () => room(id));
+    title(box, 'ניהול', 'MANAGE');
+    const g = grid(box); button(g, L('רפא את כולם', 'Heal everyone'), () => room('heal')); careful(g, L('חסל את הבוטים', 'Remove bots'), () => room('bots'));
+    title(box, 'הודעה לכולם', 'MESSAGE TO EVERYONE');
+    const form = el('form'), input = el('input'); input.maxLength = 160; input.setAttribute('aria-label', L('הודעה לכולם', 'Message to everyone')); input.placeholder = L('כתוב כאן', 'Type here');
+    form.append(input); button(form, L('שלח', 'Send')).type = 'submit'; form.onsubmit = e => { e.preventDefault(); if (input.value.trim()) room('message', input.value); input.value = ''; }; box.append(form);
+  }
+  function playersTab(box) {
+    const input = el('input'); input.placeholder = L('חפש שחקן', 'Find a player'); input.setAttribute('aria-label', input.placeholder); input.value = search; input.style.marginTop = '14px';
+    input.oninput = () => { search = input.value; listKey = ''; refresh(); };
+    listBox = el('div'); box.append(input, listBox); listKey = '';
+  }
+  function playerCard(p) {
+    const card = el('div', 'p'), top = el('div', 'row'), bar = el('div', 'hp'), fill = el('span');
+    top.append(el('b', '', p.name), el('span', '', p.alive ? p.hp + ' HP' : L('הודח', 'out'))); fill.style.width = (p.alive ? cl(p.hp, 0, 100) : 0) + '%'; bar.append(fill); card.append(top, bar);
+    const to = (a, value) => () => act(a, { uid: p.uid, value }), quick = grid(card, 'three');
+    button(quick, L('קפוץ אליו', 'Go to'), to('goto')); button(quick, L('הבא אליי', 'Bring'), to('bring'));
+    button(quick, open.has(p.uid) ? L('פחות', 'Less') : L('עוד', 'More'), () => { open.has(p.uid) ? open.delete(p.uid) : open.add(p.uid); listKey = ''; refresh(); });
+    if (!open.has(p.uid)) return card;
+    const more = grid(card, 'three'); more.style.marginTop = '8px';
+    button(more, L('רפא', 'Heal'), to('heal')); button(more, p.frozen ? L('הפשר', 'Unfreeze') : L('הקפא', 'Freeze'), to('freeze'), p.frozen ? 'on' : ''); button(more, L('ציוד', 'Gear'), to('gear'));
+    button(more, L('שגר', 'Launch'), to('launch')); button(more, L('הרקד', 'Dance'), to('dance', 'disco')); button(more, L('ענק', 'Giant'), to('size', 2.5));
+    button(more, L('קטנטן', 'Tiny'), to('size', .4)); button(more, L('גודל רגיל', 'Normal size'), to('size', 1));
+    careful(more, L('הדח', 'Eliminate'), to('kill')); careful(more, L('העף מהמשחק', 'Kick'), to('kick', L('הוצאת מהמשחק על ידי אדמין', 'An admin removed you')));
+    return card;
+  }
   function build() {
-    panel.textContent = ''; panel.dir = he() ? 'rtl' : 'ltr';
-    const head = el('header'); head.append(el('h2', '', L('פאנל אדמין', 'ADMIN PANEL'))); button(head, L('סגור', 'Close'), () => togglePanel(false)); panel.append(head);
-    const err = el('p'); err.id = 'ctlErr'; err.setAttribute('role', 'alert'); panel.append(err);
-    panel.append(el('h3', '', L('הכוחות שלי', 'My powers'))); selfBox = el('div', 'g'); panel.append(selfBox);
-    panel.append(el('h3', '', L('כל המשחק', 'Whole match'))); const all = el('div', 'g'); panel.append(all);
-    for (const [id, h, e] of [['loot', 'מטר ציוד', 'Loot rain'], ['fireworks', 'זיקוקים', 'Fireworks'], ['dance', 'כולם רוקדים', 'Everyone dance'], ['launch', 'שגר את כולם', 'Launch everyone'], ['heal', 'רפא את כולם', 'Heal everyone'], ['bots', 'חסל את הבוטים', 'Remove bots']]) button(all, L(h, e), () => act(id, { scope: 'room' }));
-    const form = el('form'), input = el('input'); form.style.marginTop = '8px'; input.maxLength = 160; input.setAttribute('aria-label', L('הודעה לכולם', 'Message to everyone')); input.placeholder = L('הודעה לכולם', 'Message to everyone');
-    form.append(input); button(form, L('שלח', 'Send'), null).type = 'submit'; form.onsubmit = e => { e.preventDefault(); act('message', { scope: 'room', value: input.value }); input.value = ''; }; panel.append(form);
-    panel.append(el('h3', '', L('שחקנים', 'Players'))); listBox = el('div'); panel.append(listBox); paint();
+    panel.textContent = ''; panel.dir = he() ? 'rtl' : 'ltr'; painters = []; listBox = null;
+    const head = el('header'), name = el('div'); name.append(el('h2', '', L('פאנל אדמין', 'ADMIN PANEL')), el('small', '', L('מקש 6 או Esc לסגירה', 'Press 6 or Esc to close')));
+    head.append(name); button(head, L('סגור', 'Close'), () => togglePanel(false));
+    const nav = el('nav'), body = el('div', 'body'), err = el('p'); err.id = 'ctlErr'; err.setAttribute('role', 'alert');
+    for (const [id, h, e] of [['me', 'אני', 'Me'], ['match', 'כל המשחק', 'Match'], ['players', 'שחקנים', 'Players']])
+      button(nav, L(h, e), () => { tab = id; build(); refresh(); }, tab === id ? 'on' : '');
+    panel.append(head, nav, err, body);
+    ({ me: meTab, match: matchTab, players: playersTab })[tab](body); paint();
   }
   function paint() {
     const playing = mode === 'play';
     bar.style.display = playing && (admin || rules.flyAll) ? 'flex' : 'none'; openB.style.display = admin ? '' : 'none';
-    openB.textContent = TOUCH ? L('אדמין', 'ADMIN') : L('אדמין (5)', 'ADMIN (5)'); flyB.textContent = TOUCH ? L('עוף', 'FLY') : L('עוף (L)', 'FLY (L)'); flyB.classList.toggle('on', flying()); downB.style.display = TOUCH && flying() ? '' : 'none'; downB.textContent = L('רד', 'DOWN');
-    if (panel.hidden || !selfBox) return;
-    selfBox.textContent = '';
-    for (const [id, h, e] of [['fly', 'לעוף', 'Fly'], ['god', 'חסינות', 'God mode'], ['hide', 'רואה ואינו נראה', 'Invisible']]) { const on = mine[id === 'hide' ? 'hidden' : id]; button(selfBox, L(h, e), () => act(id), on ? 'on' : '').setAttribute('aria-pressed', on); }
-    for (const [s, h, e] of [[.4, 'קטנטן', 'Tiny'], [1, 'רגיל', 'Normal'], [2.5, 'ענק', 'Giant']]) button(selfBox, L(h, e), () => act('size', { value: s }), mine.size === s ? 'on' : '');
-    button(selfBox, L('ציוד מלא', 'Full gear'), () => act('gear')); button(selfBox, L('רפא אותי', 'Heal me'), () => act('heal'));
+    openB.textContent = TOUCH ? L('אדמין', 'ADMIN') : L('אדמין (6)', 'ADMIN (6)'); flyB.textContent = TOUCH ? L('עוף', 'FLY') : L('עוף (L)', 'FLY (L)'); flyB.classList.toggle('on', flying()); downB.style.display = TOUCH && flying() ? '' : 'none'; downB.textContent = L('רד', 'DOWN');
+    if (!panel.hidden) for (const f of painters) f();
   }
   function refresh() {
-    if (panel.hidden || !sock) return;
+    if (panel.hidden || !sock || tab !== 'players' || !listBox) return;
     sock.emit('ctl:act', { action: 'roster' }, r => {
-      if (!r || !r.ok || panel.hidden) return;
-      const others = r.players.filter(p => p.uid && p.uid !== r.me), key = JSON.stringify(others.map(p => [p.uid, p.name, p.hp, p.alive, p.frozen]));
-      if (listBox.dataset.key === key) return; listBox.dataset.key = key; listBox.textContent = '';
-      if (!others.length) listBox.append(el('p', '', L('אין כאן עוד שחקנים אמיתיים, רק בוטים.', 'Only bots here right now.')));
-      for (const p of others) {
-        const row = el('div', 'p'), g = el('div', 'g'); row.append(el('b', '', p.name + (p.alive ? ' ' + p.hp + ' HP' : L(' (הודח)', ' (out)'))), g);
-        const to = (a, value) => () => act(a, { uid: p.uid, value });
-        button(g, L('קפוץ אליו', 'Go to'), to('goto')); button(g, L('הבא אליי', 'Bring'), to('bring')); button(g, L('רפא', 'Heal'), to('heal')); button(g, p.frozen ? L('הפשר', 'Unfreeze') : L('הקפא', 'Freeze'), to('freeze'), p.frozen ? 'on' : '');
-        button(g, L('שגר', 'Launch'), to('launch')); button(g, L('הרקד', 'Dance'), to('dance', 'disco')); button(g, L('ענק', 'Giant'), to('size', 2.5)); button(g, L('קטנטן', 'Tiny'), to('size', .4)); button(g, L('רגיל', 'Normal'), to('size', 1)); button(g, L('ציוד', 'Gear'), to('gear'));
-        button(g, L('הדח', 'Eliminate'), to('kill'), 'bad'); button(g, L('העף מהמשחק', 'Kick'), to('kick', L('הוצאת מהמשחק על ידי אדמין', 'An admin removed you')), 'bad');
-        listBox.append(row);
-      }
+      if (!r || !r.ok || panel.hidden || !listBox) return;
+      const others = r.players.filter(p => p.uid && p.uid !== r.me), found = others.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()));
+      const key = JSON.stringify([others.length, found.map(p => [p.uid, p.name, p.hp, p.alive, p.frozen, open.has(p.uid)])]);
+      if (listKey === key) return; listKey = key; listBox.textContent = '';
+      if (!found.length) listBox.append(el('p', 'none', others.length ? L('לא נמצא שחקן בשם הזה', 'No player by that name') : L('אין כאן עוד שחקנים אמיתיים, רק בוטים', 'Only bots here right now')));
+      for (const p of found) listBox.append(playerCard(p));
     });
   }
 
@@ -233,14 +327,14 @@
     if (sock) return; sock = s;
     s.on('connect', () => hello(true));
     s.on('ctl:settings', d => { for (const k of Object.keys(rules)) if (d && typeof d[k] === typeof rules[k]) rules[k] = d[k]; sky.className = rules.sky; if (!rules.flyAll) freeFly = false; paint(); });
-    s.on('ctl:you', d => { const was = admin; admin = !!(d && d.admin); if (admin && !was) say(L('קיבלת פאנל אדמין! במשחק לחץ 5. לתעופה לחץ פעמיים על רווח', 'You are an admin now! Press 5 in a match. Press Space twice to fly')); if (!admin) panel.hidden = true; paint(); });
+    s.on('ctl:you', d => { const was = admin; admin = !!(d && d.admin); if (admin && !was) say(L('קיבלת פאנל אדמין! במשחק לחץ 6. לתעופה לחץ פעמיים על רווח', 'You are an admin now! Press 6 in a match. Press Space twice to fly')); if (!admin) panel.hidden = true; paint(); });
     s.on('ctl:fx', d => { for (const k of Object.keys(mine)) if (d && typeof d[k] === typeof mine[k]) mine[k] = d[k]; if (mine.frozen) toast(L('הוקפאת', 'FROZEN')); paint(); });
     s.on('ctl:say', d => say(String(d && d.message || '')));
     s.on('ctl:gift', list => { for (const g of Array.isArray(list) ? list : []) { if (applyGift(g)) waiting.push(g); s.emit('ctl:giftOk', g.id); } hello(); if (waiting.length && mode === 'play') say(L('קיבלת מתנה! היא מחכה לך בלובי', 'You got a gift! It is waiting in the lobby')); showGifts(); });
     s.on('ctl:kick', d => { $('matchWaitScreen').classList.remove('show'); if (mode !== 'lobby') $('quickExit').onclick(); togglePanel(false); cover(d && d.soft ? L('המשחק הסתיים', 'MATCH ENDED') : L('הוצאת מהמשחק', 'YOU WERE REMOVED'), String(d && d.message || ''), L('חזרה ללובי', 'BACK TO LOBBY')); });
     s.on('ctl:launch', launch); s.on('ctl:teleport', teleport); s.on('ctl:fireworks', fireworks); s.on('ctl:gear', gear);
     s.on('ctl:dance', d => { if (mode === 'play') { activeDance = d.id; danceUntil = ck() + 7; } });
-    s.on('matchStarted', () => { Object.assign(mine, { frozen: false, god: false, hidden: false, fly: false, size: 1 }); freeFly = false; flyAt = frozenAt = null; for (const m of MD) m.fs = Math.max(.0001, rules.storm); paint(); });
+    s.on('matchStarted', () => { Object.assign(mine, { frozen: false, god: false, hidden: false, fly: false, size: 1 }); freeFly = false; flyAt = frozenAt = null; boost.speed = 1; boost.jump = false; for (const m of MD) m.fs = Math.max(.0001, rules.storm); paint(); });
   };
   if (window.icConnect) window.icConnect();
   setInterval(() => { hello(); const now = mode === 'play'; if (now !== inMatch) { inMatch = now; if (!now) { panel.hidden = true; } paint(); } showGifts(); refresh(); }, 1000);
