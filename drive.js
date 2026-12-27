@@ -102,8 +102,10 @@
   function drop(id) { const c = carOf(id); if (!c) return null; const i = c.seats.indexOf(id); c.seats[i] = null; if (i === 0) c.input = { gas: 0, steer: 0, hand: false }; return c; }
   function out() {
     const c = api.mine; if (!c) return; api.mine = null; api.driving = false; left = performance.now();
-    const p = spot(c), swim = env.depth(c.x, c.y, c.z) > 1; me.set(p.x, p.y !== undefined ? p.y : swim ? Math.max(c.y, waterTop(me) - 1.15) : Math.max(c.y, gy(p.x, p.z, c.y + .6)), p.z); vy = 0; moveVel.x = c.vx * .3; moveVel.z = c.vz * .3; meG.scale.setScalar(1); shins(meG, true); meG.rotation.set(0, yaw, 0);
+    const p = spot(c), swim = env.depth(c.x, c.y, c.z) > 1; me.set(p.x, p.y !== undefined ? p.y : swim ? Math.max(c.y, waterTop(me) - 1.15) : Math.max(c.y, gy(p.x, p.z, c.y + .6)), p.z); vy = 0; moveVel.x = c.vx * .3; moveVel.z = c.vz * .3; meG.scale.setScalar(1); shins(meG, true); myTag(true); meG.rotation.set(0, yaw, 0);
   }
+  // Your own name plate would float right in front of the road.
+  const myTag = on => { if (meG.userData.nameTag) meG.userData.nameTag.visible = on; };
   let left = -9999, look = 0, lastYaw = 0, lastA = 0;
   function exit() {
     if (!api.mine || mode !== 'play') return false; if (inventoryOpen) return false;
@@ -310,13 +312,13 @@
     if (jp.e && !eLock && !best.off) { eLock = true; K.e = 0; jp.e = 0; enter(best, myId()); }
   }
   // The match is over or left: stand up before the lobby shows the character again.
-  function quit() { api.mine = null; api.driving = false; meG.scale.setScalar(1); shins(meG, true); hud.style.display = 'none'; }
+  function quit() { api.mine = null; api.driving = false; meG.scale.setScalar(1); shins(meG, true); myTag(true); hud.style.display = 'none'; }
   const api = window.DRIVE = {
     quit,
     cars, mine: null, driving: false, seat: 0, reset, tick, hint, exit, bot, net, roads,
     ride(dt, pad) { padNow = pad; },
     shot: (c, d) => damage(c, d * .6),
-    sitMe() { sit(meG, api.mine, api.seat); meG.rotation.set(0, api.driving ? api.mine.a + PI : yaw, 0); anim(meG, 0, 'sit'); },
+    sitMe() { myTag(false); sit(meG, api.mine, api.seat); meG.rotation.set(0, api.driving ? api.mine.a + PI : yaw, 0); anim(meG, 0, 'sit'); },
     sitNet(p, q, dt) { const c = carOf(p.ref.playerId); if (!c) { shins(p.mesh, true); return false; } const i = c.seats.indexOf(p.ref.playerId); sit(p.mesh, c, i); p.mesh.rotation.y = i ? q.yaw : c.a + PI; anim(p.mesh, 0, 'sit'); if (i) poseWeaponHolder(p.mesh, q.weaponId, q.pitch, !!q.aiming, 0, dt, 0); return true; }
   };
   reset();
