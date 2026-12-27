@@ -67,7 +67,7 @@
   function sit(mesh, c, i) {
     shins(mesh, false);
     const [x, z] = C.seat(c, i), y = seatHeight(c, i);
-    mesh.position.set(x, c.y + y, z); mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(.74);
+    mesh.position.set(x, c.y + y, z); mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(.74); relax(mesh);
   }
   // Would a person bump into something solid here? The car itself does not count.
   function solidAt(x, z, y, r, c) {
@@ -92,7 +92,9 @@
   }
   function enter(c, id) {
     if (online()) { send('carEnter', isBot(id) ? { id: c.id, bot: id } : { id: c.id }); return; }
-    if (c.seats[0]) return; c.seats[0] = id; if (id === 'ME') boarded(c, 0);
+    const i = c.seats.indexOf(null), side = who => who === 'ME' ? 'ME' : (botById(who) || {}).team;
+    // Only squad mates share a car.
+    if (i < 0 || c.seats.some(s => s && side(s) !== side(id))) return; c.seats[i] = id; if (id === 'ME') boarded(c, i);
   }
   function boarded(c, i) {
     const was = api.mine; api.mine = c; api.driving = i === 0; api.seat = i; c.sim = i === 0 || c.sim && was === c; bm = false; ads = false; healT = 0; danceUntil = 0; look = 0; if (was !== c) yaw = c.a + PI;
@@ -197,6 +199,8 @@
   function botOut(b, c) { stepOut(b, c); drop(b.id); if (online()) send('carExit', { bot: b.id }); }
   function botDrive(b, c, dt, d) {
     b.rideT = (b.rideT || 0) + dt;
+    // Wait a moment for squad mates who are on their way in.
+    if (b.rideT < 7 && !c.dead && !c.burn && c.seats.includes(null) && bots.some(o => o !== b && b.team != null && o.team === b.team && !o.dead && !o.air && !carOf(o.id) && Math.hypot(o.m.position.x - c.x, o.m.position.z - c.z) < 30)) { c.input = { gas: 0, steer: 0, hand: true }; return; }
     const flee = Math.hypot(c.x, c.z) > safeReach() - 20;
     if (c.dead || c.burn > 0 || c.hp < c.K.hp * .22 || c.sank > 1 || c.fuel <= 0) { botOut(b, c); return; }
     // Drivers come close, or drive past; they stop to fight when someone is right there or shoots at the car.
@@ -219,12 +223,21 @@
   // True while this bot sits in a car, so the walking code leaves it alone.
   function bot(b, dt, d, flee) {
     const c = carOf(b.id);
-    if (c) { if (host()) botDrive(b, c, dt, d); if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.m.rotation.y = c.a + PI; b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
+    if (c) { if (host()) { if (c.seats[0] === b.id) botDrive(b, c, dt, d); else if (!c.seats[0]) botOut(b, c); } if (!c.seats.includes(b.id)) return true; sit(b.m, c, c.seats.indexOf(b.id)); b.m.rotation.y = c.a + PI; b.wet = false; anim(b.m, 0, 'sit'); b.seated = true; return true; }
     if (b.seated) { b.seated = false; b.m.scale.setScalar(1); shins(b.m, true); if (!host()) b.m.position.y = riverBedHeight(b.m.position.x, b.m.position.z) + .04; }
     if (!host() || duelModeActive || t < 6) return false;
+    const p = b.m.position;
+    // Squad members ride with their leader instead of looking for a car of their own.
+    const lead = squadLead(b);
+    if (lead !== b) {
+      const ride = carOf(lead.id);
+      if (!ride || ride.dead || ride.burn > 0 || !ride.seats.includes(null) || Math.hypot(ride.x - p.x, ride.z - p.z) > 60 || Math.abs(ride.v) > 4) { b.carGoal = null; return false; }
+      b.carGoal = ride; if (Math.hypot(ride.x - p.x, ride.z - p.z) < ride.K.half + 1.8) { b.carGoal = null; b.rideT = 0; b.path = null; enter(ride, b.id); }
+      return false;
+    }
     if (b.carCd === undefined) b.carCd = R() * 5;
     b.carCd -= dt; if (b.carCd > 0 || d < 30) { if (d < 24) b.carGoal = null; return false; }
-    const p = b.m.position; let g = b.carGoal;
+    let g = b.carGoal;
     if (!g || g.seats[0] || g.dead || g.burn > 0) {
       b.carGoal = g = null; b.carCd = 1 + R(); if (cars.filter(k => isBot(k.seats[0])).length + bots.filter(x => x.carGoal).length >= 14) return false;
       let best = 150; for (const k of cars) { if (k.seats.some(Boolean) || k.dead || k.burn > 0 || k.off || k.hp < k.K.hp * .5 || k.fuel < 40 || bots.some(x => x.carGoal === k)) continue; const e = Math.hypot(k.x - p.x, k.z - p.z); if (e < best) { best = e; g = k; } }
@@ -235,6 +248,21 @@
     if (e < g.K.half + 1.6) { b.carGoal = null; b.carCd = online() ? 2 : 0; b.rideT = 0; b.rideHp = undefined; b.path = null; b.jams = 0; enter(g, b.id); }
     return false;
   }
+
+  // ---------- shooting from a car ----------
+  // The gunner twists toward the target and climbs half out of the window, gun in both hands.
+  function aim(mesh, yawTo, pitchTo, weapon, kick, dt) {
+    const c = api.cars.find(k => Math.hypot(k.x - mesh.position.x, k.z - mesh.position.z) < 3); if (!c) return;
+    const u = mesh.userData; u.leanAt = ck(); u.lean = Math.min(1, (u.lean || 0) + dt * 4);
+    const k = u.lean * u.lean * (3 - 2 * u.lean), s = Math.sin(c.a), q = Math.cos(c.a), lat = -Math.sin(yawTo) * q + Math.cos(yawTo) * s, out = lat >= 0 ? 1 : -1;
+    // Far enough past the door for the chest and the gun to be outside the car.
+    const off = (out * (c.K.r + .18) - ((mesh.position.x - c.x) * q - (mesh.position.z - c.z) * s)) * k;
+    mesh.position.x += q * off; mesh.position.z -= s * off; mesh.position.y += (.55 - kick * .06) * k;
+    mesh.rotation.y += wrap(yawTo - mesh.rotation.y) * k; mesh.rotation.x = (-.16 + kick * .2) * k;
+    poseWeaponHolder(mesh, weapon, pitchTo, true, kick, dt, 0);
+  }
+  // Called after sit(): settle back into the seat when the shooting stops.
+  function relax(mesh) { const u = mesh.userData; if (ck() - (u.leanAt || -9) > .6) { u.lean = 0; mesh.rotation.x = 0; } }
 
   // ---------- sound ----------
   let A = null, voices = [], noiseBuf = null;
@@ -261,7 +289,7 @@
     for (const c of cars) {
       const driver = c.seats[0], local = driver ? driver === id || isBot(driver) && host() : c.sim;
       if (driver && !driver.includes) c.seats[0] = null;
-      if (!online() && isBot(driver) && !botById(driver)) c.seats[0] = null;
+      if (!online()) c.seats.forEach((s, i) => { if (isBot(s) && !botById(s)) c.seats[i] = null; });
       if (local) { c.sim = true; c.snaps.length = 0; if (driver || Math.abs(c.vx) + Math.abs(c.vz) > .15 || env.depth(c.x, c.y, c.z) > .1 || c.falling) { const y = c.y; simulate(c, dt, driver); c.falling = Math.abs(c.y - y) > .002; } else if (!driver && online()) { c.vx = c.vz = c.v = 0; } }
       else { if (driver) c.sim = false; follow(c); }
       settle(c); if (c.burn > 0) { c.burn -= dt; if (c.burn <= 0) { if (online()) c.burn = .01; else { c.smoulder = ck() + 14; boom(c); } } }
@@ -318,8 +346,13 @@
     cars, mine: null, driving: false, seat: 0, reset, tick, hint, exit, bot, net, roads,
     ride(dt, pad) { padNow = pad; },
     shot: (c, d) => damage(c, d * .6),
-    sitMe() { myTag(false); sit(meG, api.mine, api.seat); meG.rotation.set(0, api.driving ? api.mine.a + PI : yaw, 0); anim(meG, 0, 'sit'); },
-    sitNet(p, q, dt) { const c = carOf(p.ref.playerId); if (!c) { shins(p.mesh, true); return false; } const i = c.seats.indexOf(p.ref.playerId); sit(p.mesh, c, i); p.mesh.rotation.y = i ? q.yaw : c.a + PI; anim(p.mesh, 0, 'sit'); if (i) poseWeaponHolder(p.mesh, q.weaponId, q.pitch, !!q.aiming, 0, dt, 0); return true; }
+    aim,
+    gunner: b => { const c = carOf(b.id); return !!c && c.seats.indexOf(b.id) > 0; },
+    sitMe() {
+      myTag(false); sit(meG, api.mine, api.seat); meG.rotation.set(0, api.driving ? api.mine.a + PI : yaw, 0); anim(meG, 0, 'sit');
+      const since = ck() - (meG.userData.fireAt || -9); if (!api.driving && wi > 0 && (ads || since < 1.2)) aim(meG, yaw, pitch, sid[wi], Math.max(0, 1 - since * 7), 1 / 60);
+    },
+    sitNet(p, q, dt) { const c = carOf(p.ref.playerId); if (!c) { shins(p.mesh, true); return false; } const i = c.seats.indexOf(p.ref.playerId); sit(p.mesh, c, i); p.mesh.rotation.y = i ? q.yaw : c.a + PI; anim(p.mesh, 0, 'sit'); if (i) { const since = ck() - (p.mesh.userData.fireAt || -9); if (q.aiming || since < 1.2) aim(p.mesh, q.yaw, q.pitch, q.weaponId, Math.max(0, 1 - since * 7), dt); else poseWeaponHolder(p.mesh, q.weaponId, q.pitch, false, 0, dt, 0); } return true; }
   };
   reset();
 })();

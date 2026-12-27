@@ -391,7 +391,8 @@ function createBotRoster(config, humanAssignments) {
   for (let i = 0; i < config.capacity - humanAssignments.assignments.length; i++) {
     let team = 0;
     if (config.teamSize === 1) {
-      team = humanAssignments.assignments.length + i;
+      // Solo bots come in squads of three: they share a team, so they never hurt each other.
+      team = humanAssignments.assignments.length + Math.floor(i / 3);
     } else {
       let best = Infinity;
       for (let t = 0; t < totalTeams; t++) {
