@@ -1106,9 +1106,9 @@ const skinSince={},SKIN_PATIENCE=10000,skinLate=id=>performance.now()-(skinSince
 function loadSkinAsset(id){
   if(!skinAssets[id])skinAssets[id]=new Promise((ok,fail)=>{
     skinSince[id]=skinSince[id]||performance.now();let left=3;
-    // a try that neither arrives nor fails within 20 seconds counts as failed
+    // a try that neither arrives nor fails within 20 seconds counts as failed; the next one needs its own address
     const get=()=>{let over=false;const bad=error=>{if(over)return;over=true;clearTimeout(timer);if(--left)setTimeout(get,900);else{delete skinAssets[id];fail(error)}},timer=setTimeout(()=>bad(new Error('Skin download stalled')),20000);
-      new THREE.GLTFLoader().load(SKIN_FILES[id],file=>{over=true;clearTimeout(timer);ok(file.scene)},undefined,bad)};get();
+      new THREE.GLTFLoader().load(SKIN_FILES[id]+(left<3?'?try='+(4-left):''),file=>{over=true;clearTimeout(timer);ok(file.scene)},undefined,bad)};get();
   });
   return skinAssets[id];
 }
