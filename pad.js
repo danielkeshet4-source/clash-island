@@ -98,10 +98,10 @@ window.PAD = (() => {
     else el.click();
   }
   function back() {
-    if (quickSettingsOpen) return closeQuickSettings(true);
+    if (quickSettingsOpen) return $('quickCard').classList.contains('keys') ? $('keysBack').click() : closeQuickSettings(true);
     if (inventoryOpen) return toggleInventory(false);
     if (mapOpen()) return closeMap();
-    const list = choices(), out = ['matchCancel', 'partyClose', 'lk-close', 'pass-close', 'shop-close', 'go2'].map($).find(el => el && list.includes(el)) || (!$('ct').hidden && document.querySelector('.tab[data-t="play"]'));
+    const list = choices(), out = ['matchCancel', 'partyClose', 'lk-close', 'pass-close', 'shop-close', 'go2'].map($).find(el => el && list.includes(el));
     if (out) out.click();
   }
   function menuTick(now) {
@@ -111,8 +111,7 @@ window.PAD = (() => {
     const g = read(p); if (!active) { ring.style.display = 'none'; return; }
     const sx = g.axis(0), sy = g.axis(1), dx = g.on(RIGHT) || sx > .55 ? 1 : g.on(LEFT) || sx < -.55 ? -1 : 0, dy = dx ? 0 : g.on(DOWN) || sy > .55 ? 1 : g.on(UP) || sy < -.55 ? -1 : 0;
     if (!dx && !dy) nextMove = 0; else if (now >= nextMove) { step(dx, dy); nextMove = now + (nextMove ? 150 : 380); }
-    if (!$('ct').hidden && $('ct').children[1] !== $('ctPad')) $('ct').children[0].after($('ctPad')); // controller buttons first
-    const box = g.axis(3) && ($('ct').hidden ? scroller(focus) : $('ct')); if (box) box.scrollTop += g.axis(3) * 14;
+    const box = g.axis(3) && (quickSettingsOpen ? $('quickCard') : scroller(focus)); if (box) box.scrollTop += g.axis(3) * 14;
     if (g.hit(B)) back();
     else if (g.hit(START) && mode === 'play') { if (quickSettingsOpen) closeQuickSettings(true); else back(); }
     else if (g.hit(START)) { if (quickSettingsOpen) closeQuickSettings(true); else if (mode === 'lobby') openQuickSettings(); }

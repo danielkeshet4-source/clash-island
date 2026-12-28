@@ -26,8 +26,8 @@ test('a game controller can run the menus, a whole match and a car', { timeout: 
   assert.equal(await run(async () => { const a = padRing.style.top; await tap(13); return padRing.style.display === 'block' && padRing.style.top !== a; }), true, 'the frame moves');
   assert.equal(await run(async () => { const on = () => { const r = $('quickResume').getBoundingClientRect(), q = padRing.getBoundingClientRect(); return Math.abs(r.left - q.left) < 12 && Math.abs(r.top - q.top) < 12; }; for (let i = 0; i < 24 && !on(); i++) await tap(i % 3 === 2 ? 14 : 13); return on(); }), true, 'the close button can be reached');
   assert.equal(await run(async () => { await tap(1); return quickSettingsOpen; }), false);
-  await run(async () => { document.querySelector('.tab[data-t="ctrl"]').click(); await frames2(3); }); await shot('controls');
-  assert.equal(await run(async () => { await tap(1); return document.getElementById('ct').hidden; }), true);
+  await run(async () => { openQuickSettings(); $('quickControls').click(); await frames2(3); }); await shot('controls');
+  assert.deepEqual(await run(async () => { await tap(1); const a = [quickSettingsOpen, $('quickCard').classList.contains('keys')]; await tap(1); return [...a, quickSettingsOpen]; }), [true, false, false], 'B goes back to settings, then closes them');
   // PLAY is where the frame starts, and A presses it.
   assert.equal(await run(async () => { let n = 0; $('play').onclick = () => n++; await tap(12); await frames2(2); for (let i = 0; i < 6 && !n; i++) { await tap(0); if (!n) await tap(13); } return n; }) > 0, true, 'A presses PLAY');
 
