@@ -171,6 +171,8 @@ module.exports = function mountFriends({ app, express, io, store, verify, lock }
         if (socket.data.socialKey === me.key) return;
         leave(socket);
         socket.data.socialKey = me.key;
+        // Skins saved on the account were already checked when they were saved.
+        socket.data.ownedSkins = (me.record.profile && me.record.profile.ownedSkins) || [];
         const first = !online.has(me.key);
         if (first) online.set(me.key, new Set());
         online.get(me.key).add(socket);

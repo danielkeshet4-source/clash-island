@@ -185,7 +185,7 @@ module.exports = function createControl(ctx) {
   function crown(user) { kings.add(user.key); for (const s of socketsOf(user)) if (s.data.socialKey) kings.add('@' + s.data.socialKey); }
   const mayWear = socket => {
     const user = users.get(socket.data.userId), account = socket.data.socialKey;
-    return !!(user && kings.has(user.key)) || !!(account && named(account));
+    return !!(user && kings.has(user.key)) || !!(account && (named(account) || (socket.data.ownedSkins || []).some(s => OWNER_SKINS.includes(s))));
   };
 
   function sendGifts(user) { if (user.gifts.length) tell(user, 'ctl:gift', user.gifts); }

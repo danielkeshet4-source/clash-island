@@ -42,6 +42,8 @@ test('the king skin: only a player the owner gave it to may wear it, also after 
   const two = start(db); await two.control.ready;
   assert.equal(two.control.mayWear(two.player('s3', C, 'Dana', 'dana')), true);
   assert.equal(two.control.mayWear(two.player('s4', C, 'Dana')), false); // the name alone is not enough
+  const eli = two.player('s6', C, 'Eli', 'eli'); assert.equal(two.control.mayWear(eli), false);
+  eli.data.ownedSkins = ['default', 'king']; assert.equal(two.control.mayWear(eli), true); // saved on the account
   assert.equal(two.control.mayOwn('dana'), true); assert.equal(two.control.mayOwn('guy'), false);
 });
 

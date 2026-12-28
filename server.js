@@ -1181,6 +1181,15 @@ control = createControl({
 });
 accounts.mayOwn = key => control.mayOwn(key);
 
+// A page that was opened before an update does not know new skins or rules. The server says which
+// build it runs, so an open page can tell that it is old and offer a refresh.
+const BUILD = (() => {
+  const fs = require('fs'), hash = require('crypto').createHash('sha256');
+  for (const f of fs.readdirSync(__dirname).filter(n => /\.(js|css)$/.test(n) || n === 'index.html').sort()) hash.update(f).update(fs.readFileSync(path.join(__dirname, f)));
+  return hash.digest('hex').slice(0, 12);
+})();
+io.on('connection', socket => socket.emit('build', BUILD));
+
 const port = Number(process.env.PORT || 3000);
 if (require.main === module) {
   server.listen(port, '0.0.0.0', () => console.log('CLASH ISLAND matchmaking server listening on ' + port));

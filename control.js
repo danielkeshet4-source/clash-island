@@ -335,6 +335,14 @@
 
   // ---- connection ----
   const device = (() => { let d = ls.g('ic_device_v1'); if (!/^[a-f0-9]{32}$/.test(d || '')) { d = rnd(); ls.s('ic_device_v1', d); } return d; })();
+  // The game was updated while this page was open: offer a refresh, but never during a match.
+  let pageBuild = '', stale = false, offered = false;
+  function offerRefresh() {
+    if (!stale || offered || giftOpen || mode !== 'lobby' || $('matchWaitScreen').classList.contains('show')) return;
+    offered = true;
+    const { b } = cover(L('יש עדכון למשחק', 'THE GAME WAS UPDATED'), L('צריך לרענן כדי לראות את הסקינים והדברים החדשים', 'Refresh to see the new skins and features'), L('רענון', 'REFRESH'));
+    b.onclick = () => location.reload();
+  }
   let sent = '';
   function hello(force) {
     if (!sock || !sock.connected || !acct) return;
@@ -345,6 +353,7 @@
   window.icControl = s => {
     if (sock) return; sock = s;
     s.on('connect', () => hello(true));
+    s.on('build', id => { if (!pageBuild) pageBuild = id; else if (id !== pageBuild) stale = true; });
     s.on('ctl:settings', d => { for (const k of Object.keys(rules)) if (d && typeof d[k] === typeof rules[k]) rules[k] = d[k]; sky.className = rules.sky; if (!rules.flyAll) freeFly = false; paint(); });
     s.on('ctl:you', d => { const was = admin; admin = !!(d && d.admin); if (admin && !was) say(L('קיבלת פאנל אדמין! במשחק לחץ 6. לתעופה לחץ פעמיים על רווח', 'You are an admin now! Press 6 in a match. Press Space twice to fly')); if (!admin) panel.hidden = true; paint(); });
     s.on('ctl:fx', d => { for (const k of Object.keys(mine)) if (d && typeof d[k] === typeof mine[k]) mine[k] = d[k]; if (mine.frozen) toast(L('הוקפאת', 'FROZEN')); paint(); });
@@ -356,5 +365,5 @@
     s.on('matchStarted', () => { Object.assign(mine, { frozen: false, god: false, hidden: false, fly: false, size: 1 }); freeFly = false; flyAt = frozenAt = null; boost.speed = 1; boost.jump = false; for (const m of MD) m.fs = Math.max(.0001, rules.storm); paint(); });
   };
   if (window.icConnect) window.icConnect();
-  setInterval(() => { hello(); const now = mode === 'play'; if (now !== inMatch) { inMatch = now; if (!now) { panel.hidden = true; } paint(); } showGifts(); refresh(); }, 1000);
+  setInterval(() => { hello(); const now = mode === 'play'; if (now !== inMatch) { inMatch = now; if (!now) { panel.hidden = true; } paint(); } showGifts(); offerRefresh(); refresh(); }, 1000);
 })();
