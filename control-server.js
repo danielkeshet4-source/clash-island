@@ -224,7 +224,7 @@ module.exports = function createControl(ctx) {
     });
     socket.on('ctl:giftOk', id => {
       const user = users.get(socket.data.userId);
-      if (user) user.gifts = user.gifts.filter(g => g.id !== id);
+      if (user && user.gifts.some(g => g.id === id)) { user.gifts = user.gifts.filter(g => g.id !== id); save(); }
     });
     // In-game admin panel. The server checks the permission on every action.
     socket.on('ctl:act', (data, reply) => {
@@ -296,6 +296,11 @@ module.exports = function createControl(ctx) {
   const backup = () => ({ settings, users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, admin: u.admin, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
   function restore(data) {
     if (touched || !data || typeof data !== 'object') return false;
+    apply(data);
+    log('ההגדרות שוחזרו אחרי הפעלה מחדש של השרת');
+    return true;
+  }
+  function apply(data) {
     settings = cleanSettings(data.settings, settings);
     for (const row of (Array.isArray(data.users) ? data.users : []).slice(0, 500)) {
       const m = /^([a-f0-9]{32})\|/.exec(String(row && row.key || ''));
@@ -308,9 +313,29 @@ module.exports = function createControl(ctx) {
       if (isBanned(user)) kick(user, user.banText); else sendGifts(user);
     }
     io.emit('ctl:settings', publicSettings());
-    log('ההגדרות שוחזרו אחרי הפעלה מחדש של השרת');
-    return true;
   }
+
+  // ---- kept across restarts ----
+  // Free hosting restarts the server after a quiet while and on every update, so admins, blocks,
+  // waiting gifts and rules are written to the database and read back when it starts.
+  let loaded = !ctx.loadState, writing = Promise.resolve();
+  function save() {
+    if (!ctx.saveState || !loaded) return; // never write over what has not been read yet
+    const copy = JSON.parse(JSON.stringify(backup()));
+    writing = writing.then(() => ctx.saveState(copy)).catch(e => console.error('Could not save the control room:', e.message));
+  }
+  async function load() {
+    try {
+      const data = await ctx.loadState();
+      loaded = true;
+      if (data && typeof data === 'object') { apply(data); touched = true; } // newer than any copy in a browser
+      else if (touched) save();
+    } catch (e) {
+      console.error('Could not read the control room, trying again:', e.message);
+      setTimeout(load, 10000).unref();
+    }
+  }
+  const ready = ctx.loadState ? load() : Promise.resolve();
 
   const commands = {
     settings(d) { settings = cleanSettings(d.value, settings); io.emit('ctl:settings', publicSettings()); log('הגדרות המשחק עודכנו'); },
@@ -360,14 +385,15 @@ module.exports = function createControl(ctx) {
   site.on('connection', socket => {
     socket.emit('ready', { token: socket.data.token });
     socket.emit('state', state());
-    socket.on('restore', (data, reply) => { const ok = restore(data); if (typeof reply === 'function') reply(ok); socket.emit('state', state()); });
-    socket.on('do', (data, reply) => {
+    socket.on('restore', async (data, reply) => { await ready; const ok = restore(data); if (ok) { touched = true; save(); } if (typeof reply === 'function') reply(ok); socket.emit('state', state()); });
+    socket.on('do', async (data, reply) => {
+      await ready;
       const done = typeof reply === 'function' ? reply : () => {};
       if (!tokens.has(socket.data.token) || tokens.get(socket.data.token) < Date.now()) { socket.disconnect(true); return; }
       const name = String(data && data.do);
       if (!Object.prototype.hasOwnProperty.call(commands, name)) return done({ error: 'פעולה לא מוכרת.' });
       const error = commands[name](data);
-      if (!error) touched = true;
+      if (!error) { touched = true; save(); }
       done(error ? { error } : { ok: true });
       site.emit('state', state());
       if (!error) site.emit('backup', backup());
@@ -385,7 +411,7 @@ module.exports = function createControl(ctx) {
   const ticker = setInterval(() => { if (site.sockets.size) site.emit('state', state()); }, 1000);
   ticker.unref();
 
-  return { get settings() { return settings; }, cleanSettings, enabled };
+  return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing };
 };
 
 const ACTION_NAMES = { kick: 'הוצאה מהמשחק', message: 'הודעה אישית', heal: 'ריפוי', kill: 'הדחה', freeze: 'הקפאה', god: 'חסינות', hide: 'היעלמות', fly: 'תעופה', size: 'שינוי גודל', launch: 'שיגור לשמיים', dance: 'ריקוד', gear: 'ציוד מלא', goto: 'קפיצה אל שחקן', bring: 'הבאת שחקן' };

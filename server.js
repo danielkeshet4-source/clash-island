@@ -1133,7 +1133,8 @@ control = createControl({
   io, rooms, queues, parties, MODE_CONFIG, safeName, flushQueue, eliminate, eliminateBot,
   leaveRoom: removeRemoteRoomPlayer, leaveParty: removeFromParty,
   cancelQueue: socket => cancelQueueForSocket(socket),
-  listAccounts: find => listAccounts(accounts, find)
+  listAccounts: find => listAccounts(accounts, find),
+  loadState: () => accounts.loadState(), saveState: value => accounts.saveState(value)
 });
 
 const port = Number(process.env.PORT || 3000);

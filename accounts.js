@@ -25,6 +25,14 @@ function fileStore(file) {
   }).catch(e => console.error('Could not save accounts:', e.message)));
   return {
     kind: 'file',
+    // What the owner set (admins, blocks, waiting gifts, rules), kept beside the accounts.
+    async loadState() { try { return JSON.parse(await fs.promises.readFile(path.join(path.dirname(file), 'control.json'), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } },
+    async saveState(value) {
+      const target = path.join(path.dirname(file), 'control.json');
+      await fs.promises.mkdir(path.dirname(file), { recursive: true });
+      await fs.promises.writeFile(target + '.tmp', JSON.stringify(value));
+      await fs.promises.rename(target + '.tmp', target);
+    },
     async get(key) { return Object.prototype.hasOwnProperty.call(data, key) ? structuredClone(data[key]) : null; },
     async create(key, record) { if (Object.prototype.hasOwnProperty.call(data, key)) return false; data[key] = record; await flush(); return true; },
     async put(key, record) { if (!Object.prototype.hasOwnProperty.call(data, key)) return; data[key] = record; await flush(); },
@@ -38,8 +46,12 @@ function postgresStore(pool) {
   ready.catch(e => console.error('Database is not reachable:', e.message));
   let table = ready;
   const init = () => table.catch(() => (table = pool.query('CREATE TABLE IF NOT EXISTS accounts (name_key text PRIMARY KEY, record text NOT NULL)')));
+  let stateTable = null;
+  const state = () => (stateTable || (stateTable = pool.query('CREATE TABLE IF NOT EXISTS server_state (key text PRIMARY KEY, value text NOT NULL)').catch(e => { stateTable = null; throw e; })));
   return {
     kind: 'postgres',
+    async loadState() { await state(); const r = await pool.query("SELECT value FROM server_state WHERE key = 'control'"); return r.rows[0] ? JSON.parse(r.rows[0].value) : null; },
+    async saveState(value) { await state(); await pool.query("INSERT INTO server_state (key, value) VALUES ('control', $1) ON CONFLICT (key) DO UPDATE SET value = $1", [JSON.stringify(value)]); },
     async get(key) { await init(); const r = await pool.query('SELECT record FROM accounts WHERE name_key = $1', [key]); return r.rows[0] ? JSON.parse(r.rows[0].record) : null; },
     async create(key, record) { await init(); const r = await pool.query('INSERT INTO accounts (name_key, record) VALUES ($1, $2) ON CONFLICT (name_key) DO NOTHING', [key, JSON.stringify(record)]); return r.rowCount === 1; },
     async put(key, record) { await init(); await pool.query('UPDATE accounts SET record = $2 WHERE name_key = $1', [key, JSON.stringify(record)]); },
