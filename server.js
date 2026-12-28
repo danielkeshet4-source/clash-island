@@ -14,7 +14,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
-const { mountAccounts } = require('./accounts');
+const { mountAccounts, listAccounts } = require('./accounts');
 const { waveAt, surface, hill } = require('./waves');
 
 const app = express();
@@ -1125,7 +1125,8 @@ function eliminateBot(room, bot) {
 control = createControl({
   io, rooms, queues, MODE_CONFIG, safeName, flushQueue, eliminate, eliminateBot,
   leaveRoom: removeRemoteRoomPlayer, leaveParty: removeFromParty,
-  cancelQueue: socket => cancelQueueForSocket(socket)
+  cancelQueue: socket => cancelQueueForSocket(socket),
+  listAccounts: find => listAccounts(accounts, find)
 });
 
 const port = Number(process.env.PORT || 3000);

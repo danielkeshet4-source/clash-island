@@ -370,6 +370,14 @@ module.exports = function createControl(ctx) {
       site.emit('state', state());
       if (!error) site.emit('backup', backup());
     });
+    // The accounts tab: every registered account, asked for only when the tab is open.
+    socket.on('accounts', async (data, reply) => {
+      if (typeof reply !== 'function') return;
+      if (!tokens.has(socket.data.token) || tokens.get(socket.data.token) < Date.now()) { socket.disconnect(true); return; }
+      if (!ctx.listAccounts) return reply({ error: 'רשימת החשבונות לא זמינה.' });
+      try { reply(await ctx.listAccounts(text(data && data.find, 40))); }
+      catch (e) { console.error('Could not list accounts:', e.message); reply({ error: 'אי אפשר לקרוא את החשבונות כרגע. נסה שוב בעוד רגע.' }); }
+    });
     socket.on('logout', () => { tokens.delete(socket.data.token); socket.disconnect(true); });
   });
   const ticker = setInterval(() => { if (site.sockets.size) site.emit('state', state()); }, 1000);

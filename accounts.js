@@ -28,7 +28,8 @@ function fileStore(file) {
     async get(key) { return Object.prototype.hasOwnProperty.call(data, key) ? structuredClone(data[key]) : null; },
     async create(key, record) { if (Object.prototype.hasOwnProperty.call(data, key)) return false; data[key] = record; await flush(); return true; },
     async put(key, record) { if (!Object.prototype.hasOwnProperty.call(data, key)) return; data[key] = record; await flush(); },
-    async remove(key) { delete data[key]; await flush(); }
+    async remove(key) { delete data[key]; await flush(); },
+    async all() { return Object.entries(data).map(([key, record]) => [key, structuredClone(record)]); }
   };
 }
 
@@ -42,7 +43,8 @@ function postgresStore(pool) {
     async get(key) { await init(); const r = await pool.query('SELECT record FROM accounts WHERE name_key = $1', [key]); return r.rows[0] ? JSON.parse(r.rows[0].record) : null; },
     async create(key, record) { await init(); const r = await pool.query('INSERT INTO accounts (name_key, record) VALUES ($1, $2) ON CONFLICT (name_key) DO NOTHING', [key, JSON.stringify(record)]); return r.rowCount === 1; },
     async put(key, record) { await init(); await pool.query('UPDATE accounts SET record = $2 WHERE name_key = $1', [key, JSON.stringify(record)]); },
-    async remove(key) { await init(); await pool.query('DELETE FROM accounts WHERE name_key = $1', [key]); }
+    async remove(key) { await init(); await pool.query('DELETE FROM accounts WHERE name_key = $1', [key]); },
+    async all() { await init(); const r = await pool.query('SELECT name_key, record FROM accounts'); return r.rows.map(q => [q.name_key, JSON.parse(q.record)]); }
   };
 }
 
@@ -82,6 +84,20 @@ function cleanProfile(raw) {
     }
   }
   return out;
+}
+
+// The accounts tab of the owner's private site: newest first. Only these fields leave this file,
+// never a password hash, a sign-in token, friends or play habits.
+const LIST_MAX = 200;
+async function listAccounts(store, find) {
+  const rows = [], q = keyOf(find).slice(0, 40);
+  for (const [key, r] of await store.all()) {
+    if (key.startsWith(':') || !r || typeof r.name !== 'string') continue; // ':' keys are the game's own notes
+    const p = r.profile || {};
+    rows.push({ key, name: r.name, made: r.made || p.created || 0, seen: r.seen || 0, games: p.games || 0, wins: p.wins || 0, elims: p.elims || 0, kbucks: p.kbucks || 0 });
+  }
+  const hits = rows.filter(r => r.key.includes(q)).sort((a, b) => b.made - a.made || a.name.localeCompare(b.name));
+  return { total: rows.length, found: hits.length, kind: store.kind, list: hits.slice(0, LIST_MAX).map(({ key, ...row }) => row) };
 }
 
 // One change at a time per account, so two requests cannot overwrite each other.
@@ -131,7 +147,7 @@ function mountAccounts(app, express, store = createStore()) {
     const name = String(req.body?.name || '').normalize('NFC').trim(), password = String(req.body?.password || '');
     if (!NAME_RE.test(name) || password.length < 4 || password.length > 200) return res.status(400).json({ error: 'invalid' });
     const salt = crypto.randomBytes(16).toString('hex');
-    const record = { name, salt, hash: (await scrypt(password, salt, 32)).toString('hex'), tokens: [], profile: cleanProfile(req.body?.profile) };
+    const record = { name, salt, hash: (await scrypt(password, salt, 32)).toString('hex'), tokens: [], made: Date.now(), seen: Date.now(), profile: cleanProfile(req.body?.profile) };
     const token = issueToken(keyOf(name), record);
     if (!await store.create(keyOf(name), record)) return res.status(409).json({ error: 'taken' });
     res.status(201).json(reply(record, token));
@@ -144,7 +160,7 @@ function mountAccounts(app, express, store = createStore()) {
     const hash = await scrypt(password, record.salt, 32);
     if (!crypto.timingSafeEqual(hash, Buffer.from(record.hash, 'hex'))) return res.status(401).json({ error: 'password' });
     // Read again while locked, so a gift or friend request that just arrived is kept.
-    const [fresh, token] = await lock(key, async () => { const r = await store.get(key), t = issueToken(key, r); await store.put(key, r); return [r, t]; });
+    const [fresh, token] = await lock(key, async () => { const r = await store.get(key), t = issueToken(key, r); r.seen = Date.now(); await store.put(key, r); return [r, t]; });
     res.json(reply(fresh, token));
   }));
 
@@ -163,7 +179,7 @@ function mountAccounts(app, express, store = createStore()) {
       if (!record) return;
       // A device that has not learned anything yet must not erase the bots' memory.
       if (!profile.brain && record.profile.brain) profile.brain = record.profile.brain;
-      record.profile = profile;
+      record.profile = profile; record.seen = Date.now();
       await store.put(me.key, record);
     });
     res.json({ ok: true });
@@ -203,4 +219,4 @@ function mountAccounts(app, express, store = createStore()) {
   return Object.assign(store, { verify, lock });
 }
 
-module.exports = { keyOf, mountAccounts, createStore, fileStore, postgresStore, cleanProfile };
+module.exports = { keyOf, mountAccounts, listAccounts, createStore, fileStore, postgresStore, cleanProfile };
