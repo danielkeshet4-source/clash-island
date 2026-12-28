@@ -34,7 +34,7 @@ test('two friends ride in one car, in DUO and in SOLO, and a bot teammate comes 
     await b.waitForFunction(() => DRIVE.cars[window.pick].seats[0]); await b.waitForTimeout(500);
     assert.match(await b.evaluate(() => $('hint').textContent), /RIDE ALONG/, label);
     await b.evaluate(() => pressE()); assert.ok(await b.evaluate(() => until(() => DRIVE.mine && !DRIVE.driving)), label + ': the second one is a passenger');
-    const from = await b.evaluate(() => [me.x, me.z]); await a.evaluate(async () => { K.w = 1; await wait(5000); K.w = 0; K[' '] = 1; await wait(2500); K[' '] = 0; });
+    const from = await b.evaluate(() => [me.x, me.z]); await a.evaluate(async () => { const x = me.x, z = me.z; K.w = 1; await until(() => Math.hypot(me.x - x, me.z - z) > 8, 60000); K.w = 0; K[' '] = 1; await wait(2500); K[' '] = 0; });
     const trip = await b.evaluate(async f => { await wait(500); const c = DRIVE.mine; return { moved: Math.hypot(me.x - f[0], me.z - f[1]), near: Math.hypot(me.x - c.x, me.z - c.z) }; }, from), driver = await a.evaluate(() => [me.x, me.z]), mate = await b.evaluate(() => [me.x, me.z]);
     assert.ok(trip.moved > 4 && trip.near < 3 && Math.hypot(driver[0] - mate[0], driver[1] - mate[1]) < 4, label + ': both travel together ' + JSON.stringify({ trip, driver, mate }));
     if (process.env.SHOTS) { await a.evaluate(() => { tp = true; }); await a.screenshot({ path: `${process.env.SHOTS}/ride-${label}.png`, timeout: 60000 }); }

@@ -31,6 +31,7 @@ app.use(express.static(__dirname));
 app.use('/models', express.static(path.join(__dirname, 'public', 'models'), { fallthrough: false }));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 const accounts = mountAccounts(app, express);
+require('./friends-server')({ app, express, io, store: accounts, verify: accounts.verify, lock: accounts.lock });
 app.get('/api/storage', (_req, res) => res.json({ kind: accounts.kind }));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-online', accounts: accounts.kind }));
 
@@ -738,6 +739,7 @@ io.on('connection', socket => {
     if (!partyMember() || !/^[a-z0-9_]{1,24}$/i.test(dance) || tooFast('emoteTimes', 8)) return;
     socket.to('party:' + socket.data.partyCode).emit('partyEmote', { id: socket.id, dance });
   });
+  socket.on('netPing', reply => { if (typeof reply === 'function') reply(); });
   socket.on('quickMatch', data => enqueueMatch(socket, data || {}));
   socket.on('cancelQueue', () => cancelQueueForSocket(socket, 'Matchmaking cancelled.'));
 
@@ -827,8 +829,18 @@ io.on('connection', socket => {
       x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch,
       walking: player.walking, moveSpeed: player.moveSpeed, phase: player.phase, aiming: player.aiming, dance: player.dance,
       appearance: player.appearance, weaponId: player.weaponId, weaponTier: player.weaponTier, dead: player.hp <= 0,
-      size: player.size || 1, hidden: !!player.hidden
+      size: player.size || 1, hidden: !!player.hidden, hp: Math.max(0, Math.round(player.hp))
     });
+  });
+
+  // A spot one player points out to the rest of their team.
+  socket.on('teamPing', data => {
+    const room = roomFor(socket), player = room && room.players.get(socket.id);
+    if (!room || !room.started || !player || player.hp <= 0 || !data) return;
+    const at = [Number(data.x), Number(data.y), Number(data.z)];
+    if (!at.every(v => Number.isFinite(v) && Math.abs(v) <= 2300) || now() - (player.pingAt || 0) < 900) return;
+    player.pingAt = now();
+    for (const mate of room.players.values()) if (mate.team === player.team) io.to(mate.id).emit('teamPing', { from: player.name, x: at[0], y: at[1], z: at[2] });
   });
 
   socket.on('playerShot', data => {

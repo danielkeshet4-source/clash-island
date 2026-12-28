@@ -89,6 +89,9 @@
       else if (r.status === 401) link(k, null);
     } finally { sending = false; }
   }
+  // Used by friends and gifts: the sign-in for this account, and a way to save right now.
+  const flush = async () => { for (let i = 0; i < 100 && sending; i++) await new Promise(r => setTimeout(r, 100)); await sync(); };
+  window.icCloud = { token: () => (acct && links()[acct] && links()[acct].token) || null, sync, flush };
   setInterval(sync, 2500);
   addEventListener('pagehide', sync);
 

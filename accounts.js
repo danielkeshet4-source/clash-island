@@ -84,7 +84,19 @@ function cleanProfile(raw) {
   return out;
 }
 
+// One change at a time per account, so two requests cannot overwrite each other.
+function locker() {
+  const tails = new Map();
+  return (key, fn) => {
+    const run = (tails.get(key) || Promise.resolve()).then(fn);
+    const tail = run.catch(() => {}).then(() => { if (tails.get(key) === tail) tails.delete(key); });
+    tails.set(key, tail);
+    return run;
+  };
+}
+
 function mountAccounts(app, express, store = createStore()) {
+  const lock = locker();
   const router = express.Router();
   router.use(express.json({ limit: '16kb' }));
 
@@ -106,12 +118,13 @@ function mountAccounts(app, express, store = createStore()) {
     return Buffer.from(key).toString('base64url') + '.' + token;
   };
   const reply = (record, token) => ({ name: record.name, token, profile: record.profile });
-  async function authed(req) {
-    const [k, token] = String(req.headers.authorization || '').replace(/^Bearer /, '').split('.');
+  async function verify(text) {
+    const [k, token] = String(text || '').split('.');
     if (!k || !token) return null;
     const key = Buffer.from(k, 'base64url').toString(), record = await store.get(key);
     return record && record.tokens.includes(sha(token)) ? { key, record } : null;
   }
+  const authed = req => verify(String(req.headers.authorization || '').replace(/^Bearer /, ''));
 
   router.post('/register', route(async (req, res) => {
     if (limited(req)) return res.status(429).json({ error: 'slow_down' });
@@ -130,9 +143,9 @@ function mountAccounts(app, express, store = createStore()) {
     if (!record) return res.status(404).json({ error: 'unknown' });
     const hash = await scrypt(password, record.salt, 32);
     if (!crypto.timingSafeEqual(hash, Buffer.from(record.hash, 'hex'))) return res.status(401).json({ error: 'password' });
-    const token = issueToken(key, record);
-    await store.put(key, record);
-    res.json(reply(record, token));
+    // Read again while locked, so a gift or friend request that just arrived is kept.
+    const [fresh, token] = await lock(key, async () => { const r = await store.get(key), t = issueToken(key, r); await store.put(key, r); return [r, t]; });
+    res.json(reply(fresh, token));
   }));
 
   router.get('/me', route(async (req, res) => {
@@ -145,10 +158,14 @@ function mountAccounts(app, express, store = createStore()) {
     const me = await authed(req);
     if (!me) return res.status(401).json({ error: 'signed_out' });
     const profile = cleanProfile(req.body?.profile);
-    // A device that has not learned anything yet must not erase the bots' memory.
-    if (!profile.brain && me.record.profile.brain) profile.brain = me.record.profile.brain;
-    me.record.profile = profile;
-    await store.put(me.key, me.record);
+    await lock(me.key, async () => {
+      const record = await store.get(me.key);
+      if (!record) return;
+      // A device that has not learned anything yet must not erase the bots' memory.
+      if (!profile.brain && record.profile.brain) profile.brain = record.profile.brain;
+      record.profile = profile;
+      await store.put(me.key, record);
+    });
     res.json({ ok: true });
   }));
 
@@ -183,7 +200,7 @@ function mountAccounts(app, express, store = createStore()) {
   }));
 
   app.use('/api', router);
-  return store;
+  return Object.assign(store, { verify, lock });
 }
 
-module.exports = { mountAccounts, createStore, fileStore, postgresStore, cleanProfile };
+module.exports = { keyOf, mountAccounts, createStore, fileStore, postgresStore, cleanProfile };
