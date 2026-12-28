@@ -261,6 +261,7 @@
     title(box, 'כיף לכולם', 'FUN FOR EVERYONE');
     const fun = grid(box);
     for (const [id, h, e] of [['loot', 'מטר ציוד', 'Loot rain'], ['fireworks', 'זיקוקים', 'Fireworks'], ['dance', 'כולם רוקדים', 'Everyone dance'], ['launch', 'שגר את כולם', 'Launch everyone']]) button(fun, L(h, e), () => room(id));
+    title(box, 'מתנה לכל מי שבמשחק', 'GIFT EVERYONE IN THE MATCH'); giftRow(box, L('תן לכולם', 'Give to all'), { scope: 'room' });
     title(box, 'ניהול', 'MANAGE');
     const g = grid(box); button(g, L('רפא את כולם', 'Heal everyone'), () => room('heal')); careful(g, L('חסל את הבוטים', 'Remove bots'), () => room('bots'));
     title(box, 'הודעה לכולם', 'MESSAGE TO EVERYONE');
@@ -272,6 +273,23 @@
     input.oninput = () => { search = input.value; listKey = ''; refresh(); };
     listBox = el('div'); box.append(input, listBox); listKey = '';
   }
+  // Gifts from inside a match. The server only accepts them from an admin.
+  const GIFTS = [['p500', '500 פנינים', '500 Pearls', { kbucks: 500 }], ['p2000', '2000 פנינים', '2000 Pearls', { kbucks: 2000 }], ['rabbit', 'ארנב נינג׳ה', 'Ninja Rabbit', { skins: ['rabbit'] }],
+    ['chicken', 'תרנגול לוחם', 'Chicken Warrior', { skins: ['chicken'], dances: ['chicken'] }], ['all', 'כל הסקינים', 'All skins', { skins: ['rabbit', 'chicken'], dances: ['chicken'] }]];
+  let giftPick = 'p500';
+  function giftRow(box, label, extra) {
+    const row = el('div', 'row gift'), pick = el('select'); pick.setAttribute('aria-label', L('מה לתת', 'What to give'));
+    for (const [id, h, e] of GIFTS) { const o = el('option', '', L(h, e)); o.value = id; pick.append(o); }
+    pick.value = giftPick; pick.onchange = () => { giftPick = pick.value; };
+    const b = button(row, label, () => {
+      b.disabled = true;
+      sock.emit('ctl:act', { action: 'gift', ...extra, value: { ...GIFTS.find(g => g[0] === pick.value)[3], note: L('מאדמין במשחק', 'From an admin') } }, r => {
+        b.disabled = false; const err = $('ctlErr'); if (err) err.textContent = (r && r.error) || '';
+        if (r && r.ok) toast(L('המתנה נשלחה', 'GIFT SENT'));
+      });
+    });
+    row.prepend(pick); box.append(row);
+  }
   function playerCard(p) {
     const card = el('div', 'p'), top = el('div', 'row'), bar = el('div', 'hp'), fill = el('span');
     top.append(el('b', '', p.name), el('span', '', p.alive ? p.hp + ' HP' : L('הודח', 'out'))); fill.style.width = (p.alive ? cl(p.hp, 0, 100) : 0) + '%'; bar.append(fill); card.append(top, bar);
@@ -279,6 +297,7 @@
     button(quick, L('קפוץ אליו', 'Go to'), to('goto')); button(quick, L('הבא אליי', 'Bring'), to('bring'));
     button(quick, open.has(p.uid) ? L('פחות', 'Less') : L('עוד', 'More'), () => { open.has(p.uid) ? open.delete(p.uid) : open.add(p.uid); listKey = ''; refresh(); });
     if (!open.has(p.uid)) return card;
+    giftRow(card, L('תן מתנה', 'Give gift'), { uid: p.uid });
     const more = grid(card, 'three'); more.style.marginTop = '8px';
     button(more, L('רפא', 'Heal'), to('heal')); button(more, p.frozen ? L('הפשר', 'Unfreeze') : L('הקפא', 'Freeze'), to('freeze'), p.frozen ? 'on' : ''); button(more, L('ציוד', 'Gear'), to('gear'));
     button(more, L('שגר', 'Launch'), to('launch')); button(more, L('הרקד', 'Dance'), to('dance', 'disco')); button(more, L('ענק', 'Giant'), to('size', 2.5));
@@ -330,7 +349,7 @@
     s.on('ctl:you', d => { const was = admin; admin = !!(d && d.admin); if (admin && !was) say(L('קיבלת פאנל אדמין! במשחק לחץ 6. לתעופה לחץ פעמיים על רווח', 'You are an admin now! Press 6 in a match. Press Space twice to fly')); if (!admin) panel.hidden = true; paint(); });
     s.on('ctl:fx', d => { for (const k of Object.keys(mine)) if (d && typeof d[k] === typeof mine[k]) mine[k] = d[k]; if (mine.frozen) toast(L('הוקפאת', 'FROZEN')); paint(); });
     s.on('ctl:say', d => say(String(d && d.message || '')));
-    s.on('ctl:gift', list => { for (const g of Array.isArray(list) ? list : []) { if (applyGift(g)) waiting.push(g); s.emit('ctl:giftOk', g.id); } hello(); if (waiting.length && mode === 'play') say(L('קיבלת מתנה! היא מחכה לך בלובי', 'You got a gift! It is waiting in the lobby')); showGifts(); });
+    s.on('ctl:gift', list => { if (!acct || !users()[acct]) return; for (const g of Array.isArray(list) ? list : []) { if (applyGift(g)) waiting.push(g); s.emit('ctl:giftOk', g.id); } hello(); if (waiting.length && mode === 'play') say(L('קיבלת מתנה! היא מחכה לך בלובי', 'You got a gift! It is waiting in the lobby')); showGifts(); });
     s.on('ctl:kick', d => { $('matchWaitScreen').classList.remove('show'); if (mode !== 'lobby') $('quickExit').onclick(); togglePanel(false); cover(d && d.soft ? L('המשחק הסתיים', 'MATCH ENDED') : L('הוצאת מהמשחק', 'YOU WERE REMOVED'), String(d && d.message || ''), L('חזרה ללובי', 'BACK TO LOBBY')); });
     s.on('ctl:launch', launch); s.on('ctl:teleport', teleport); s.on('ctl:fireworks', fireworks); s.on('ctl:gear', gear);
     s.on('ctl:dance', d => { if (mode === 'play') { activeDance = d.id; danceUntil = ck() + 7; } });

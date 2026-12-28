@@ -3292,13 +3292,13 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     updateWait();
   };
   const renderParty=d=>{
-    partyCode=d.code||'';partyHost=d.hostId===sock.id;partyMembers=d.members||[];
+    partyCode=d.code||'';partyHost=d.hostId===sock.id;partyMembers=d.members||[];tabStore.set('ic_party_code',partyCode);
     $n('partyCodeBox').hidden=!partyCode;
     $n('partyCodeText').textContent=partyCode||'------';
     $n('partyMembers').innerHTML='';
     for(const m of partyMembers){
       const row=document.createElement('div');row.className='partyMember';
-      const n=document.createElement('span');n.textContent=m.name+(m.id===sock.id?' (YOU)':'');
+      const n=document.createElement('span');n.textContent=m.name+(m.id===sock.id?' (YOU)':m.away?' (RECONNECTING…)':'');
       const role=document.createElement('b');role.textContent=m.id===d.hostId?'LEADER':'READY';
       row.append(n,role);$n('partyMembers').append(row);
     }
@@ -3310,7 +3310,11 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     if(window.icParty)window.icParty.update(d,sock.id);
     status(partyHost?'You are the party leader. Choose a mode and find a match.':'You joined the group. The leader will start the match.');
   };
-  const clearParty=message=>{if(window.icParty)window.icParty.clear();
+  // The group is remembered in this tab, so a dropped connection or a reload comes back to it.
+  const tabStore={get(k){try{return sessionStorage.getItem(k)||''}catch(_){return ''}},set(k,v){try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(_){}}};
+  const myPartyKey=tabStore.get('ic_party_key')||Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
+  tabStore.set('ic_party_key',myPartyKey);
+  const clearParty=(message,keep)=>{if(!keep)tabStore.set('ic_party_code','');if(window.icParty)window.icParty.clear();
     partyCode='';partyHost=false;partyMembers=[];
     $n('partyCodeBox').hidden=true;$n('partyMembers').innerHTML='';
     $n('partyCreate').disabled=false;$n('partyJoin').disabled=false;
@@ -3370,13 +3374,17 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     if(sock)return sock;
     if(!window.io){status('Socket.IO is missing. Open the published Render game URL.',true);return null}
     sock=window.io({transports:['websocket','polling'],reconnection:true});
-    sock.on('connect',()=>status('Connected to CLASH ISLAND server.'));
+    sock.on('connect',()=>{
+      status('Connected to CLASH ISLAND server.');
+      const code=tabStore.get('ic_party_code');
+      if(code)sock.emit('resumeParty',{code,key:myPartyKey,name:playerName(),appearance:playerAppearance()},r=>{if(!r||!r.ok)clearParty('Your group has closed. Create or join a new one.')});
+    });
     sock.on('connect_error',()=>status('Cannot reach the game server. Check the published game URL.',true));
     if(window.icControl)window.icControl(sock);
     sock.on('disconnect',()=>{
       const wasOnline=started||!!partyCode;if(started&&mode==='play')setTimeout(()=>$('quickExit').onclick(),0);
       started=false;window.icNetActive=false;hideWait();aliveHumans.clear();window.icNetAliveHumanCount=1;window.icNetAliveHumanTeams=[];
-      clearParty('Connection lost. Reconnect and create or join your group again.');
+      if(tabStore.get('ic_party_code'))status('Connection lost. Your place in the group is being kept…');else clearParty('Connection lost. Reconnect and create or join your group again.');
       status('Connection lost. Reconnecting…',true);if(wasOnline)toast('CONNECTION LOST · RECONNECTING');
     });
     if(window.icParty)window.icParty.attach(sock);
@@ -3600,11 +3608,11 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     window.icNetActive=false;window.icNetTeam=null;window.icNetMatchBots=[];window.icNetHumanCount=1;window.icNetAliveHumanCount=1;window.icNetAliveHumanTeams=[];window.icNetMatchCapacity=0;aliveHumans.clear();
   };
   $n('matchCancel').addEventListener('click',()=>{if(sock&&sock.connected)sock.emit('cancelQueue');hideWait()});
-  $n('partyCreate').addEventListener('click',()=>{const c=connect();if(c){const run=()=>c.emit('createParty',{name:playerName(),appearance:playerAppearance()});if(c.connected)run();else c.once('connect',run)}});
+  $n('partyCreate').addEventListener('click',()=>{const c=connect();if(c){const run=()=>c.emit('createParty',{key:myPartyKey,name:playerName(),appearance:playerAppearance()});if(c.connected)run();else c.once('connect',run)}});
   $n('partyJoin').addEventListener('click',()=>{
     const c=connect();if(!c)return;const code=$n('partyJoinCode').value.trim().toUpperCase();
     if(code.length!==6){status('Enter the 6-character group code.',true);return}
-    const run=()=>c.emit('joinParty',{code,name:playerName(),appearance:playerAppearance()});if(c.connected)run();else c.once('connect',run);
+    const run=()=>c.emit('joinParty',{key:myPartyKey,code,name:playerName(),appearance:playerAppearance()});if(c.connected)run();else c.once('connect',run);
   });
   $n('partyJoinCode').addEventListener('keydown',e=>{if(e.key==='Enter')$n('partyJoin').click()});
   $n('partyCopy').addEventListener('click',()=>{
@@ -3613,10 +3621,13 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     else status('Your group code is '+partyCode);
   });
   $n('partyFindMatch').addEventListener('click',()=>queueMode(MD.indexOf(M)));
+  // Back after a reload: return to the group once signed in. Logging out leaves it.
+  const rejoin=setInterval(()=>{if(!tabStore.get('ic_party_code'))return clearInterval(rejoin);if(acct&&mode==='lobby'){clearInterval(rejoin);connect()}},500);
+  $n('lgo').addEventListener('click',()=>{if(sock&&sock.connected&&partyCode)sock.emit('leaveParty');clearParty()});
   $n('partyLeave').addEventListener('click',()=>{if(sock&&sock.connected)sock.emit('leaveParty');clearParty('You left the group.')});
   $n('partyBtn').addEventListener('click',()=>{if(sock&&sock.connected&&!partyCode)status('Connected. Create a group or enter a friend’s code.')});
   $n('partyFindMatch').title='The group leader starts the 20-second matchmaking search.';
-  clearParty('Create a group and share its 6-character code with your friends.');
+  clearParty('Create a group and share its 6-character code with your friends.',true);
   const oldUpdate=update;
   update=function(dt){oldUpdate(dt);if(danceUntil>ck()&&(K.w||K.a||K.s||K.d||K[' ']||down))danceUntil=0;if(window.touchTick)window.touchTick();if(window.icNetTick)window.icNetTick(dt)};
 })();

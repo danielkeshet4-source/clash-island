@@ -40,6 +40,19 @@
 
   // ---- a lit stage for your character in the lobby ----
   const stage = new THREE.Group(); stage.position.copy(LB); stage.userData.lobbyGuest = true; scene.add(stage); // or the lobby hides it with the rest of the world
+  // A smaller one for every friend standing beside you.
+  const mates = new Map();
+  let small = null;
+  function friendStages() {
+    const here = window.icParty ? window.icParty.friends : new Map();
+    for (const [id, s] of mates) if (!here.has(id)) { scene.remove(s); mates.delete(id); }
+    for (const [id, f] of here) {
+      let s = mates.get(id);
+      if (!s) { s = small.clone(); s.userData.lobbyGuest = true; mates.set(id, s); scene.add(s); }
+      s.visible = mode === 'lobby' && f.mesh.visible;
+      s.position.set(f.mesh.position.x, 0, f.mesh.position.z);
+    }
+  }
   const flat = (geometry, color, opacity, y) => {
     const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, side: THREE.DoubleSide, fog: false }));
     m.position.y = y; stage.add(m); return m;
@@ -53,10 +66,12 @@
     const d = new THREE.Mesh(new THREE.RingGeometry(1.72, 1.82, 6, 1, i * Math.PI / 6, .24), new THREE.MeshBasicMaterial({ color: 0x4dd8ff, side: THREE.DoubleSide, fog: false }));
     d.rotation.x = -Math.PI / 2; d.position.y = -.27; dashes.add(d);
   }
+  small = stage.clone(); small.remove(small.children[small.children.length - 1]); small.scale.set(.56, 1, .56); // without the spinning dashes
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   (function turn(t) {
     requestAnimationFrame(turn);
     stage.visible = mode === 'lobby';
+    friendStages();
     if (!stage.visible || calm.matches) return;
     dashes.rotation.y = t / 4000; halo.material.opacity = .25 + Math.sin(t / 600) * .12;
   })(0);

@@ -43,6 +43,9 @@ app.get('/api/storage', (_req, res) => res.json({ kind: accounts.kind }));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-online', accounts: accounts.kind }));
 
 const PARTY_LIMIT = 4;
+// A friend whose phone locked, who switched apps or whose line dropped keeps their place this long.
+const PARTY_GRACE_MS = Number(process.env.PARTY_GRACE_MS) || 10 * 60 * 1000;
+const partyKey = v => (typeof v === 'string' && /^[a-z0-9]{16,40}$/i.test(v) ? v : '');
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // Minimum milliseconds between shots per weapon (a bit under the client fire rate to allow jitter).
 const SHOT_INTERVALS = { 1: 70, 2: 500, 3: 45, 4: 700, 5: 120, 6: 450, 7: 20 };
@@ -241,6 +244,7 @@ function removeFromParty(socket, notify = true) {
   socket.data.partyCode = null;
   socket.leave('party:' + code);
   if (!party) return;
+  clearTimeout((party.members.get(socket.id) || {}).timer);
   party.members.delete(socket.id);
   if (party.members.size === 0) {
     parties.delete(code);
@@ -253,8 +257,19 @@ function partySnapshot(party) {
   return {
     code: party.code,
     hostId: party.hostId,
-    members: [...party.members.values()].map(m => ({ id: m.id, name: m.name, appearance: m.appearance || cleanAppearance(null) }))
+    members: [...party.members.values()].map(m => ({ id: m.id, name: m.name, appearance: m.appearance || cleanAppearance(null), away: !!m.away }))
   };
+}
+// The connection dropped: the place is kept for a while instead of throwing the friend out.
+function holdPlace(socket) {
+  const code = socket.data.partyCode, party = code && parties.get(code), member = party && party.members.get(socket.id);
+  if (!member || !member.key) return removeFromParty(socket);
+  member.away = true;
+  member.timer = setTimeout(() => removeFromParty({ id: member.id, data: { partyCode: code }, leave() {} }), PARTY_GRACE_MS);
+  if (member.timer.unref) member.timer.unref();
+  const here = [...party.members.values()].find(m => !m.away);
+  if (party.hostId === socket.id && here) party.hostId = here.id; // someone present can start matches meanwhile
+  emitParty(party);
 }
 function emitParty(party) { io.to('party:' + party.code).emit('partyUpdate', partySnapshot(party)); }
 function getQueue(mode) {
@@ -557,7 +572,7 @@ function enqueueMatch(socket, data) {
   if (requestedPartyCode) {
     const party = parties.get(String(requestedPartyCode).toUpperCase());
     if (!party || party.hostId !== socket.id) return socket.emit('roomError', { message: 'Only the party leader can start matchmaking.' });
-    members = [...party.members.values()].map(member => ({ id: member.id, name: member.name, appearance: member.appearance || cleanAppearance(null) }));
+    members = [...party.members.values()].filter(member => !member.away).map(member => ({ id: member.id, name: member.name, appearance: member.appearance || cleanAppearance(null) }));
     if (members.length > config.capacity) return socket.emit('roomError', { message: `This mode has room for ${config.capacity} players, but your party has ${members.length}.` });
     for (const member of members) {
       const memberSocket = socketById(member.id);
@@ -669,8 +684,9 @@ io.on('connection', socket => {
     if (socket.data.queueTicketId) return socket.emit('partyError', { message: 'Cancel matchmaking before changing party.' });
     if (socket.data.partyCode) removeFromParty(socket);
     const code = makeCode();
-    const party = { code, hostId: socket.id, members: new Map() };
-    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
+    const key = partyKey(data && data.key);
+    const party = { code, hostId: socket.id, leaderKey: key, members: new Map() };
+    party.members.set(socket.id, { id: socket.id, key, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
     parties.set(code, party);
     socket.data.partyCode = code;
     socket.join('party:' + code);
@@ -688,9 +704,30 @@ io.on('connection', socket => {
     }
     if (party.members.size >= PARTY_LIMIT) return socket.emit('partyError', { message: 'This group is full (4 players maximum).' });
     if (socket.data.partyCode) removeFromParty(socket);
-    party.members.set(socket.id, { id: socket.id, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
+    party.members.set(socket.id, { id: socket.id, key: partyKey(data && data.key), name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
     socket.data.partyCode = code;
     socket.join('party:' + code);
+    socket.emit('partyJoined', partySnapshot(party));
+    emitParty(party);
+  });
+
+  // Back after a dropped connection: the same browser takes its old place again.
+  socket.on('resumeParty', (data, reply) => {
+    const done = typeof reply === 'function' ? reply : () => {};
+    const code = String(data && data.code || ''), key = partyKey(data && data.key), party = parties.get(code);
+    const old = party && key && [...party.members.values()].find(m => m.key === key);
+    if (!old || (socket.data.partyCode && socket.data.partyCode !== code)) return done({ ok: false });
+    clearTimeout(old.timer);
+    if (old.id !== socket.id) {
+      const stale = io.sockets.sockets.get(old.id);
+      if (stale) { stale.data.partyCode = null; stale.leave('party:' + code); }
+    }
+    const was = old.id;
+    party.members = new Map([...party.members].map(([id, m]) => id === was ? [socket.id, { ...m, id: socket.id, away: false, timer: null, name: safeName(data.name), appearance: cleanAppearance(data.appearance) }] : [id, m]));
+    if (party.leaderKey === key || party.hostId === was) party.hostId = socket.id;
+    socket.data.partyCode = code;
+    socket.join('party:' + code);
+    done({ ok: true });
     socket.emit('partyJoined', partySnapshot(party));
     emitParty(party);
   });
@@ -1107,7 +1144,7 @@ io.on('connection', socket => {
   socket.on('leaveRoom', () => removeRemoteRoomPlayer(socket));
   socket.on('disconnect', () => {
     cancelQueueForSocket(socket, 'A party member disconnected. Matchmaking cancelled.');
-    removeFromParty(socket);
+    holdPlace(socket);
     removeRemoteRoomPlayer(socket);
   });
 });

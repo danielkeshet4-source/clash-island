@@ -82,6 +82,7 @@ body.play #partyChatOpen{display:block}
   }
   function update(data, myId) {
     const others = (data.members || []).filter(m => m.id !== myId);
+    const before = new Set([...friends.values()].map(f => f.name)); // a friend who reconnects did not just join
     for (const id of [...friends.keys()]) if (!others.some(m => m.id === id)) remove(id);
     for (const m of others) {
       let f = friends.get(m.id);
@@ -89,7 +90,7 @@ body.play #partyChatOpen{display:block}
         f = { mesh: bunnyPlayer(), dance: '', until: 0, name: m.name };
         f.mesh.userData.lobbyGuest = true;
         friends.set(m.id, f); scene.add(f.mesh);
-        line(m.name, 'joined the group');
+        if (!before.has(m.name)) line(m.name, 'joined the group');
       }
       f.name = m.name;
       const look = JSON.stringify([m.appearance, m.name]);

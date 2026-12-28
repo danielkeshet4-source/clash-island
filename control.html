@@ -33,6 +33,9 @@ nav{display:flex;border-bottom:2px solid var(--ink)}nav button{flex:1;border:0;b
 .lob{display:flex;width:100%;gap:10px;align-items:center;text-align:start;padding:9px 10px;margin-bottom:6px;font-weight:500;border-color:var(--line)}.lob>i{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid #fff;outline:1.5px solid var(--ink)}.lob span{flex:1;min-width:0;overflow-wrap:anywhere}.lob b{font-weight:800}.lob small{display:block;font-size:14px;color:var(--soft)}.lob.on small{color:#fff}.pick{display:flex;gap:8px;align-items:center;min-height:42px;padding-inline-end:14px}fieldset{border:0;padding:0;margin:0}#log{list-style:none;padding:0;margin:0}#log li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:12px}#log time{color:var(--soft);direction:ltr}
 #toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-weight:700;padding:12px 20px;border-radius:4px;max-width:88vw;z-index:9}#toast.err{background:var(--bad)}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#games{position:static;padding:12px}#side{border:0;border-top:2px solid var(--ink)}#chart{max-height:62dvh}nav{position:sticky;top:0;background:var(--paper);z-index:3}header form{order:1;flex-basis:100%}#link{flex:1}}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--ink);border-bottom:2px solid var(--ink)}
+#stats button{display:grid;gap:0;justify-items:center;border:0;border-radius:0;padding:10px 4px;min-height:64px}#stats b{font-size:28px;font-weight:900;line-height:1.1;direction:ltr}#stats span{font-size:13px;font-weight:700;color:var(--soft);text-align:center}
+#stats button.on{background:var(--mark);color:#fff}#stats button.on span{color:#fff}
 </style></head><body>
 <div id="login"><form id="enter"><h1>שליטה במשחק</h1><p class="mut">רק מי שיודע את סיסמת המנהל יכול להיכנס.</p>
 <label>כתובת המשחק<input id="url" type="url" required value="https://clash-island-3.onrender.com" autocomplete="url"></label>
@@ -41,7 +44,7 @@ nav{display:flex;border-bottom:2px solid var(--ink)}nav button{flex:1;border:0;b
 <div id="made" hidden><p><b>1. הסיסמה שלך.</b> לשמור במקום בטוח ולא לשלוח לאף אחד.</p><p class="code" id="word"></p><button type="button" id="copyWord">להעתיק את הסיסמה</button>
 <p style="margin-top:14px"><b>2. הקוד למשחק.</b> את זה שולחים ל-Claude בצ׳אט. אי אפשר להוציא ממנו את הסיסמה.</p><p class="code" id="key"></p><button type="button" class="go" id="copyKey">להעתיק את הקוד</button></div></form></div>
 <div id="app" hidden><header><h1>שליטה במשחק</h1><span id="link" role="status"></span><form id="shout"><input id="shoutText" maxlength="160" aria-label="הודעה לכל השחקנים" placeholder="הודעה לכל השחקנים"><button>שליחה</button></form><button id="out" type="button">יציאה</button></header>
-<main><section id="games"><div class="row" style="margin-bottom:10px"><h2 class="grow">משחקים פעילים</h2><select id="room" aria-label="בחירת משחק"></select></div>
+<div id="stats" role="group" aria-label="מצב המשחק עכשיו"></div><main><section id="games"><div class="row" style="margin-bottom:10px"><h2 class="grow">משחקים פעילים</h2><select id="room" aria-label="בחירת משחק"></select></div>
 <svg id="chart" viewBox="-2350 -2350 4700 4700" role="img" aria-label="מפת האי עם מיקום השחקנים"></svg><p id="roomInfo" style="margin:10px 0"></p><div class="row" id="roomActs"></div><h3>כל הלובים הפתוחים</h3><div id="lobbies"></div><div class="row" id="queues" style="margin-top:12px"></div></section>
 <section id="side"><nav role="tablist"></nav>
 <div class="pane" data-tab="שחקנים"><div id="list"><input id="find" type="search" placeholder="חיפוש שחקן" aria-label="חיפוש שחקן" style="width:100%"><div class="row" style="margin-top:10px"><button id="giftAll" type="button">מתנה לכל המחוברים</button></div><div id="users"></div></div><div id="one" hidden></div></div>
@@ -328,9 +331,14 @@ for (const [a, t, done] of [['bots', 'להדיח את כל הבוטים', 'הב�
 const ago = t => { const m = Math.max(0, Math.round((S.now - t) / 60000)); return m < 1 ? 'לפני רגע' : m < 60 ? `לפני ${m} דקות` : m < 1440 ? `לפני ${Math.round(m / 60)} שעות` : `לפני ${Math.round(m / 1440)} ימים`; };
 const doing = u => u.bannedUntil ? 'חסום' : u.room ? `משחק עכשיו: ${MODES[u.mode]}${u.alive ? `, חיים ${u.hp}` : ', הודח'}` : u.online ? (u.queue != null ? `מחכה למשחק: ${MODES[u.queue]}` : 'במסך הראשי') : 'היה כאן ' + ago(u.seen);
 const rowOf = new Map(); $('find').oninput = () => drawUsers();
+// The numbers at the top. Pressing one shows just those players in the list.
+let only = 'all';
+const STATS = [['all', 'שחקנים', () => true], ['online', 'מחוברים עכשיו', u => u.online], ['playing', 'בתוך משחק', u => !!u.room], ['admin', 'אדמינים', u => u.admin]];
+const tiles = STATS.map(([id, label]) => { const n = el('b'), b = el('button', { type: 'button', onclick: () => { only = only === id ? 'all' : id; document.querySelector('nav button').click(); chosen = null; $('one').hidden = true; $('list').hidden = false; drawUsers(); drawStats(); } }, n, el('span', { textContent: label })); $('stats').append(b); return [b, n]; });
+function drawStats() { if (!S) return; STATS.forEach(([id, , test], i) => { const [b, n] = tiles[i]; n.textContent = S.users.filter(test).length; b.classList.toggle('on', only === id && id !== 'all'); b.setAttribute('aria-pressed', only === id); }); }
 function drawUsers() {
-  const q = $('find').value.trim().toLowerCase(), box = $('users'), list = S.users.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => !!b.room - !!a.room || b.online - a.online || b.seen - a.seen), keep = new Set();
-  if (!list.length) { rowOf.clear(); box.replaceChildren(el('p', { class: 'mut', style: 'padding:16px 0', textContent: q ? 'אין שחקן עם השם הזה.' : 'עוד לא נכנס אף אחד מאז שהמשחק הופעל. שחקנים יופיעו כאן ברגע שייכנסו.' })); return; }
+  const q = $('find').value.trim().toLowerCase(), box = $('users'), list = S.users.filter(u => u.name.toLowerCase().includes(q) && STATS.find(t => t[0] === only)[2](u)).sort((a, b) => !!b.room - !!a.room || b.online - a.online || b.seen - a.seen), keep = new Set();
+  if (!list.length) { rowOf.clear(); box.replaceChildren(el('p', { class: 'mut', style: 'padding:16px 0', textContent: q || only !== 'all' ? 'אין כאן שחקן מתאים.' : 'עוד לא נכנס אף אחד מאז שהמשחק הופעל. שחקנים יופיעו כאן ברגע שייכנסו.' })); return; }
   if (!rowOf.size) box.replaceChildren();
   list.forEach((u, i) => { keep.add(u.id); let r = rowOf.get(u.id); if (!r) { r = el('button', { type: 'button', class: 'who', onclick: () => { chosen = u.id; openOne(); } }); r.dot = el('i', { class: 'dot' }); r.nm = el('b'); r.sm = el('small'); r.tag = el('em', { class: 'tag', style: 'font-style:normal' }); r.append(r.dot, el('span', {}, r.nm, r.sm), r.tag); rowOf.set(u.id, r); } r.dot.className = 'dot' + (u.online ? ' in' : ''); r.nm.textContent = u.name; r.sm.textContent = doing(u); r.tag.textContent = u.admin ? 'אדמין' : ''; if (box.children[i] !== r) box.insertBefore(r, box.children[i] || null); });
   for (const [id, r] of rowOf) if (!keep.has(id)) { r.remove(); rowOf.delete(id); }
@@ -400,7 +408,7 @@ function buildRules() {
 }
 buildRules(); let rulesWere = '';
 
-function draw() {
+function draw() { drawStats();
   if (!S) return; const on = S.users.filter(u => u.online).length; $('link').className = ''; $('link').textContent = on === 1 ? 'שחקן אחד מחובר' : `${on} שחקנים מחוברים`; drawRoom(); drawUsers(); drawOne();
   const sig = JSON.stringify(S.settings); if (sig !== rulesWere) { rulesWere = sig; for (const k in ctl) ctl[k](S.settings[k]); }
   const qs = JSON.stringify(S.queues.map(q => [q.mode, q.count])); if ($('queues').dataset.sig !== qs) { $('queues').dataset.sig = qs; $('queues').replaceChildren(...S.queues.map(q => el('div', { class: 'row' }, `${q.count} מחכים ל${MODES[q.mode]}`, btn('להתחיל עכשיו', () => act({ do: 'startQueue', mode: q.mode }, 'המשחק התחיל'), 'go')))); }

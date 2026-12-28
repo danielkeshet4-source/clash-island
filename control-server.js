@@ -233,6 +233,19 @@ module.exports = function createControl(ctx) {
       if (!actor || !actor.admin || isBanned(actor)) return done({ error: 'אין לך הרשאת אדמין.' });
       const at = place(actor), d = data && typeof data === 'object' ? data : {};
       if (!at) return done({ error: 'הפאנל עובד בתוך משחק.' });
+      // Gifts from inside a match: only a player with the admin panel, and never to themselves.
+      if (d.action === 'gift') {
+        const mates = [...at.room.players.keys()].map(id => { const s = io.sockets.sockets.get(id); return s && users.get(s.data.userId); });
+        const targets = (d.scope === 'room' ? mates : mates.filter(u => u && u.id === Number(d.uid))).filter(u => u && u !== actor);
+        if (!targets.length) return done({ error: 'אין כאן שחקן אחר לתת לו.' });
+        if (!cleanGift(d.value)) return done({ error: 'בחר מה לתת.' });
+        const room = targets.filter(u => u.gifts.length < 20);
+        if (!room.length) return done({ error: 'כבר מחכות לו 20 מתנות.' });
+        for (const u of room) { u.gifts.push(cleanGift(d.value)); sendGifts(u); }
+        save();
+        log(`${actor.name} (אדמין במשחק): מתנה אל ${room.length === 1 ? room[0].name : room.length + ' שחקנים'}`);
+        return done({ ok: true, sent: room.length });
+      }
       if (d.action === 'roster') return done({ ok: true, me: actor.id, ...rosterFor(at.room) });
       if (d.scope === 'room') {
         const error = d.action === 'end' ? 'רק בעל המשחק יכול לסיים משחק.' : roomAction(at.room, String(d.action), d.value);

@@ -121,3 +121,10 @@
 .kv-key.waiting{background:linear-gradient(180deg,#ffe58f,#f5a93b);color:#2a1a3a}
 .kv-tips{margin:14px 0 0;font-size:12px;color:#c4c2ee;line-height:1.6}
 #keysView #ctPad{margin:16px 0 0;font-size:12px;line-height:2;color:#d5deed}#keysView #ctPad b{color:#f5cf78}
+
+/* The gift picker in the admin panel. */
+#ctlPanel .row.gift{display:flex;flex-wrap:nowrap;gap:8px;margin:8px 0}
+#ctlPanel .row.gift select{flex:1;min-width:0;min-height:40px;border-radius:9px;padding:0 8px;background:#fff;color:#14203c;font:700 13px Rubik,sans-serif}
+#ctlPanel .row.gift button{flex:1;width:auto;white-space:nowrap}
+/* Narrower computer screens: a slimmer profile card, so LOG OUT is not under PARTY. */
+@media (min-width:901px) and (max-width:1300px) and (min-height:561px){.lb-face,#emo::before,#lgo::before{display:none!important}.lobby .me{max-width:calc(100vw - 4vw - 700px);gap:8px;padding-inline:10px}#emo,#lgo{white-space:nowrap}.lb-xp{min-width:0}}
