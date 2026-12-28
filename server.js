@@ -1123,7 +1123,7 @@ function eliminateBot(room, bot) {
   if (room.duel && !teamHasLivingCombatants(room, bot.team)) finishDuelRound(room, bot.team === 0 ? 1 : 0);
 }
 control = createControl({
-  io, rooms, queues, MODE_CONFIG, safeName, flushQueue, eliminate, eliminateBot,
+  io, rooms, queues, parties, MODE_CONFIG, safeName, flushQueue, eliminate, eliminateBot,
   leaveRoom: removeRemoteRoomPlayer, leaveParty: removeFromParty,
   cancelQueue: socket => cancelQueueForSocket(socket),
   listAccounts: find => listAccounts(accounts, find)

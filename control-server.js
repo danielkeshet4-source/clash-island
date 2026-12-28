@@ -288,7 +288,9 @@ module.exports = function createControl(ctx) {
     now: Date.now(), startedAt, touched, settings, events,
     users: [...users.values()].map(userView),
     rooms: [...rooms.values()].map(r => ({ code: r.code, mode: r.mode, duel: r.duel, started: r.started, startedAt: r.startedAt || 0, storm: r.storm == null ? 1 : r.storm, round: r.round, scores: r.scores, ...rosterFor(r) })),
-    queues: [...queues.entries()].map(([mode, q]) => ({ mode, count: q.entries.reduce((n, t) => n + t.members.length, 0), deadline: q.deadline })).filter(q => q.count)
+    queues: [...queues.entries()].map(([mode, q]) => ({ mode, count: q.entries.reduce((n, t) => n + t.members.length, 0), names: q.entries.flatMap(t => t.members.map(m => m.name)), deadline: q.deadline })).filter(q => q.count),
+    // Open groups in the lobby. The join code stays out: the owner only needs to see who is there.
+    parties: [...(ctx.parties || new Map()).values()].map(p => [...p.members.values()]).filter(list => list.length && !list.some(m => { const s = io.sockets.sockets.get(m.id); return s && (s.data.roomCode || s.data.queueTicketId); })).map(list => ({ names: list.map(m => m.name) }))
   });
   // Everything the owner set, so their browser can put it back after the server restarts.
   const backup = () => ({ settings, users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, admin: u.admin, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
