@@ -674,7 +674,6 @@ body{color:#fff}
  <button type="button" data-mode="6" role="menuitem">2V2 ARENA<small>Two teams · small competitive map · equal loot</small></button>
 </div>
 
-<button id="onlineOpen" type="button">QUICK MATCH</button>
 <div id="matchWaitScreen" aria-modal="true" role="dialog" aria-label="Matchmaking">
  <div id="matchWaitCard">
   <div class="matchWaitEyebrow">CLASH ISLAND MATCHMAKING</div>
@@ -3600,7 +3599,6 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     started=false;roomCode='';netPlayers.forEach((_p,id)=>removeRemote(id));netSeatOffset={x:0,z:0};window.icNetSeatOffset=netSeatOffset;
     window.icNetActive=false;window.icNetTeam=null;window.icNetMatchBots=[];window.icNetHumanCount=1;window.icNetAliveHumanCount=1;window.icNetAliveHumanTeams=[];window.icNetMatchCapacity=0;aliveHumans.clear();
   };
-  $n('onlineOpen').addEventListener('click',()=>queueMode(MD.indexOf(M)));
   $n('matchCancel').addEventListener('click',()=>{if(sock&&sock.connected)sock.emit('cancelQueue');hideWait()});
   $n('partyCreate').addEventListener('click',()=>{const c=connect();if(c){const run=()=>c.emit('createParty',{name:playerName(),appearance:playerAppearance()});if(c.connected)run();else c.once('connect',run)}});
   $n('partyJoin').addEventListener('click',()=>{
