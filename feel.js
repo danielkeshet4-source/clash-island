@@ -83,12 +83,14 @@
 #feelTeam{position:fixed;top:250px;left:12px;z-index:25;display:flex;flex-direction:column;gap:5px;pointer-events:none;font:700 12px Rubik,sans-serif;direction:ltr}
 #feelTeam div{width:150px;padding:5px 9px 7px;border-radius:9px;background:rgba(8,14,34,.72);color:#fff}#feelTeam span{float:right;color:#9fe8c4}#feelTeam i{display:block;height:5px;margin-top:4px;border-radius:3px;background:#0008;overflow:hidden}#feelTeam i::after{content:'';display:block;height:100%;width:var(--hp);background:#38d67a}
 .feelMark{position:fixed;z-index:24;transform:translate(-50%,-100%);pointer-events:none;font:800 11px Rubik,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 4px #000;white-space:nowrap}
-.feelMark::after{content:'';display:block;margin:2px auto 0;width:10px;height:10px;background:#38d67a;border:2px solid #fff;transform:rotate(45deg)}.feelMark.spot{color:#ffd23f}.feelMark.spot::after{background:#ffd23f;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:14px;height:14px}
+.feelMark::after{content:'';display:block;margin:2px auto 0;width:10px;height:10px;background:#38d67a;border:2px solid #fff;transform:rotate(45deg)}.feelName{position:fixed;z-index:24;transform:translate(-50%,-100%);pointer-events:none;display:flex;flex-direction:column;align-items:center;font:800 15px Rubik,sans-serif;color:#fff;white-space:nowrap;direction:ltr}
+.feelName span{padding:3px 10px 5px;border-radius:7px;background:rgba(0,0,0,.82);border-bottom:3px solid #38d67a;unicode-bidi:plaintext}.feelName small{margin-inline-start:7px;font:700 12px Rubik,sans-serif;color:#ffd23f}.feelName i{font:900 15px/16px Arial;color:#38d67a;text-shadow:0 1px 3px #000}
+.feelName.foe span{border-color:#4aa8ff}.feelName.foe i{color:#4aa8ff}@media (max-width:900px){.feelName{font-size:13px}.feelName small{font-size:11px}}.feelMark.spot{color:#ffd23f}.feelMark.spot::after{background:#ffd23f;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:14px;height:14px}
 #feelBig{position:fixed;left:50%;top:26%;z-index:31;transform:translateX(-50%);pointer-events:none;text-align:center;font:30px 'Lilita One',Rubik,sans-serif;color:#ffd23f;text-shadow:0 3px 0 #0008,0 0 24px #ff7a0099;opacity:0;white-space:nowrap}#feelBig.on{animation:feelBig 1.6s ease-out}
 @keyframes feelBig{0%{opacity:0;transform:translateX(-50%) scale(1.7)}12%{opacity:1;transform:translateX(-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-22px)}}
 #feelNet{position:fixed;top:6px;left:12px;z-index:30;pointer-events:none;font:700 11px Rubik,sans-serif;color:#9fe8c4;text-shadow:0 1px 3px #000;direction:ltr}#feelNet.slow{color:#ffd23f}#feelNet.bad{color:#ff8d98}
 #feelPing{display:none;position:fixed;z-index:26;right:14px;top:45%;border:0;border-radius:50%;width:52px;height:52px;background:rgba(8,14,34,.8);color:#ffd23f;font:800 11px Rubik,sans-serif}
-@media (max-width:900px){#feelTeam{top:200px}#feelTeam div{width:118px}#feelFeed{top:96px;font-size:11px}#feelBig{font-size:22px}}`;
+@media (pointer:coarse) and (max-height:560px){#feelPing{top:8px;right:auto;left:248px;width:auto;height:36px;border-radius:9px;padding:0 12px}}@media (max-width:900px){#feelTeam{top:200px}#feelTeam div{width:118px}#feelFeed{top:96px;font-size:11px}#feelBig{font-size:22px}}`;
   document.head.append(css);
   const feed = el('div'); feed.id = 'feelFeed'; feed.setAttribute('aria-live', 'polite');
   const team = el('div'); team.id = 'feelTeam';
@@ -147,6 +149,22 @@
     n.style.top = cl((1 - point.y) / 2 * innerHeight, 70, innerHeight - 90) + 'px';
   }
 
+  // A friend's name stays on the screen all the time: over the friend, or at the edge with an
+  // arrow that shows where to turn when the friend is out of view.
+  const plates = new Map(), eye = new THREE.Vector3();
+  function plate(id, name, at, foe) {
+    let n = plates.get(id);
+    if (!n) { n = el('div', 'feelName'); n.words = el('span'); n.far = el('small'); n.arrow = el('i'); n.append(n.words, n.arrow); plates.set(id, n); marks.append(n); }
+    const far = Math.round(Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z)) + 'm', text = name + '|' + far + (foe ? '!' : '');
+    if (n.text !== text) { n.text = text; n.words.textContent = name; n.far.textContent = far; n.words.append(n.far); n.className = 'feelName' + (foe ? ' foe' : ''); }
+    point.set(at.x, at.y + 3.4, at.z); eye.copy(point).applyMatrix4(cam.matrixWorldInverse); const behind = eye.z > -.1;
+    point.project(cam); let x = behind ? -point.x : point.x, y = behind ? -point.y : point.y;
+    const wide = Math.min(.9, (n.offsetWidth / 2 + 10) / (innerWidth / 2)), top = 1 - 170 / innerHeight, low = -1 + 230 / innerHeight, out = behind || Math.abs(x) > 1 - wide || y > top || y < low;
+    if (out) { if (behind && Math.abs(x) < .02) x = .02 * (x < 0 ? -1 : 1); const k = Math.min((1 - wide) / Math.max(1e-6, Math.abs(x)), (y > 0 ? top : -low) / Math.max(1e-6, Math.abs(y))); if (behind || k < 1) { x *= k; y *= k; if (Math.abs(x) > .98 - wide) y = cl(y, -.2, .2); } }
+    n.arrow.textContent = '▼'; n.arrow.style.transform = out ? `rotate(${Math.round(Math.atan2(-x * innerWidth, -y * innerHeight) * 180 / Math.PI)}deg)` : '';
+    n.style.left = (x + 1) / 2 * innerWidth + 'px'; n.style.top = (1 - y) / 2 * innerHeight + 'px'; n.seen = true;
+  }
+
   // ---- watching the match, a few lines per frame ----
   let was = null, walked = 0, lastX = 0, lastZ = 0, airborne = 0, teamKey = '', clock = 0;
   const chestsOpen = () => chests.reduce((n, c) => n + (c.open ? 1 : 0), 0);
@@ -176,7 +194,14 @@
       const mine = Number(window.icNetTeam), list = [];
       if (window.icNetOthers) for (const [id, p] of icNetOthers) if (p.team === mine) list.push({ id, name: (names.get(id) || {}).name || T('חבר', 'Friend'), hp: (names.get(id) || {}).hp ?? 100, at: p.mesh.position });
       for (const b of bots) if (!b.dead && b.team === mine && b.m) list.push({ id: b.id, name: (names.get(b.id) || {}).name || T('בוט', 'Bot'), hp: b.hp, at: b.m.position });
-      for (const m of list.slice(0, 3)) mark(m.at.x, m.at.y + 3.3, m.at.z, m.name + ' ' + Math.round(Math.hypot(m.at.x - me.x, m.at.z - me.z)) + 'm', 'feelMark');
+      // People: teammates, and everyone who came in the same group even where each one fights alone.
+      const groups = window.icNetGroups, group = groups && window.icNetId ? groups.get(icNetId()) : 0;
+      if (window.icNetOthers) for (const [id, p] of icNetOthers) {
+        const ally = p.team === mine, known = names.get(id) || {}, shown = (ally || !!group && groups.get(id) === group) && p.mesh.visible && known.hp !== 0;
+        if (p.mesh.userData.nameTag) p.mesh.userData.nameTag.visible = !shown;
+        if (shown) plate(id, known.name || p.mesh.userData.nameText || T('חבר', 'Friend'), p.mesh.position, !ally);
+      }
+      for (const m of list.slice(0, 3)) if (!(window.icNetOthers && icNetOthers.has(m.id))) mark(m.at.x, m.at.y + 3.3, m.at.z, m.name + ' ' + Math.round(Math.hypot(m.at.x - me.x, m.at.z - me.z)) + 'm', 'feelMark');
       if ((clock += dt) > .25) {
         clock = 0;
         const key = JSON.stringify(list.slice(0, 3).map(m => [m.name, Math.round(m.hp)]));
@@ -194,6 +219,7 @@
       }
     }
     for (let i = used; i < pool.length; i++) pool[i].style.display = 'none';
+    for (const [id, n] of plates) if (n.seen) n.seen = false; else { n.remove(); plates.delete(id); }
   }
   let before = performance.now();
   (function frame(t) {
@@ -227,4 +253,5 @@
   const label = () => { box.textContent = T('צלילים: ', 'Sound effects: ') + (soundOn ? T('פועלים', 'On') : T('כבויים', 'Off')); box.setAttribute('aria-pressed', soundOn); };
   box.onclick = () => { soundOn = !soundOn; ls.s('ic_sfx', soundOn ? 'on' : 'off'); if (!soundOn) drive(null); else wake(); label(); };
   $('quickLanguage').addEventListener('change', label); label(); row.append(box); $('accountPrivacy').before(row);
+  window.icFeel = { nameOf: id => (names.get(id) || {}).name || '', gift: () => SOUND.chest() };
 })();

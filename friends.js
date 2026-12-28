@@ -33,7 +33,7 @@
 .frPop{pointer-events:auto;padding:14px 16px;border-radius:16px;background:linear-gradient(150deg,#2a1d63,#122a52);border:2px solid #ffd23f;color:#fff;font:600 14px Rubik,sans-serif;box-shadow:0 14px 40px #000a;animation:frIn .25s ease-out;text-align:center}
 .frPop b{display:block;font:22px 'Lilita One',Rubik,sans-serif;margin-bottom:8px}.frPop .frActs{justify-content:center;margin-top:8px}
 #frMet{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0;max-width:min(520px,92vw)}
-@media(prefers-reduced-motion:reduce){#frCard,.frPop{animation:none}}
+#frHand{position:fixed;z-index:26;right:14px;top:calc(45% + 60px);border:0;border-radius:50%;width:52px;height:52px;background:rgba(8,14,34,.8);color:#ffd23f;font:800 11px Rubik,sans-serif}#frHand[hidden]{display:none}@media (pointer:coarse) and (max-height:560px){#frHand{top:8px;right:auto;left:190px;width:auto;height:36px;border-radius:9px;padding:0 12px}}@media(prefers-reduced-motion:reduce){#frCard,.frPop{animation:none}}
 @media(max-width:560px){#frCard{height:100%}.frActs{width:100%}.frActs button{flex:1}}`;
   document.head.append(css);
 
@@ -51,7 +51,7 @@
     signed_out: ['צריך להתנתק ולהתחבר פעם אחת', 'Log out and log in once'], unknown: ['אין שחקן בשם הזה', 'No player has that name'], already: ['אתם כבר חברים', 'You are already friends'],
     full: ['רשימת החברים מלאה', 'The friend list is full'], busy: ['יש יותר מדי בקשות ממתינות', 'Too many requests are waiting'], invalid: ['השם לא תקין', 'That name is not valid'],
     pearls: ['אין לך מספיק פנינים', 'Not enough Pearls'], has_it: ['כבר יש לו את זה', 'They already have it'], inbox_full: ['תיבת המתנות שלו מלאה', 'Their gift box is full'],
-    not_friends: ['אפשר רק לחברים', 'Friends only'], offline: ['החבר לא מחובר', 'That friend is offline'], slow_down: ['לאט יותר, נסה שוב בעוד רגע', 'Slow down and try again'],
+    not_friends: ['אפשר רק לחברים, או למי שמשחק איתך עכשיו', 'Only for friends, or for someone playing with you now'], offline: ['החבר לא מחובר', 'That friend is offline'], slow_down: ['לאט יותר, נסה שוב בעוד רגע', 'Slow down and try again'],
     unavailable: ['אין חיבור לשרת', 'Cannot reach the server']
   };
   const why = code => T(...(ERRORS[code] || ERRORS.unavailable));
@@ -123,8 +123,22 @@
     popup(T('קיבלת!', 'It is yours!'), itemName(out.gift), [[T('מגניב', 'Nice'), null, 'go']], 8);
     drawn = ''; refresh();
   }
+  // In the middle of a match nobody has a free hand, so a gift opens by itself.
+  let opening = false;
+  async function openInMatch() {
+    if (opening) return; opening = true;
+    try {
+      if (window.icCloud) await icCloud.flush();
+      for (const g of [...data.gifts]) {
+        if (offered.has(g.id)) continue; offered.add(g.id);
+        const out = await api('/claim', { id: g.id }); if (out.error) { offered.delete(g.id); break; }
+        apply(out.gift); if (window.icFeel && icFeel.gift) icFeel.gift();
+        popup(T('קיבלת מתנה מ-', 'A gift from ') + g.from, itemName(out.gift), [], 6);
+      }
+    } finally { opening = false; } refresh();
+  }
   function offerGifts() {
-    if (!data || mode !== 'lobby') return;
+    if (!data) return; if (mode === 'play') { if (data.gifts.some(g => !offered.has(g.id))) openInMatch(); return; } if (mode !== 'lobby') return;
     for (const g of data.gifts) if (!offered.has(g.id)) {
       offered.add(g.id);
       popup(T('מתנה מ-', 'A gift from ') + g.from, itemName(g), [[T('פתח', 'Open'), () => claim(g), 'go'], [T('אחר כך', 'Later')]]);
@@ -175,7 +189,26 @@
       timer = setTimeout(() => { timer = 0; b.textContent = label; b.classList.remove('sure'); }, 2500);
     }, 'bad');
   }
+  // The people who are in this match with you right now: teammates, and your group in solo.
+  function nearby() {
+    if (mode !== 'play' || !window.icNetOthers || !window.icNetId) return [];
+    const groups = window.icNetGroups, group = groups && groups.get(icNetId()), mine = Number(window.icNetTeam), list = [];
+    for (const [id, p] of icNetOthers) if (p.team === mine || group && groups.get(id) === group) { const name = (window.icFeel && icFeel.nameOf(id)) || p.mesh.userData.nameText; if (name) list.push(name); }
+    return list;
+  }
+  const personOf = name => data.friends.find(f => f.name.toLowerCase() === name.toLowerCase()) || (nearby().some(n => n.toLowerCase() === name.toLowerCase()) ? { name, ownedSkins: [], ownedDances: [] } : null);
+  function nearbyList() {
+    const list = nearby(); if (mode !== 'play') return;
+    body.append(el('h3', '', T('משחקים איתך עכשיו', 'PLAYING WITH YOU NOW')));
+    if (!list.length) body.append(el('p', 'frEmpty', T('אין איתך חברים במשחק הזה.', 'No friends are with you in this match.')));
+    for (const name of list) {
+      const acts = row(body, name, '', 'match'); button(acts, T('מתנה', 'Gift'), () => { giftFor = name; drawn = ''; say(''); draw(); }, 'go');
+      if (!data.friends.some(f => f.name.toLowerCase() === name.toLowerCase())) button(acts, T('הוסף חבר', 'Add friend'), () => request(name), 'ok');
+    }
+    if (data.friends.length) body.append(el('h3', '', T('כל החברים', 'ALL FRIENDS')));
+  }
   function friendsTab() {
+    nearbyList(); if (mode === 'play' && !data.friends.length) return;
     if (!data.friends.length) return body.append(el('p', 'frEmpty', T('עוד אין לך חברים. לחץ על "הוסף" וכתוב את השם של חבר.', 'No friends yet. Press "Add" and type a friend’s name.')));
     const order = { online: 0, party: 1, match: 2, offline: 3 };
     for (const f of [...data.friends].sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name))) {
@@ -226,7 +259,7 @@
   const request = name => act('/request', { name }, out => say(out.accepted ? T('אתם חברים עכשיו', 'You are friends now') : T('הבקשה נשלחה', 'Request sent')));
 
   function draw() {
-    const key = JSON.stringify([tab, giftFor, quickLanguage, data, !!token()]);
+    const key = JSON.stringify([tab, giftFor, quickLanguage, data, !!token(), nearby()]);
     if (key === drawn) return;
     drawn = key;
     const keep = message ? message.textContent : '', scroll = body ? body.scrollTop : 0;
@@ -244,15 +277,28 @@
     for (const [id, h, e, n] of [['friends', 'חברים', 'Friends', 0], ['requests', 'בקשות', 'Requests', data.incoming.length], ['gifts', 'מתנות', 'Gifts', data.gifts.length], ['add', 'הוסף', 'Add', 0]])
       button(nav, T(h, e) + (n ? ` (${n})` : ''), () => { tab = id; giftFor = null; drawn = ''; say(''); draw(); }, tab === id ? 'on' : '');
     card.append(head, nav, message, body);
-    const friend = giftFor && data.friends.find(f => f.name === giftFor);
+    const friend = giftFor && personOf(giftFor);
     if (friend) giftView(friend); else ({ friends: friendsTab, requests: requestsTab, gifts: giftsTab, add: addTab })[tab]();
     body.scrollTop = scroll;
   }
   function show(on) {
-    wrap.hidden = !on;
+    // During a match the mouse is needed for the window, and the character must stand still.
+    if (mode === 'play' && on === wrap.hidden) {
+      if (on) { window.icChatOpen = true; K = {}; jp = {}; down = false; if (document.pointerLockElement) document.exitPointerLock(); }
+      else { setTimeout(() => { window.icChatOpen = false; }, 200); if (!TOUCH) requestGamePointerLock(); }
+    } else if (!on && !wrap.hidden) window.icChatOpen = false;
+    wrap.hidden = !on; if (on) { card.tabIndex = -1; card.focus(); }
     if (on) { drawn = ''; if (message) message.textContent = ''; draw(); refresh(); }
   }
   open.onclick = () => show(true);
+  // The gift key opens the window straight at the person who is with you.
+  function giftKey() {
+    if (mode !== 'play' || ph === 'bus' && !window.icNetActive || window.icChatOpen || inventoryOpen) return;
+    const list = nearby(); tab = 'friends'; giftFor = list.length === 1 ? list[0] : null; show(true);
+  }
+  addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) giftKey(); });
+  const hand = el('button', '', T('מתנה', 'GIFT')); hand.id = 'frHand'; hand.type = 'button'; hand.hidden = true; document.body.append(hand);
+  hand.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); giftKey(); });
   wrap.addEventListener('click', e => { if (e.target === wrap) show(false); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !wrap.hidden) { e.stopImmediatePropagation(); show(false); } }, true);
 
@@ -279,6 +325,7 @@
     sock.on('social:invited', d => popup(d.from + T(' מזמין אותך', ' invites you'), T('להצטרף לקבוצה?', 'Join their group?'), [[T('הצטרף', 'Join'), () => join(d.code), 'ok'], [T('לא עכשיו', 'Not now')]], 25));
     sock.on('playerState', d => { if (d && d.name && d.id !== sock.id) met.add(d.name); });
     sock.on('matchStarted', () => met.clear());
+    let told = false; const hint = el('p'); hint.hidden = true; hint.style.cssText = 'position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:26;margin:0;padding:7px 14px;border-radius:9px;background:rgba(0,0,0,.8);color:#ffd23f;font:800 14px Rubik,sans-serif;pointer-events:none'; document.body.append(hint);
     let last = '', wasOver = false, ticks = 0;
     setInterval(() => {
       const who = (acct || '') + ':' + (token() || '');
@@ -287,8 +334,10 @@
       if (mode === 'over' && !wasOver) offerMet();
       wasOver = mode === 'over';
       // Pushed updates do most of the work; this catches anything missed.
-      if (++ticks % (wrap.hidden ? 20 : 4) === 0 && mode !== 'play') refresh();
-      if (mode === 'lobby') offerGifts();
+      if (++ticks % (wrap.hidden ? 20 : 4) === 0 && (mode !== 'play' || !wrap.hidden)) refresh();
+      offerGifts(); hand.hidden = !(TOUCH && mode === 'play' && nearby().length); if (mode !== 'play' && !hint.hidden) hint.hidden = true;
+      // The key is shown at the start of a match with friends.
+      if (mode === 'play' && !told && nearby().length) { told = true; if (!TOUCH) { hint.textContent = T('J: מתנה לחבר', 'J: GIFT TO A FRIEND'); hint.hidden = false; setTimeout(() => { hint.hidden = true; }, 9000); } } if (mode === 'lobby') told = false;
     }, 1000);
   }
   const sock = window.icConnect && icConnect();

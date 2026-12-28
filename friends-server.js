@@ -32,6 +32,10 @@ module.exports = function mountFriends({ app, express, io, store, verify, lock }
     return 'online';
   }
 
+  // Two signed-in players who are in the same match or the same group right now.
+  const together = (a, b) => [...(online.get(a) || [])].some(s => [...(online.get(b) || [])].some(o =>
+    s.data.roomCode && s.data.roomCode === o.data.roomCode || s.data.partyCode && s.data.partyCode === o.data.partyCode));
+
   // Changes to two accounts are made with both locked, always in the same order.
   const both = (a, b, fn) => { const [x, y] = [a, b].sort(); return lock(x, () => lock(y, fn)); };
   async function pair(me, name, fn) {
@@ -70,7 +74,7 @@ module.exports = function mountFriends({ app, express, io, store, verify, lock }
       for (const [s, k] of [[a, other], [b, m]]) for (const list of [s.friends, s.incoming, s.outgoing, s.backup]) drop(list, k);
     }),
     gift: (me, body) => pair(me, body.to, ({ me: m, other, mine, theirs, a, b }) => {
-      if (!a.friends.includes(other)) return { status: 403, error: 'not_friends' };
+      if (!a.friends.includes(other) && !together(m, other)) return { status: 403, error: 'not_friends' };
       if (b.inbox.length >= MAX_INBOX) return { status: 409, error: 'inbox_full' };
       const kind = String(body.kind), item = String(body.item || '');
       let price = 0, amount = 0;

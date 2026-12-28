@@ -11,7 +11,7 @@
     ['slot1', 'Digit1', 'Slot 1', 'משבצת 1'], ['slot2', 'Digit2', 'Slot 2', 'משבצת 2'], ['slot3', 'Digit3', 'Slot 3', 'משבצת 3'], ['slot4', 'Digit4', 'Slot 4', 'משבצת 4'], ['slot5', 'Digit5', 'Slot 5', 'משבצת 5'],
     ['world', 'ACTIONS', 'פעולות'],
     ['use', 'KeyE', 'Use: door, chest, car', 'שימוש: דלת, תיבה, רכב'], ['bag', 'Tab', 'Backpack', 'תיק'], ['map', 'KeyM', 'Map', 'מפה'], ['view', 'KeyT', '1st / 3rd person', 'גוף ראשון / שלישי'],
-    ['dance', 'KeyN', 'Dance', 'ריקוד'], ['ping', 'KeyY', 'Mark for team', 'סימון לקבוצה'], ['chat', 'Enter', 'Group chat', 'צ׳אט קבוצה'],
+    ['dance', 'KeyN', 'Dance', 'ריקוד'], ['gift', 'KeyJ', 'Gift to a friend', 'מתנה לחבר'], ['ping', 'KeyY', 'Mark for team', 'סימון לקבוצה'], ['chat', 'Enter', 'Group chat', 'צ׳אט קבוצה'],
     ['build', 'BUILDING', 'בנייה'],
     ['buildMode', 'KeyQ', 'Build mode', 'מצב בנייה'], ['wall', 'KeyZ', 'Wall', 'קיר'], ['floor', 'KeyX', 'Floor', 'רצפה'], ['stairs', 'KeyC', 'Stairs', 'מדרגות'], ['roof', 'KeyV', 'Roof', 'גג'], ['material', 'KeyG', 'Material', 'חומר']
   ];
