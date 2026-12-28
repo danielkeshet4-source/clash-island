@@ -26,7 +26,14 @@ const io = new Server(server, {
 });
 
 // The game files (index.html, server.js, package.json) live in the repository root.
-app.use(express.static(__dirname));
+// The owner's control page. Nothing in the game links to it, and without the owner's password it shows and does nothing.
+app.get(['/control', '/control.html'], (_req, res) => {
+  res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-cache' });
+  res.sendFile(path.join(__dirname, 'control.html'));
+});
+// Hidden folders (.data holds accounts when there is no database, .git the history) are never served.
+app.use((req, res, next) => { let p; try { p = decodeURIComponent(req.path); } catch { return res.sendStatus(400); } return /(^|[\\/])\./.test(p) ? res.sendStatus(404) : next(); });
+app.use(express.static(__dirname, { dotfiles: 'ignore' }));
 // Serve uploaded 3D character assets from a stable root URL.
 app.use('/models', express.static(path.join(__dirname, 'public', 'models'), { fallthrough: false }));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
