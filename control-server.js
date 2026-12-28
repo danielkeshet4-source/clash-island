@@ -15,7 +15,7 @@ const MIN_PASSWORD = 10;
 // Another way in, without an environment variable: the owner's site makes a random password of 24
 // signs (120 bits) and only its fingerprint is written here. The password cannot be worked out from it.
 // Shorter or self-made passwords are never accepted this way, because this file is public.
-const OWNER_KEY = '682e3f900edc792dabd9410e3e1200d245262fefc5904228a58c70ad51dd05f7';
+const OWNER_KEY = '051e24ed6219c6f833b3a16dfa478de01e69878db6c83041f79b5e4568c497e4';
 const MADE = /^[A-HJ-NP-Z2-9]{24}$/;
 const keyOf = v => crypto.createHash('sha256').update('clash-island-owner|' + v).digest('hex');
 const TOKEN_MS = 12 * 3600 * 1000;
