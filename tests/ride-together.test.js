@@ -31,7 +31,9 @@ test('two friends ride in one car, in DUO and in SOLO, and a bot teammate comes 
     for (const p of [a, b]) await p.evaluate(() => { window.pick = DRIVE.cars.findIndex(c => c.K.name && !c.off); });
     await put(a, 2.2); await put(b, -2.2); await a.waitForTimeout(1500);
     await a.evaluate(() => pressE()); assert.ok(await a.evaluate(() => until(() => DRIVE.driving)), label + ': the first one drives');
-    await b.waitForFunction(() => DRIVE.cars[window.pick].seats[0]); await b.waitForTimeout(500);
+    await b.waitForFunction(() => DRIVE.cars[window.pick].seats[0]);
+    // The prompt is redrawn on the next frame, which a slow machine can take a while to reach.
+    await b.waitForFunction(() => /RIDE ALONG/.test($('hint').textContent), null, { timeout: 60000 }).catch(() => {});
     assert.match(await b.evaluate(() => $('hint').textContent), /RIDE ALONG/, label);
     await b.evaluate(() => pressE()); assert.ok(await b.evaluate(() => until(() => DRIVE.mine && !DRIVE.driving)), label + ': the second one is a passenger');
     const from = await b.evaluate(() => [me.x, me.z]); await a.evaluate(async () => { const x = me.x, z = me.z; K.w = 1; await until(() => Math.hypot(me.x - x, me.z - z) > 8, 60000); K.w = 0; K[' '] = 1; await wait(2500); K[' '] = 0; });
