@@ -145,6 +145,14 @@ function mountAccounts(app, express, store = createStore()) {
     record.tokens = [...(record.tokens || []), sha(token)].slice(-MAX_TOKENS);
     return Buffer.from(key).toString('base64url') + '.' + token;
   };
+  // Skins that only the owner gives: a save cannot add one the account was never given.
+  const OWNER_SKINS = ['king'];
+  const honest = (key, profile, before) => {
+    for (const s of OWNER_SKINS) if (!(before && before.ownedSkins || []).includes(s) && !(store.mayOwn && store.mayOwn(key))) {
+      profile.ownedSkins = profile.ownedSkins.filter(x => x !== s); if (profile.skin === s) profile.skin = 'default';
+    }
+    return profile;
+  };
   const reply = (record, token) => ({ name: record.name, token, profile: record.profile });
   async function verify(text) {
     const [k, token] = String(text || '').split('.');
@@ -159,7 +167,7 @@ function mountAccounts(app, express, store = createStore()) {
     const name = String(req.body?.name || '').normalize('NFC').trim(), password = String(req.body?.password || '');
     if (!NAME_RE.test(name) || password.length < 4 || password.length > 200) return res.status(400).json({ error: 'invalid' });
     const salt = crypto.randomBytes(16).toString('hex');
-    const record = { name, salt, hash: (await scrypt(password, salt, 32)).toString('hex'), tokens: [], made: Date.now(), seen: Date.now(), profile: cleanProfile(req.body?.profile) };
+    const record = { name, salt, hash: (await scrypt(password, salt, 32)).toString('hex'), tokens: [], made: Date.now(), seen: Date.now(), profile: honest(keyOf(name), cleanProfile(req.body?.profile)) };
     const token = issueToken(keyOf(name), record);
     if (!await store.create(keyOf(name), record)) return res.status(409).json({ error: 'taken' });
     res.status(201).json(reply(record, token));
@@ -191,6 +199,7 @@ function mountAccounts(app, express, store = createStore()) {
       if (!record) return;
       // A device that has not learned anything yet must not erase the bots' memory.
       if (!profile.brain && record.profile.brain) profile.brain = record.profile.brain;
+      honest(me.key, profile, record.profile);
       record.profile = profile; record.seen = Date.now();
       await store.put(me.key, record);
     });

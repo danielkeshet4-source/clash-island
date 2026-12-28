@@ -97,7 +97,7 @@
       const list = el('ul');
       if (g.kbucks) list.append(el('li', '', '+' + g.kbucks + ' Pearls'));
       if (g.xp) list.append(el('li', '', '+' + g.xp + ' XP'));
-      for (const s of g.skins || []) list.append(el('li', '', s === 'rabbit' ? 'NINJA RABBIT' : 'CHICKEN WARRIOR'));
+      for (const s of g.skins || []) list.append(el('li', '', (SK.find(k => k.id === s) || { n: s }).n));
       for (const d of g.dances || []) { const f = CF.DANCES.find(x => x.id === d); if (f) list.append(el('li', '', f.name)); }
       b.before(list); b.textContent = L('מעולה', 'NICE');
     };

@@ -132,7 +132,7 @@
   // ---------- apply a pose to a jointed GLB skin ----------
   let tmp = null;
   const vectors = () => tmp || (tmp = { v: new THREE.Vector3(), r: new THREE.Vector3(), e: new THREE.Euler(), q: new THREE.Quaternion(), up: new THREE.Quaternion(), inv: new THREE.Quaternion() });
-  const FORE_REST = { default: [.1, -1, .1], rabbit: [.56, -.83, 0], chicken: [.25, -1, 0] };
+  const FORE_REST = { default: [.1, -1, .1], rabbit: [.56, -.83, 0], chicken: [.25, -1, 0], king: [.26, -1, .08] };
   // blend eases from the walking pose into the dance. Returns where to put the whole body.
   function applyDance(nodes, skinId, pose, blend) {
     const T = vectors(), chicken = skinId === 'chicken';

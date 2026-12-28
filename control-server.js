@@ -2,7 +2,9 @@
 // The site opens with the ADMIN_PASSWORD environment variable. Nothing secret is kept in this file.
 const crypto = require('crypto');
 
-const SKINS = ['rabbit', 'chicken'];
+const SKINS = ['rabbit', 'chicken', 'king'];
+// These skins can only come from the owner's site. The server remembers who received them.
+const OWNER_SKINS = ['king'];
 const DANCE_IDS = ['wave', 'floss', 'robot', 'disco', 'jacks', 'kicks', 'spin', 'chicken'];
 const DEFAULTS = {
   closed: false, closedText: '', offModes: [], waitSec: 20, winRounds: 25,
@@ -58,6 +60,7 @@ module.exports = function createControl(ctx) {
   const users = new Map();   // number -> user
   const userKeys = new Map(); // device|name -> user
   const events = [];
+  const kings = new Set(); // players who were given an owner-only skin: device|name, or @account
   const tokens = new Map();
   const failures = new Map();
   const password = String(process.env.ADMIN_PASSWORD || '');
@@ -177,6 +180,14 @@ module.exports = function createControl(ctx) {
     return 'פעולה לא מוכרת.';
   }
 
+  // ---- owner-only skins ----
+  const named = key => kings.has('@' + key) || [...kings].some(k => k.endsWith('|' + key));
+  function crown(user) { kings.add(user.key); for (const s of socketsOf(user)) if (s.data.socialKey) kings.add('@' + s.data.socialKey); }
+  const mayWear = socket => {
+    const user = users.get(socket.data.userId), account = socket.data.socialKey;
+    return !!(user && kings.has(user.key)) || !!(account && named(account));
+  };
+
   function sendGifts(user) { if (user.gifts.length) tell(user, 'ctl:gift', user.gifts); }
 
   function rosterFor(room) {
@@ -235,6 +246,8 @@ module.exports = function createControl(ctx) {
       if (!at) return done({ error: 'הפאנל עובד בתוך משחק.' });
       // Gifts from inside a match: only a player with the admin panel, and never to themselves.
       if (d.action === 'gift') {
+        // Owner-only skins are given from the owner's site and nowhere else.
+        if (d.value && Array.isArray(d.value.skins)) d.value.skins = d.value.skins.filter(x => !OWNER_SKINS.includes(x));
         const mates = [...at.room.players.keys()].map(id => { const s = io.sockets.sockets.get(id); return s && users.get(s.data.userId); });
         const targets = (d.scope === 'room' ? mates : mates.filter(u => u && u.id === Number(d.uid))).filter(u => u && u !== actor);
         if (!targets.length) return done({ error: 'אין כאן שחקן אחר לתת לו.' });
@@ -306,7 +319,7 @@ module.exports = function createControl(ctx) {
     parties: [...(ctx.parties || new Map()).values()].map(p => [...p.members.values()]).filter(list => list.length && !list.some(m => { const s = io.sockets.sockets.get(m.id); return s && (s.data.roomCode || s.data.queueTicketId); })).map(list => ({ names: list.map(m => m.name) }))
   });
   // Everything the owner set, so their browser can put it back after the server restarts.
-  const backup = () => ({ settings, users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, admin: u.admin, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
+  const backup = () => ({ settings, kings: [...kings], users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, admin: u.admin, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
   function restore(data) {
     if (touched || !data || typeof data !== 'object') return false;
     apply(data);
@@ -315,6 +328,7 @@ module.exports = function createControl(ctx) {
   }
   function apply(data) {
     settings = cleanSettings(data.settings, settings);
+    for (const k of (Array.isArray(data.kings) ? data.kings : []).slice(0, 5000)) if (typeof k === 'string' && /^(@|[a-f0-9]{32}\|).{1,40}$/u.test(k)) kings.add(k);
     for (const row of (Array.isArray(data.users) ? data.users : []).slice(0, 500)) {
       const m = /^([a-f0-9]{32})\|/.exec(String(row && row.key || ''));
       if (!m) continue;
@@ -322,6 +336,7 @@ module.exports = function createControl(ctx) {
       if (!user) break;
       user.admin = row.admin === true; user.bannedUntil = num(row.bannedUntil, 0, 1e14, 0); user.banText = text(row.banText, 120);
       user.gifts = (Array.isArray(row.gifts) ? row.gifts : []).slice(0, 20).map(g => { const c = cleanGift(g); if (c && /^[a-f0-9]{16}$/.test(g.id)) c.id = g.id; return c; }).filter(Boolean);
+      if (user.gifts.some(g => g.skins.some(s => OWNER_SKINS.includes(s)))) kings.add(user.key);
       tell(user, 'ctl:you', you(user));
       if (isBanned(user)) kick(user, user.banText); else sendGifts(user);
     }
@@ -360,7 +375,8 @@ module.exports = function createControl(ctx) {
       if (!cleanGift(d.value)) return 'בחר לפחות דבר אחד לתת.';
       for (const user of targets) {
         if (user.gifts.length >= 20) { if (targets.length === 1) return 'כבר מחכות לשחקן 20 מתנות.'; continue; }
-        user.gifts.push(cleanGift(d.value)); sendGifts(user);
+        const g = cleanGift(d.value); if (g.skins.some(s => OWNER_SKINS.includes(s))) crown(user);
+        user.gifts.push(g); sendGifts(user);
       }
       log(d.uid === 'all' ? `מתנה נשלחה ל-${targets.length} שחקנים` : `מתנה נשלחה אל ${targets[0].name}`);
     },
@@ -424,7 +440,7 @@ module.exports = function createControl(ctx) {
   const ticker = setInterval(() => { if (site.sockets.size) site.emit('state', state()); }, 1000);
   ticker.unref();
 
-  return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing };
+  return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing, mayWear, mayOwn: named };
 };
 
 const ACTION_NAMES = { kick: 'הוצאה מהמשחק', message: 'הודעה אישית', heal: 'ריפוי', kill: 'הדחה', freeze: 'הקפאה', god: 'חסינות', hide: 'היעלמות', fly: 'תעופה', size: 'שינוי גודל', launch: 'שיגור לשמיים', dance: 'ריקוד', gear: 'ציוד מלא', goto: 'קפיצה אל שחקן', bring: 'הבאת שחקן' };

@@ -81,10 +81,16 @@ function safeName(value) {
   const s = String(value || 'PLAYER').replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 18);
   return s || 'PLAYER';
 }
+// What a player asks to wear. An owner-only skin is taken off anyone who was not given it.
+function dress(socket, value) {
+  const look = cleanAppearance(value);
+  if (look.skin === 'king' && !(control && control.mayWear(socket))) look.skin = 'default';
+  return look;
+}
 function cleanAppearance(value) {
   const a = value && typeof value === 'object' ? value : {};
   const color = typeof a.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(a.color) ? a.color.toLowerCase() : null;
-  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)), skin: a.skin === 'chicken' || a.skin === 'rabbit' ? a.skin : 'default' };
+  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)), skin: ['chicken', 'rabbit', 'king'].includes(a.skin) ? a.skin : 'default' };
 }
 function cleanInventorySnapshot(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};
@@ -581,7 +587,7 @@ function enqueueMatch(socket, data) {
       }
     }
   } else {
-    members = [{ id: socket.id, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) }];
+    members = [{ id: socket.id, name: safeName(data && data.name), appearance: dress(socket, data && data.appearance) }];
   }
 
   const queue = getQueue(mode);
@@ -686,7 +692,7 @@ io.on('connection', socket => {
     const code = makeCode();
     const key = partyKey(data && data.key);
     const party = { code, hostId: socket.id, leaderKey: key, members: new Map() };
-    party.members.set(socket.id, { id: socket.id, key, name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
+    party.members.set(socket.id, { id: socket.id, key, name: safeName(data && data.name), appearance: dress(socket, data && data.appearance) });
     parties.set(code, party);
     socket.data.partyCode = code;
     socket.join('party:' + code);
@@ -704,7 +710,7 @@ io.on('connection', socket => {
     }
     if (party.members.size >= PARTY_LIMIT) return socket.emit('partyError', { message: 'This group is full (4 players maximum).' });
     if (socket.data.partyCode) removeFromParty(socket);
-    party.members.set(socket.id, { id: socket.id, key: partyKey(data && data.key), name: safeName(data && data.name), appearance: cleanAppearance(data && data.appearance) });
+    party.members.set(socket.id, { id: socket.id, key: partyKey(data && data.key), name: safeName(data && data.name), appearance: dress(socket, data && data.appearance) });
     socket.data.partyCode = code;
     socket.join('party:' + code);
     socket.emit('partyJoined', partySnapshot(party));
@@ -723,7 +729,7 @@ io.on('connection', socket => {
       if (stale) { stale.data.partyCode = null; stale.leave('party:' + code); }
     }
     const was = old.id;
-    party.members = new Map([...party.members].map(([id, m]) => id === was ? [socket.id, { ...m, id: socket.id, away: false, timer: null, name: safeName(data.name), appearance: cleanAppearance(data.appearance) }] : [id, m]));
+    party.members = new Map([...party.members].map(([id, m]) => id === was ? [socket.id, { ...m, id: socket.id, away: false, timer: null, name: safeName(data.name), appearance: dress(socket, data.appearance) }] : [id, m]));
     if (party.leaderKey === key || party.hostId === was) party.hostId = socket.id;
     socket.data.partyCode = code;
     socket.join('party:' + code);
@@ -738,7 +744,7 @@ io.on('connection', socket => {
     const member = party && party.members.get(socket.id);
     if (!member) return;
     if (data && data.name) member.name = safeName(data.name);
-    member.appearance = cleanAppearance(data && data.appearance);
+    member.appearance = dress(socket, data && data.appearance);
     emitParty(party);
   });
 
@@ -746,7 +752,7 @@ io.on('connection', socket => {
   // for the next movement snapshot. Also keep the party's pre-match profile current.
   socket.on('updateAppearance', data => {
     const name = safeName(data && data.name);
-    const appearance = cleanAppearance(data && data.appearance);
+    const appearance = dress(socket, data && data.appearance);
     const party = socket.data.partyCode && parties.get(socket.data.partyCode);
     const member = party && party.members.get(socket.id);
     if (member) { member.name = name; member.appearance = appearance; emitParty(party); }
@@ -795,7 +801,7 @@ io.on('connection', socket => {
     if (roomFor(socket)) removeRemoteRoomPlayer(socket);
     const code = makeCode();
     const room = { code, mode, capacity: config.capacity, teamSize: config.teamSize, duel: true, hostId: socket.id, started: false, round: 1, scores: [0, 0], players: new Map(), bots: [], resetTimer: null };
-    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null, inventory: cleanInventorySnapshot(null), lootDropped: false });
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot: 0, teamSlot: 0, appearance: dress(socket, data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null, inventory: cleanInventorySnapshot(null), lootDropped: false });
     rooms.set(code, room); socket.join(code); socket.data.roomCode = code;
     socket.emit('roomCreated', { code, mode, capacity: room.capacity, hostId: socket.id, started: false, players: [...room.players.values()] });
   });
@@ -806,7 +812,7 @@ io.on('connection', socket => {
     if (room.players.size >= room.capacity) return socket.emit('roomError', { message: 'That room is full.' });
     if (roomFor(socket)) removeRemoteRoomPlayer(socket);
     const slot = room.players.size;
-    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, appearance: cleanAppearance(data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null, inventory: cleanInventorySnapshot(null), lootDropped: false });
+    room.players.set(socket.id, { id: socket.id, name: safeName(data.name), team: 0, slot, teamSlot: slot % 2, appearance: dress(socket, data.appearance), weaponId: 0, weaponTier: 0, hp: 100, alive: true, lastBotDamage: 0, x: 0, y: 0, z: 24, yaw: 0, pitch: 0, lastState: 0, stateAt: now(), hasSyncedState: false, lastShot: 0, lastHit: 0, recentShot: null, inventory: cleanInventorySnapshot(null), lootDropped: false });
     socket.join(code); socket.data.roomCode = code;
     socket.emit('roomJoined', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
     io.to(code).emit('roomUpdate', { code, mode: room.mode, capacity: room.capacity, hostId: room.hostId, started: false, players: [...room.players.values()] });
@@ -855,7 +861,7 @@ io.on('connection', socket => {
     player.yaw = Math.max(-Math.PI * 4, Math.min(Math.PI * 4, yaw));
     player.pitch = Math.max(-1.5, Math.min(1.5, pitch));
     if (data.name) player.name = safeName(data.name);
-    if (data.appearance) player.appearance = cleanAppearance(data.appearance);
+    if (data.appearance) player.appearance = dress(socket, data.appearance);
     const weaponId = Number(data.weaponId);
     if (Number.isInteger(weaponId) && weaponId >= -1 && weaponId <= 8) player.weaponId = weaponId;
     const weaponTier = Number(data.weaponTier);
@@ -1173,6 +1179,7 @@ control = createControl({
   listAccounts: find => listAccounts(accounts, find),
   loadState: () => accounts.loadState(), saveState: value => accounts.saveState(value)
 });
+accounts.mayOwn = key => control.mayOwn(key);
 
 const port = Number(process.env.PORT || 3000);
 if (require.main === module) {

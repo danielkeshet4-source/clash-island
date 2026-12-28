@@ -1100,17 +1100,23 @@ function buildChickenModel(){
 }
 // ---- GLB character skins: jointed models that follow the procedural animation rig ----
 const FP_PAW=new THREE.MeshLambertMaterial({color:0xd69466}),FP_SLEEVE=new THREE.MeshLambertMaterial({color:0xd6d2c5});
-const SKIN_FILES={default:'/models/street_rebel.glb',rabbit:'/models/ninja_rabbit.glb',chicken:'/models/chicken_fighter.glb'},SKIN_SCALE=1.1,skinAssets={},AVATARS=new Set();
+const SKIN_FILES={default:'/models/street_rebel.glb',rabbit:'/models/ninja_rabbit.glb',chicken:'/models/chicken_fighter.glb',king:'/models/street_king.glb'},SKIN_SCALE=1.1,skinAssets={},AVATARS=new Set();
 function loadSkinAsset(id){
   if(!skinAssets[id])skinAssets[id]=new Promise((ok,fail)=>new THREE.GLTFLoader().load(SKIN_FILES[id],file=>ok(file.scene),undefined,error=>{delete skinAssets[id];fail(error)}));
   return skinAssets[id];
+}
+// A copy of a skin. One that bends in one piece (a skinned mesh) also gets its own joints.
+function cloneSkin(source){
+  const model=source.clone(true),joints={};model.traverse(o=>{if(o.isBone)joints[o.name]=o});
+  model.traverse(o=>{if(o.isSkinnedMesh)o.bind(new THREE.Skeleton(o.skeleton.bones.map(b=>joints[b.name]),o.skeleton.boneInverses),o.bindMatrix)});
+  return model;
 }
 function ensureSkin(g,id){
   const u=g.userData;u.glb=u.glb||{};u.glbPending=u.glbPending||{};
   if(u.glb[id]||u.glbPending[id]||!THREE.GLTFLoader)return;
   u.glbPending[id]=true;
   loadSkinAsset(id).then(source=>{
-    const model=source.clone(true),holder=new THREE.Group(),nodes={},tints=[],copies=new Map();
+    const model=cloneSkin(source),holder=new THREE.Group(),nodes={},tints=[],copies=new Map();
     model.traverse(o=>{
       if(o.isMesh){
         o.raycast=()=>{};o.castShadow=true;o.receiveShadow=true; // hit detection keeps using the original hitbox rig
@@ -1138,7 +1144,7 @@ function placeHeldWeapon(g){const held=g.userData.heldWeapon;if(held&&held.paren
 // The weapon is placed in front of the chest and both arms are solved to reach it, so it
 // never floats, never drags behind the hands and always points where the character aims.
 const IK={s:new THREE.Vector3(),t:new THREE.Vector3(),e:new THREE.Vector3(),d:new THREE.Vector3(),p:new THREE.Vector3(),r:new THREE.Vector3(),m:new THREE.Matrix4(),q:new THREE.Quaternion(),q2:new THREE.Quaternion(),grip:new THREE.Vector3(),fore:new THREE.Vector3(),off:new THREE.Vector3()};
-const HAND={default:[.045,-.35,.02],rabbit:[.17,-.36,0]},WING=[.3,-.72,0];
+const HAND={default:[.045,-.35,.02],rabbit:[.17,-.36,0],king:[.1,-.38,.029]},WING=[.3,-.72,0];
 function reach(n,id,side,target,weight){
   const L=side>0?'L':'R',arm=n['arm_'+L]||n['wing_'+L],fore=n['fore_'+L],torso=n.torso.o;if(!arm)return;
   IK.s.copy(arm.o.position).applyQuaternion(torso.quaternion).add(torso.position);
@@ -1704,8 +1710,10 @@ function setAvatarHeldWeapon(g,weaponId,tier){
   g.userData.heldWeaponSignature=sig;
   placeHeldWeapon(g);
 }
-var skin=0,curCol=null;const SK=[{n:'STREET REBEL',id:'default'},{n:'NINJA RABBIT',id:'rabbit'},{n:'CHICKEN WARRIOR',id:'chicken'}];
-function setSkin(i){skin=SKIN_FILES[i]?i:'default';FP_SLEEVE.color.setHex(skin==='chicken'?0xddd6c8:skin==='rabbit'?0x1f1d22:0xd6d2c5);FP_PAW.color.setHex(skin==='default'?0xd69466:0xeeece8);meG.userData.tint=curCol||null;setAvatarSkin(meG,skin);if(skin==='chicken'&&curCol)setChickenColor(meG.userData.chickenRig,curCol);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
+var skin=0,curCol=null;const SK=[{n:'STREET REBEL',id:'default'},{n:'NINJA RABBIT',id:'rabbit'},{n:'CHICKEN WARRIOR',id:'chicken'},{n:'STREET KING',id:'king',gift:true}];
+// Skins that only the owner can give never appear on bots or in the shop.
+const BOT_SKINS=SK.filter(s=>!s.gift);
+function setSkin(i){skin=SKIN_FILES[i]?i:'default';FP_SLEEVE.color.setHex(skin==='chicken'?0xddd6c8:skin==='rabbit'?0x1f1d22:skin==='king'?0xe9e1da:0xd6d2c5);FP_PAW.color.setHex(skin==='default'||skin==='king'?0xd69466:0xeeece8);meG.userData.tint=curCol||null;setAvatarSkin(meG,skin);if(skin==='chicken'&&curCol)setChickenColor(meG.userData.chickenRig,curCol);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
 let activeDance='groove',danceUntil=0;
 function renderOwnedLockerSkins(){const root=$('lk-sk'),u=acct?users()[acct]:null,owned=new Set(['default',...(u&&Array.isArray(u.ownedSkins)?u.ownedSkins:[])]),items=SK.filter(k=>owned.has(k.id));root.innerHTML='';const count=$('lockerSkinCount');if(count)count.textContent=items.length+' '+(items.length===1?'SKIN':'SKINS');items.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='skin-choice';b.dataset.skinId=k.id;b.innerHTML='<span class="skin-choice-model"></span><small>'+k.n+'</small><i class="skin-owned-mark">OWNED</i>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title='Equip '+k.n;b.onclick=()=>{setSkin(k.id);saveCos();root.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));const canvas=$('lockerCharacterPreview');if(canvas)canvas.dataset.previewSkin=k.id};root.append(b);skinThumb(k.id,b.querySelector('.skin-choice-model'));if(k.id==='chicken'){const c=document.createElement('canvas');c.className='skin-tile-preview';b.prepend(c);mountChickenPreview(c)}});if(!owned.has(skin))setSkin('default');else setSkin(skin);const canvas=$('lockerCharacterPreview');if(canvas)mountLockerPreview(canvas);renderOwnedLockerDances()};
 const DANCE_ITEMS=CF.DANCES;
@@ -1715,7 +1723,7 @@ function skinThumb(id,slot){
   if(!THREE.GLTFLoader)return;
   loadSkinAsset(id).then(source=>{
     const r=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});r.setSize(240,300);r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;
-    const sc=new THREE.Scene(),m=source.clone(true),cm=new THREE.PerspectiveCamera(30,.8,.1,30);sc.add(new THREE.HemisphereLight(0xffffff,0x4c4566,1.25));const k=new THREE.DirectionalLight(0xffffff,1.3);k.position.set(3,4,5);sc.add(k,m);
+    const sc=new THREE.Scene(),m=cloneSkin(source),cm=new THREE.PerspectiveCamera(30,.8,.1,30);sc.add(new THREE.HemisphereLight(0xffffff,0x4c4566,1.25));const k=new THREE.DirectionalLight(0xffffff,1.3);k.position.set(3,4,5);sc.add(k,m);
     const box=new THREE.Box3().setFromObject(m),size=box.getSize(new THREE.Vector3()),mid=box.getCenter(new THREE.Vector3()),dist=Math.max(size.y,size.x/.8)/(2*Math.tan(Math.PI/12))*1.06;
     cm.position.set(mid.x+dist*.3,mid.y+.1,mid.z+dist);cm.lookAt(mid);r.render(sc,cm);skinThumbs[id]=r.domElement.toDataURL();r.dispose();r.forceContextLoss();slot.innerHTML='<img alt="" src="'+skinThumbs[id]+'">';
   }).catch(()=>{});
@@ -2768,10 +2776,10 @@ function fire(){const w=WP[sid[wi]],f=dirF(),F=fpv(),head=new THREE.Vector3(me.x
 function hurt(d){if(healT>0){healT=0;toast('MEDKIT CANCELLED')}if(window.icNetActive&&window.icNetBotDamage){window.icNetBotDamage(d);return}hp-=d;if(d>1){shake+=.5;dmgT=.35}if(hp<=0){hp=0;if(duelModeActive){finishDuelRound(false);hp=100;return}end(false)}}
 function end(win){if(mode==='over')return;mode='over';if(window.DRIVE)DRIVE.quit();vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false;bumpStats(win);document.exitPointerLock&&document.exitPointerLock();$('et').textContent=win?'YOU WIN!':'YOU DIED';$('em').textContent=win?'ISLAND CHAMPION - you are the last one standing. Eliminations: '+elims:'#'+(bots.length+1)+' of '+tot+'. Eliminations: '+elims;$('end').style.display='flex'}
 // bots
-function botSkin(g,name){let h=2166136261;for(const c of String(name))h=Math.imul(h^c.charCodeAt(0),16777619);setAvatarSkin(g,SK[((h>>>7)%SK.length+SK.length)%SK.length].id)}
+function botSkin(g,name){let h=2166136261;for(const c of String(name))h=Math.imul(h^c.charCodeAt(0),16777619);setAvatarSkin(g,BOT_SKINS[((h>>>7)%BOT_SKINS.length+BOT_SKINS.length)%BOT_SKINS.length].id)}
 const BOT_LOCAL_A=['Swift','Brave','Lucky','Neon','Shadow','Turbo','Frost','Cosmic','Wild','Silent','Rapid','Mighty','Storm','Clever','Golden','Arctic'];const BOT_LOCAL_B=['Falcon','Panda','Ninja','Comet','Viper','Otter','Rocket','Wolf','Tiger','Pirate','Lynx','Shark','Raven','Fox','Cobra','Ranger'];function randomLocalBotName(i){return BOT_LOCAL_A[Math.floor(R()*BOT_LOCAL_A.length)]+BOT_LOCAL_B[Math.floor(R()*BOT_LOCAL_B.length)]+(10+(i*13+(R()*80|0))%90)}
 const BC=[0x8b1e2d,0x2d2f5a,0x1f4d3a,0x5a2d6b,0x6b4a1f];// Bot characters are kept and used again in the next match, so memory does not grow.
-const botPool=[],botSkinOf=name=>{let h=2166136261;for(const c of String(name))h=Math.imul(h^c.charCodeAt(0),16777619);return SK[((h>>>7)%SK.length+SK.length)%SK.length].id};
+const botPool=[],botSkinOf=name=>{let h=2166136261;for(const c of String(name))h=Math.imul(h^c.charCodeAt(0),16777619);return BOT_SKINS[((h>>>7)%BOT_SKINS.length+BOT_SKINS.length)%BOT_SKINS.length].id};
 function freeAvatar(g){if(g.userData.pooled&&!botPool.includes(g))botPool.push(g)}
 function takeAvatar(name){
   const want=botSkinOf(name);let i=botPool.findIndex(g=>g.userData.skinId===want);if(i<0&&botPool.length>12)i=0;
