@@ -52,7 +52,7 @@ window.BOTS = (() => {
   let ride = 0;
   function lift(busy) {
     if (busy || ph !== 'ground' || duelModeActive || window.DRIVE && DRIVE.mine) return; for (const l of BW.lifts) {
-      if (Math.abs(me.z - l.z) > 1.3 || me.x > l.x - .9 || me.x < l.x - 2.9) continue; const up = Math.abs(me.y - l.h) < 1.2, low = me.y < CI.LOW - 1 && [.15, 3.25, 6.35].some(y => Math.abs(me.y - y) < .7); if (!up && !low) continue;
+      if (Math.abs(me.z - l.z) > 1.3 || me.x > l.x - .9 || me.x < l.x - 2.9) continue; const up = Math.abs(me.y - l.h) < 1.2, at = Math.round((me.y - .15) / 3.1), low = at >= 0 && at < l.floors && Math.abs(me.y - CI.STORY(at)) < .7; if (!up && !low) continue;
       $('hint').textContent = up ? 'E  -  LIFT DOWN TO THE LOBBY' : 'E  -  LIFT UP TO THE ROOF'; if (jp.e && !eLock && ck() > ride) { ride = ck() + 1.2; eLock = true; jp.e = 0; K.e = 0; me.set(l.x - 1.9, up ? .16 : l.h + .1, l.z); vy = 0; moveVel.x = moveVel.z = 0; yaw = Math.PI / 2; toast(up ? 'LOBBY' : 'ROOF'); dip = .6; } return;
     }
   }

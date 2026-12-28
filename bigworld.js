@@ -6,7 +6,7 @@ window.BW = (() => {
   const root = new T3.Group(); root.name = 'BigIsland'; const box = (w, h, d) => new T3.BoxGeometry(w, h, d), D = new T3.Object3D(), col = new T3.Color();
   let G = null, level = 'balanced';
   // How far things are drawn for each quality setting.
-  const VIEW = { low: { chunks: 1, sites: 55, inside: 26, far: 1300, car: 150 }, balanced: { chunks: 2, sites: 75, inside: 34, far: 1800, car: 220 }, high: { chunks: 3, sites: 105, inside: 48, far: 2500, car: 320 } };
+  const VIEW = { low: { chunks: 1, sites: 55, inside: 26, real: 26, reach: 1, far: 1300, car: 150 }, balanced: { chunks: 2, sites: 75, inside: 34, real: 42, reach: 1, far: 1800, car: 220 }, high: { chunks: 3, sites: 105, inside: 48, real: 70, reach: 2, far: 2500, car: 320 } };
 
   // ---------- which map squares are drawn in detail ----------
   const mask = new T3.DataTexture(new Uint8Array(SIDE * SIDE * 4), SIDE, SIDE, T3.RGBAFormat); mask.magFilter = mask.minFilter = T3.NearestFilter; mask.needsUpdate = true;
@@ -53,8 +53,8 @@ window.BW = (() => {
   let boxInst = null, roofInst = null, topInst = null; const roofIndex = new Map(), topIndex = new Map(), wallMats = new Map(), ZERO = new T3.Matrix4().makeScale(0, 0, 0);
   // Which front a building gets (see GFX.facade): tall towers are often glass, homes keep their boards.
   const styleOf = b => { if (b.house) return 6; const h = B.hash(b.id, 77); return b.h > 30 && h < .5 ? 4 : [0, 1, 2, 3, 4, 5][Math.floor(h * 977) % 6]; };
-  // from: height at which the simple shape starts (0 for all of it, LOW when the real lower floors are there).
-  function setBox(b, from) { if (b.house && from) boxInst.setMatrixAt(b.id, ZERO); else { D.rotation.set(0, b.a, 0); D.position.set(b.x, (from + b.h) / 2, b.z); D.scale.set(b.w, b.h - from, b.d); D.updateMatrix(); boxInst.setMatrixAt(b.id, D.matrix); } boxInst.instanceMatrix.needsUpdate = true; }
+  // from: height at which the simple shape starts (0 for all of it, the first floor when only the lobby is real, the top when nothing of it is needed).
+  function setBox(b, from) { if (from && (b.house || from >= b.h)) boxInst.setMatrixAt(b.id, ZERO); else { D.rotation.set(0, b.a, 0); D.position.set(b.x, (from + b.h) / 2, b.z); D.scale.set(b.w, b.h - from, b.d); D.updateMatrix(); boxInst.setMatrixAt(b.id, D.matrix); } boxInst.instanceMatrix.needsUpdate = true; }
   function setRoof(b, on) { const i = roofIndex.get(b); D.rotation.set(0, b.a, 0); D.position.set(b.x, b.h - .05, b.z); D.scale.set(b.w + 1, 2.7, b.d + 1.2); D.updateMatrix(); roofInst.setMatrixAt(i, on ? D.matrix : ZERO); roofInst.instanceMatrix.needsUpdate = true; }
   function buildBoxes() {
     const all = B.boxes, homes = all.filter(b => b.house), tall = all.filter(b => !b.house), geo = box(1, 1, 1), prism = new T3.BufferGeometry(), P = [[-.5, 0, -.5], [.5, 0, -.5], [.5, 0, .5], [-.5, 0, .5], [-.5, 1, 0], [.5, 1, 0]], tri = [[3, 2, 5], [3, 5, 4], [1, 0, 4], [1, 4, 5], [0, 3, 4], [2, 1, 5]].flat(); prism.setAttribute('position', new T3.Float32BufferAttribute(tri.flatMap(i => P[i]), 3)); prism.computeVertexNormals();
@@ -133,29 +133,37 @@ window.BW = (() => {
   const cells = new Map(), CELL = 60, ck2 = (a, b) => (a + 100) * 1000 + b, sites = new Map(), lifts = []; for (const b of B.boxes) { const k = ck2(Math.floor(b.x / CELL), Math.floor(b.z / CELL)); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(b); }
   function sitesNear(x, z, r) { const list = []; for (let a = Math.floor((x - r) / CELL); a <= Math.floor((x + r) / CELL); a++) for (let b = Math.floor((z - r) / CELL); b <= Math.floor((z + r) / CELL); b++) for (const q of cells.get(ck2(a, b)) || []) if (Math.hypot(q.x - x, q.z - z) < r) list.push(q); return list; }
   const state = new Map(), stateOf = b => { if (!state.has(b.id)) state.set(b.id, { open: new Set(), loot: null }); return state.get(b.id); };
+  // What of a tower is drawn for a player at x, y, z: its real floors from nearby, else the simple front above the lobby.
+  let lastX = 0, lastY = 0, lastZ = 0;
+  function see(s, x, y, z) {
+    if (!s.up) return; const b = s.b, V = VIEW[level], off = Math.hypot(Math.max(0, Math.abs(x - b.x) - b.w / 2), Math.max(0, Math.abs(z - b.z) - b.d / 2)), close = off < V.real + (s.close ? 6 : 0);
+    s.close = close; if (s.up.show(y, close, off < V.inside * .6, V.reach)) setBox(b, close ? b.h : CI.STORY(1));
+  }
   function openSite(b) {
     const s = { b, O: [], T: [], far: [], groups: [], h: null, chests: [], lift: null }, take = o => { s.O.push(...o.O); s.T.push(...o.T); s.far.push(...o.far); s.groups.push(o.g); if (o.h) s.h = o.h; }, st = stateOf(b), y = B.ground(b.x, b.z) + .04 > .06 ? B.ground(b.x, b.z) + .04 : 0, spots = [];
     if (b.house) { take(CI.placeCopy(CI.homeCopy(b.floors, b.look, b.garage), b.x, y, b.z, b.rot, root)); setRoof(b, false); setBox(b, 1); if (B.hash(b.id, 5) < (b.village ? .5 : .42)) spots.push([s.h.chest.x, s.h.chest.z, s.h.chest.y, !!b.village]); }
     else {
-      const o = CI.placeCopy(CI.towerCopy(b.w, b.d, b.floors > 7), b.x, y, b.z, 0, root), wall = o.T[0]; const st = styleOf(b); if (!wallMats.has(st)) wallMats.set(st, GFX.facade(GFX.mat({ color: lin(GFX.FRONTS[st]) }, { roughness: .8 }), false, st)); wall.material = wallMats.get(st); take(o); setBox(b, CI.LOW); const r = CI.placeCopy(CI.roofCopy(b.w, b.d), b.x, b.h, b.z, 0, root); take(r);
-      const bulk = { type: 'townWall', x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, y0: CI.LOW, y1: b.h }; s.O.push(bulk); const m = new T3.Mesh(unit, invisible); m.position.set(b.x, (CI.LOW + b.h) / 2, b.z); m.scale.set(b.w, b.h - CI.LOW, b.d); m.visible = false; m.userData.ref = { type: 'townWall', m }; m.updateMatrixWorld(true); root.add(m); s.groups.push(m); s.T.push(m);
+      const st = styleOf(b), office = b.floors > 7, front = k => { if (!wallMats.has(k)) wallMats.set(k, GFX.facade(GFX.mat({ color: lin(GFX.FRONTS[st]) }, { roughness: .8 }), false, st)); return wallMats.get(k); }, o = CI.placeCopy(CI.towerCopy(b.w, b.d, office), b.x, y, b.z, 0, root); o.T[0].material = front(st); take(o);
+      take(CI.placeCopy(CI.roofCopy(b.w, b.d, b.floors % 2 === 1), b.x, b.h, b.z, 0, root)); s.up = CI.floorsOf(b.w, b.d, office, b.floors, b.id, front('up' + st), st === 4, b.x, b.z, root); s.O.push(...s.up.O); s.T.push(...s.up.T); s.groups.push(s.up.g); setBox(b, CI.STORY(1)); see(s, lastX, lastY, lastZ);
       s.groups.push(CI.ladder(b.h, root, b.x - b.w / 2 - .3, 0, b.z)); s.climb = { x: b.x - b.w / 2 - .45, z: b.z, topY: b.h + .15, reach: 1.25 }; G.climb.push(s.climb);
-      s.lift = { x: b.x + b.w / 2 - 1.55, z: b.z - b.d / 2 + 4.2, h: b.h }; lifts.push(s.lift);
-      spots.push([b.x + b.w / 4, b.z + b.d / 2 - 2.2, 3.25, false], [b.x - b.w / 4, b.z + b.d / 2 - 4, 6.35, false]); if (B.hash(b.id, 8) < .6) spots.push([b.x, b.z - 1, b.h + .02, true]);
+      s.lift = { x: b.x + b.w / 2 - 1.55, z: b.z - b.d / 2 + 4.2, h: b.h, floors: b.floors }; lifts.push(s.lift);
+      const room = (k, side) => [b.x + side * b.w / 4, b.z + b.d / 2 - 2.2, CI.STORY(k), false]; spots.push(room(1, 1), room(2, -1)); if (B.hash(b.id, 8) < .6) spots.push([b.x, b.z - 1, b.h + .02, true]);
+      for (let k = 3; k < b.floors && spots.length < 7; k++) if (B.hash(b.id, 60 + k) < .34) spots.push(room(k, k % 2 ? 1 : -1)); // a chest number has room for 7 in one building
     }
     if (s.h) G.houses.push(s.h); G.O.push(...s.O); G.T.push(...s.T);
-    spots.forEach(([x, z, h, rich], i) => { if (st.open.has(i)) return; const c = G.chest(x, z, h, rich, b.id * 7 + i); c.site = st; c.spot = i; s.chests.push(c); });
+    spots.forEach(([x, z, h, rich], i) => { if (st.open.has(i)) return; const c = G.chest(x, z, h, rich, b.id * 7 + i); c.site = st; c.spot = i; c.indoors = !b.house && h < b.h;  s.chests.push(c); });
     if (!st.loot) { st.loot = []; const f = b.house ? y + .25 : .15; for (let i = 0; i < 2; i++) if (B.hash(b.id, 20 + i) < .6) st.loot.push({ k: i ? 'a' : 'm', a: i ? 1 + Math.floor(B.hash(b.id, 30) * 7) : Math.floor(B.hash(b.id, 31) * 3), x: b.x + (B.hash(b.id, 40 + i) - .5) * 5, z: b.z + (B.hash(b.id, 50 + i) - .5) * 3 + (b.house ? 0 : 3), y: f }); }
     s.items = st.loot.map(q => { const o = G.loot(q.k, q.x, q.z, q.a, 0, q.y); o.spec = q; return o; }); st.loot = []; sites.set(b.id, s);
   }
   function closeSite(id) {
-    const s = sites.get(id), b = s.b, st = stateOf(b); G.dropO(s.O); const T = new Set(s.T); for (let i = G.T.length - 1; i >= 0; i--) if (T.has(G.T[i])) G.T.splice(i, 1); for (const g of s.groups) root.remove(g); if (s.h) { const i = G.houses.indexOf(s.h); if (i >= 0) G.houses.splice(i, 1); } if (s.climb) { const i = G.climb.indexOf(s.climb); if (i >= 0) G.climb.splice(i, 1); } if (s.lift) lifts.splice(lifts.indexOf(s.lift), 1);
+    const s = sites.get(id), b = s.b, st = stateOf(b); G.dropO(s.O); const T = new Set(s.T); for (let i = G.T.length - 1; i >= 0; i--) if (T.has(G.T[i])) G.T.splice(i, 1); for (const g of s.groups) root.remove(g); if (s.up) s.up.drop(); if (s.h) { const i = G.houses.indexOf(s.h); if (i >= 0) G.houses.splice(i, 1); } if (s.climb) { const i = G.climb.indexOf(s.climb); if (i >= 0) G.climb.splice(i, 1); } if (s.lift) lifts.splice(lifts.indexOf(s.lift), 1);
     for (const c of s.chests) { if (c.open) st.open.add(c.spot); G.dropChest(c); } st.loot = s.items.filter(o => G.dropLoot(o)).map(o => o.spec); setBox(b, 0); if (b.house) setRoof(b, true); sites.delete(id);
   }
   const unit = box(1, 1, 1), invisible = new T3.MeshBasicMaterial();
   let siteT = 0; function streamSites(x, z, y, many) {
+    lastX = x; lastY = y; lastZ = z;
     const R = VIEW[level].sites, want = sitesNear(x, z, R).filter(b => !sites.has(b.id)).sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z)); for (const b of want.slice(0, many)) openSite(b);
-    let n = 0; for (const s of [...sites.values()]) { const d = Math.hypot(s.b.x - x, s.b.z - z); if (d > R + 25) { closeSite(s.b.id); if (++n >= many) break; } } const I = VIEW[level].inside; for (const s of sites.values()) { const d = Math.hypot(s.b.x - x, s.b.z - z); for (const [m, kind] of s.far) m.visible = kind === 'inside' ? d < I + s.b.w / 2 : d < I * 1.7; }
+    let n = 0; for (const s of [...sites.values()]) { const d = Math.hypot(s.b.x - x, s.b.z - z); if (d > R + 25) { closeSite(s.b.id); if (++n >= many) break; } } const I = VIEW[level].inside; for (const s of sites.values()) { see(s, x, y, z); const d = Math.hypot(s.b.x - x, s.b.z - z); for (const [m, kind] of s.far) m.visible = kind === 'inside' ? d < I + s.b.w / 2 : d < I * 1.7; }
   }
   // Is there a tall building or a home between two points? Used where the real walls are not built.
   function blocked(o, d, far) { let best = far; for (let s = 0; s <= far + 40; s += 40) for (const b of sitesNear(o.x + d.x * Math.min(s, far), o.z + d.z * Math.min(s, far), 45)) { if (sites.has(b.id)) continue; const c = b.rot % 2, hx = (c ? b.d : b.w) / 2, hz = (c ? b.w : b.d) / 2; let a = 0, e = best; for (const [p, v, lo, hi] of [[o.x, d.x, b.x - hx, b.x + hx], [o.z, d.z, b.z - hz, b.z + hz], [o.y, d.y, 0, b.h]]) { if (Math.abs(v) < 1e-7) { if (p < lo || p > hi) { a = 1; e = 0; } continue; } const t0 = (lo - p) / v, t1 = (hi - p) / v; a = Math.max(a, Math.min(t0, t1)); e = Math.min(e, Math.max(t0, t1)); } if (a <= e && a < best) best = a; } return best < far ? best : Infinity; }

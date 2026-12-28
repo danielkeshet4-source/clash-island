@@ -1101,8 +1101,15 @@ function buildChickenModel(){
 // ---- GLB character skins: jointed models that follow the procedural animation rig ----
 const FP_PAW=new THREE.MeshLambertMaterial({color:0xd69466}),FP_SLEEVE=new THREE.MeshLambertMaterial({color:0xd6d2c5});
 const SKIN_FILES={default:'/models/street_rebel.glb',rabbit:'/models/ninja_rabbit.glb',chicken:'/models/chicken_fighter.glb',king:'/models/street_king.glb'},SKIN_SCALE=1.1,skinAssets={},AVATARS=new Set();
+// Nobody stays unseen on a very slow connection: after this long the simple figure stands in until the look arrives.
+const skinSince={},SKIN_PATIENCE=10000,skinLate=id=>performance.now()-(skinSince[id]||performance.now())>=SKIN_PATIENCE-50;
 function loadSkinAsset(id){
-  if(!skinAssets[id])skinAssets[id]=new Promise((ok,fail)=>new THREE.GLTFLoader().load(SKIN_FILES[id],file=>ok(file.scene),undefined,error=>{delete skinAssets[id];fail(error)}));
+  if(!skinAssets[id])skinAssets[id]=new Promise((ok,fail)=>{
+    skinSince[id]=skinSince[id]||performance.now();let left=3;
+    // a try that neither arrives nor fails within 20 seconds counts as failed
+    const get=()=>{let over=false;const bad=error=>{if(over)return;over=true;clearTimeout(timer);if(--left)setTimeout(get,900);else{delete skinAssets[id];fail(error)}},timer=setTimeout(()=>bad(new Error('Skin download stalled')),20000);
+      new THREE.GLTFLoader().load(SKIN_FILES[id],file=>{over=true;clearTimeout(timer);ok(file.scene)},undefined,bad)};get();
+  });
   return skinAssets[id];
 }
 // A copy of a skin. One that bends in one piece (a skinned mesh) also gets its own joints.
@@ -1111,11 +1118,14 @@ function cloneSkin(source){
   model.traverse(o=>{if(o.isSkinnedMesh)o.bind(new THREE.Skeleton(o.skeleton.bones.map(b=>joints[b.name]),o.skeleton.boneInverses),o.bindMatrix)});
   return model;
 }
+// The looks everybody can wear are fetched as the page opens, so choosing or meeting one never has to wait for it.
+if(THREE.GLTFLoader)for(const id of ['default','rabbit','chicken'])loadSkinAsset(id).catch(()=>{});
 function ensureSkin(g,id){
   const u=g.userData;u.glb=u.glb||{};u.glbPending=u.glbPending||{};
   if(u.glb[id]||u.glbPending[id]||!THREE.GLTFLoader)return;
   u.glbPending[id]=true;
-  loadSkinAsset(id).then(source=>{
+  const coming=loadSkinAsset(id);{const left=SKIN_PATIENCE-(performance.now()-skinSince[id]);if(left>0)setTimeout(()=>{if(u.glbPending[id])showSkin(g)},left)}
+  coming.then(source=>{
     const model=cloneSkin(source),holder=new THREE.Group(),nodes={},tints=[],copies=new Map();
     model.traverse(o=>{
       if(o.isMesh){
@@ -1129,14 +1139,16 @@ function ensureSkin(g,id){
   }).catch(error=>{u.glbPending[id]=false;showSkin(g);console.error('Skin model failed to load; keeping the simple model',id,error)});
 }
 function inHeldWeapon(o,held){for(;o;o=o.parent)if(o===held)return true;return false}
+// The simple figure is only a stand-in for a look that could not be loaded. While one is on its way nothing is
+// drawn, so nobody is seen for a moment as somebody else.
 function showSkin(g){
-  const u=g.userData,id=u.skinId||'default',chicken=id==='chicken',ready=u.glb&&u.glb[id];
+  const u=g.userData,id=u.skinId||'default',chicken=id==='chicken',ready=u.glb&&u.glb[id],simple=!ready&&!!u.skinId&&(!(u.glbPending&&u.glbPending[id])||skinLate(id))||!THREE.GLTFLoader;
   if(u.glb)for(const key of Object.keys(u.glb))u.glb[key].holder.visible=key===id;
   for(const part of u.rabbitParts||[]){
-    part.visible=ready?true:!chicken;const loading=!!(u.glbPending&&u.glbPending[id]);
-    part.traverse(o=>{if(o.isMesh&&!inHeldWeapon(o,u.heldWeapon))o.visible=!ready&&!loading});
+    part.visible=ready?true:!chicken;
+    part.traverse(o=>{if(o.isMesh&&!inHeldWeapon(o,u.heldWeapon))o.visible=simple});
   }
-  if(u.chickenRig)u.chickenRig.visible=chicken&&!ready;
+  if(u.chickenRig)u.chickenRig.visible=chicken&&simple;
   placeHeldWeapon(g);
 }
 function placeHeldWeapon(g){const held=g.userData.heldWeapon;if(held&&held.parent!==g)g.add(held)}
@@ -1437,6 +1449,7 @@ function bunnyPlayer(){
   g.userData.chickenRig.position.y=.04;
   g.add(g.userData.chickenRig);
   g.userData.chickenRig.visible=false;
+  showSkin(g); // nothing is drawn until a look has been chosen
   // Use the correctly-oriented procedural Chicken Warrior for now. Its eyes are
   // clean, separate high-resolution meshes; the imported OBJ has blurry painted eyes.
   // Do not attach the low-clarity OBJ over this model.
@@ -2340,7 +2353,7 @@ function fx(dt){mzl.intensity*=Math.max(0,1-dt*30);cfxUpdate(dt);for(const m of 
     q.it.position.y=q.by+Math.sin(phase)*.012;
     q.g.rotation.y=0;
     if(q.k==='w'&&q.rt>3&&R()<.002)burst(new THREE.Vector3(q.g.position.x,.25,q.g.position.z),0xb6a77a,1,.35,.12,-1.5)
-  }for(const o of chests){{const dx=o.x-me.x,dz=o.z-me.z,dd=dx*dx+dz*dz,far=dd>4900,dim=dd>20000;if(o.m.visible===far)o.m.visible=!far;if(o.beam.visible===dim)o.beam.visible=!dim&&!o.open;if(far)continue}o.lid.gem.rotation.y+=dt*(o.open?5.5:2);if(o.open){o.openAnim=Math.min(1.4,o.openAnim+dt);const t=o.openAnim,ease=1-Math.exp(-t*6.2)*Math.cos(t*10.5);o.lid.rotation.x=-((o.from||0)+(1.92-(o.from||0))*Math.max(0,ease));o.kick=Math.max(0,o.kick-dt*1.8);o.m.rotation.z=Math.sin(t*34)*o.kick;o.m.position.y=o.by+Math.abs(Math.sin(t*28))*o.kick*.07;if(t>1.15){o.lid.rotation.x=-1.92;o.m.rotation.z=0;o.m.position.y=o.by}}else{const pr=o.prog;o.lb+=(pr*.5-o.lb)*(1-Math.exp(-dt*8));o.lid.rotation.x=-(o.lb+Math.sin(c*70+o.x)*pr*pr*.04);o.m.rotation.z=Math.sin(c*52+o.z)*pr*pr*.03;o.m.position.y=o.by+Math.abs(Math.sin(c*61+o.x))*pr*pr*.015;o.leak.scale.set(1,Math.max(.001,pr*1.3),1);o.leak.material.opacity=Math.min(1,pr*1.1);o.seam.scale.y=1+pr*5;o.seam.material.opacity=.34+pr*.66;if(pr>.05&&R()<pr*.7)spark(o.x+(R()-.5)*.8,o.m.position.y+.55,o.z+(R()-.5)*.4,(R()-.5)*.8,1.2+R()*1.8*pr,(R()-.5)*.8,.6+R()*.5,.2+.15*pr,o.rt?RC[o.rt]:0xffd870)}if(!o.open){o.beam.material.opacity=.13+Math.sin(c*2.1+o.x*.07)*.045+o.rt*.025;o.beam.rotation.y+=dt;if(R()<.04&&Math.hypot(me.x-o.x,me.z-o.z)<60)burst(new THREE.Vector3(o.x+(R()-.5)*2,1.2,o.z+(R()-.5)*2),RC[o.rt],1,2,.5,-2)}}
+  }for(const o of chests){{const dx=o.x-me.x,dz=o.z-me.z,dd=dx*dx+dz*dz,up=o.indoors?Math.abs(o.by-me.y):0,far=dd>4900||up>2.6,dim=dd>20000||up>7;if(o.m.visible===far)o.m.visible=!far;if(o.beam.visible===dim)o.beam.visible=!dim&&!o.open;if(far)continue}o.lid.gem.rotation.y+=dt*(o.open?5.5:2);if(o.open){o.openAnim=Math.min(1.4,o.openAnim+dt);const t=o.openAnim,ease=1-Math.exp(-t*6.2)*Math.cos(t*10.5);o.lid.rotation.x=-((o.from||0)+(1.92-(o.from||0))*Math.max(0,ease));o.kick=Math.max(0,o.kick-dt*1.8);o.m.rotation.z=Math.sin(t*34)*o.kick;o.m.position.y=o.by+Math.abs(Math.sin(t*28))*o.kick*.07;if(t>1.15){o.lid.rotation.x=-1.92;o.m.rotation.z=0;o.m.position.y=o.by}}else{const pr=o.prog;o.lb+=(pr*.5-o.lb)*(1-Math.exp(-dt*8));o.lid.rotation.x=-(o.lb+Math.sin(c*70+o.x)*pr*pr*.04);o.m.rotation.z=Math.sin(c*52+o.z)*pr*pr*.03;o.m.position.y=o.by+Math.abs(Math.sin(c*61+o.x))*pr*pr*.015;o.leak.scale.set(1,Math.max(.001,pr*1.3),1);o.leak.material.opacity=Math.min(1,pr*1.1);o.seam.scale.y=1+pr*5;o.seam.material.opacity=.34+pr*.66;if(pr>.05&&R()<pr*.7)spark(o.x+(R()-.5)*.8,o.m.position.y+.55,o.z+(R()-.5)*.4,(R()-.5)*.8,1.2+R()*1.8*pr,(R()-.5)*.8,.6+R()*.5,.2+.15*pr,o.rt?RC[o.rt]:0xffd870)}if(!o.open){o.beam.material.opacity=.13+Math.sin(c*2.1+o.x*.07)*.045+o.rt*.025;o.beam.rotation.y+=dt;if(R()<.04&&Math.hypot(me.x-o.x,me.z-o.z)<60)burst(new THREE.Vector3(o.x+(R()-.5)*2,1.2,o.z+(R()-.5)*2),RC[o.rt],1,2,.5,-2)}}
   cld.forEach(g=>{g.position.x+=dt*1.5;if(g.position.x>2100)g.position.x=-2100});}
 // HUD
 WP.slice(0,5).forEach((w,i)=>{const d=document.createElement('div');d.className='sl';d.style.setProperty('--rc',w.rc);d.innerHTML='<b>'+(i+1)+'</b>'+w.n;$('slots').append(d)});
@@ -2469,7 +2482,7 @@ function push(p,rad,y){
     {d:right-p.x,axis:'x',v:right+rad+skin},
     {d:p.z-back,axis:'z',v:back-rad-skin},
     {d:front-p.z,axis:'z',v:front+rad+skin}
-   ].sort((a,b)=>a.d-b.d);
+   ].filter(e=>!o.room||(e.axis==='x'?(e.v-p.x)*(o.room[0]-p.x):(e.v-p.z)*(o.room[1]-p.z))>=0).sort((a,b)=>a.d-b.d); // furniture lets go towards its room, never through a wall
    const e=exits[0];if(e.axis==='x')p.x=e.v;else p.z=e.v;
   }
  }

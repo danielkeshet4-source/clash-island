@@ -148,7 +148,11 @@ window.GFX = (() => {
       s.vertexShader = 'varying vec3 vP,vWN,vW;varying float vSt,vTop;' + (instanced ? 'attribute float aStyle;' : 'uniform float uStyle;') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         ${instanced ? `vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vec3 sc=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
         vP=vec3(position.x*sc.x,wp.y,position.z*sc.z);vWN=normalize(mat3(instanceMatrix)*(normal/(sc*sc)));vSt=aStyle;vTop=instanceMatrix[3].y+sc.y*.5;`
-        : `vec4 wp=modelMatrix*vec4(position,1.);vP=vec3(position.x,wp.y,position.z);vWN=normalize(mat3(modelMatrix)*normal);vSt=uStyle;vTop=999.;`}
+        : `vec4 at=vec4(position,1.);
+        #ifdef USE_INSTANCING
+        at=instanceMatrix*at; // one storey repeated up the building
+        #endif
+        vec4 wp=modelMatrix*at;vP=vec3(position.x,wp.y,position.z);vWN=normalize(mat3(modelMatrix)*normal);vSt=uStyle;vTop=999.;`}
         vW=wp.xyz;`);
       s.fragmentShader = 'varying vec3 vP,vWN,vW;varying float vSt,vTop;float vGlass=0.;vec3 vShine=vec3(0.);\n' + SKY + FACADE + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         if(abs(vWN.y)<.5){
@@ -192,9 +196,11 @@ window.GFX = (() => {
           if(st==4.&&roofLine>=.75)diffuseColor.rgb=mix(wall*.5,glassCol,mix(.8,area,blur));
           vGlass=far_*(1.-clamp(frame,0.,1.));
           ` : `
+          if(dot(vWN.xz,vP.xz)<0.){diffuseColor.rgb=vec3(.84,.79,.69)*(y-floor((y-.15)/3.1)*3.1<.27?.6:1.);} // painted walls inside, with a skirting board
+          else{
           diffuseColor.rgb=base*(y<.5?.55:1.);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.6,.57,.5),line(g.y,.985,.022,w.y)*blur*.8);
-          `}
+          }`}
           // soft darkening near the ground and grime under the ledges
           diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,4.,y))*(1.-.1*smoothstep(.7,.98,g.y)*rnd(floor(vec2(u*3.,id.y))));
           if(vGlass>0.){
