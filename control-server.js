@@ -103,7 +103,7 @@ module.exports = function createControl(ctx) {
     note(user);
     const proven = [...user.devices].filter(([, d]) => d.signed).map(([id]) => id);
     if (proven.length) proven.forEach(id => user.trusted.add(id));
-    else if (!user.trusted.size) for (const id of user.devices.keys()) user.trusted.add(id);
+    else if (!user.trusted.size && !user.account) for (const id of user.devices.keys()) user.trusted.add(id);
   }
   // Remembers which devices are signed in. The account is checked a moment after the page says hello.
   function note(user) {
@@ -127,7 +127,7 @@ module.exports = function createControl(ctx) {
   function mergedProfile(user) {
     let list = [...user.devices.values()].filter(d => d.profile);
     if (list.some(d => d.signed)) list = list.filter(d => d.signed);
-    if (!list.length) return {};
+    if (!list.length) return user.account || {};
     list.sort((a, b) => b.at - a.at); const top = k => Math.max(...list.map(d => d.profile[k] || 0));
     return { ...list[0].profile, level: top('level'), wins: top('wins'), elims: top('elims'), skins: SKINS.filter(s => list.some(d => d.profile.skins.includes(s))) };
   }
@@ -173,6 +173,7 @@ module.exports = function createControl(ctx) {
 
   // Actions on one player. They work the same from the site and from the in-game panel.
   function playerAction(user, action, value, actor) {
+    if ((action === 'kick' || action === 'message') && !user.sockets.size) return 'השחקן לא מחובר עכשיו.';
     if (action === 'kick') { kick(user, text(value, 120)); return ''; }
     if (action === 'message') { const m = text(value, 160); if (!m) return 'כתוב הודעה קודם.'; tell(user, 'ctl:say', { message: m }); return ''; }
     const at = place(user);
@@ -229,7 +230,7 @@ module.exports = function createControl(ctx) {
   function crown(user) {
     trustNow(user);
     for (const id of user.trusted) kings.add(id + '|' + user.key);
-    if ([...user.devices.values()].some(d => d.signed)) kings.add('@' + user.key);
+    if (user.account || [...user.devices.values()].some(d => d.signed)) kings.add('@' + user.key);
   }
   // A player has a new name: the admin panel, a block, waiting gifts and an owner-only skin go with it.
   function renamed(from, to, name) {
@@ -431,7 +432,7 @@ module.exports = function createControl(ctx) {
     parties: [...(ctx.parties || new Map()).values()].map(p => [...p.members.values()]).filter(list => list.length && !list.some(m => { const s = io.sockets.sockets.get(m.id); return s && (s.data.roomCode || s.data.queueTicketId); })).map(list => ({ names: list.map(m => m.name) }))
   });
   // Everything the owner set, so their browser can put it back after the server restarts.
-  const backup = () => ({ settings, kings: [...kings], users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, devices: [...u.trusted].slice(0, MAX_DEVICES), admin: u.admin, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
+  const backup = () => ({ settings, kings: [...kings], users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, devices: [...u.trusted].slice(0, MAX_DEVICES), account: !!u.account, admin: u.admin, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
   function restore(data) {
     if (touched || !data || typeof data !== 'object') return false;
     apply(data);
@@ -450,6 +451,7 @@ module.exports = function createControl(ctx) {
       const user = findUser(ctx.safeName(row.name));
       if (!user) break;
       for (const d of devices) user.trusted.add(d);
+      if (row.account === true && !user.account) user.account = {};
       user.admin = user.admin || row.admin === true;
       const until = num(row.bannedUntil, 0, 1e14, 0); if (until > user.bannedUntil) { user.bannedUntil = until; user.banText = text(row.banText, 120); }
       const had = new Set(user.gifts.map(g => g.id));
@@ -552,6 +554,21 @@ module.exports = function createControl(ctx) {
       if (!ctx.listAccounts) return reply({ error: 'רשימת החשבונות לא זמינה.' });
       try { reply(await ctx.listAccounts(text(data && data.find, 40))); }
       catch (e) { console.error('Could not list accounts:', e.message); reply({ error: 'אי אפשר לקרוא את החשבונות כרגע. נסה שוב בעוד רגע.' }); }
+    });
+    // Opens a registered account that is not connected, so the owner can give, block or make it an admin.
+    socket.on('open', async (data, reply) => {
+      if (typeof reply !== 'function') return;
+      if (!tokenOk(socket)) { socket.disconnect(true); return; }
+      try {
+        await ready;
+        const key = nameKey(text(data && data.name, 40)), found = ctx.listAccounts ? (await ctx.listAccounts(key)).list.find(a => nameKey(a.name) === key) : null;
+        if (!found) return reply({ error: 'אין חשבון עם השם הזה.' });
+        const known = userKeys.has(key), user = findUser(ctx.safeName(found.name));
+        if (!user) return reply({ error: 'יש יותר מדי שחקנים ברשימה. נסה שוב מאוחר יותר.' });
+        user.account = { kbucks: found.kbucks, wins: found.wins, elims: found.elims };
+        if (!known) user.seen = found.seen || 0;
+        socket.emit('state', state()); reply({ ok: true, uid: user.id });
+      } catch (e) { console.error('Could not open an account:', e.message); reply({ error: 'אי אפשר לקרוא את החשבונות כרגע. נסה שוב בעוד רגע.' }); }
     });
     // Watching. Control is a second, separate step, and works only inside a match.
     socket.on('watch', (data, reply) => {

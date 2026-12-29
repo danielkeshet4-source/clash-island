@@ -129,7 +129,7 @@ async function listAccounts(store, find) {
     const p = r.profile || {};
     rows.push({ key, name: r.name, made: r.made || p.created || 0, seen: r.seen || 0, games: p.games || 0, wins: p.wins || 0, elims: p.elims || 0, kbucks: p.kbucks || 0 });
   }
-  const hits = rows.filter(r => r.key.includes(q)).sort((a, b) => b.made - a.made || a.name.localeCompare(b.name));
+  const hits = rows.filter(r => r.key.includes(q)).sort((a, b) => (b.key === q) - (a.key === q) || b.made - a.made || a.name.localeCompare(b.name));
   return { total: rows.length, found: hits.length, kind: store.kind, list: hits.slice(0, LIST_MAX).map(({ key, ...row }) => row) };
 }
 

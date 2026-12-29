@@ -3,12 +3,12 @@ const assert = require('node:assert/strict');
 const createControl = require('../control-server');
 
 const PASSWORD = 'ABCDEFGHJKLMNPQRSTUVWXYZ', PC = 'a'.repeat(32), PHONE = 'b'.repeat(32), OTHER = 'c'.repeat(32);
-function start(db) {
+function start(db, accounts = []) {
   const emitter = () => { const h = {}; return { h, on(n, f) { const was = h[n]; h[n] = was ? (...a) => { was(...a); f(...a); } : f; return this; } }; };
   let gate, connect; const sockets = new Map(), rooms = new Map(), sites = new Map();
   const site = { ...emitter(), use(f) { gate = f; }, emit() {}, sockets: sites };
   const io = { of: () => site, on: (n, f) => { connect = f; }, emit() {}, sockets: { sockets } };
-  const control = createControl({ io, rooms, queues: new Map(), MODE_CONFIG: {}, ownerKey: createControl.keyOf(PASSWORD), safeName: n => String(n), cancelQueue() {}, leaveParty() {}, leaveRoom() {}, loadState: async () => db.value, saveState: async v => { db.value = v; } });
+  const control = createControl({ io, rooms, queues: new Map(), MODE_CONFIG: {}, ownerKey: createControl.keyOf(PASSWORD), safeName: n => String(n), cancelQueue() {}, leaveParty() {}, leaveRoom() {}, listAccounts: async () => ({ list: accounts }), loadState: async () => db.value, saveState: async v => { db.value = v; } });
   const player = (id, device, name, account, profile = {}) => {
     const got = [], s = { ...emitter(), id, data: {}, use() {}, handshake: { headers: { 'user-agent': device === PHONE ? 'iPhone' : 'Windows' } }, emit: (n, d) => got.push([n, d]), got, all: n => got.filter(e => e[0] === n).map(e => e[1]), last: n => got.filter(e => e[0] === n).pop()?.[1] };
     sockets.set(id, s); connect(s); if (account) s.data.socialKey = account; s.h.hello({ device, name, profile }); return s;
@@ -58,4 +58,16 @@ test('watching and playing for a player: only for the owner, only in a match, an
   assert.deepEqual(p.last('ctl:input'), { keys: ['KeyW'], fire: false, aim: false, run: false, dx: 900, dy: 0 });
   p.h['ctl:release'](); o.h.input({ keys: ['KeyW'] }); assert.equal(p.all('ctl:input').length, 1); assert.ok((await o.ask('watch', { uid, control: true })).error);
   await o.ask('watch', { uid, on: false }); assert.deepEqual(p.last('ctl:watch'), { on: false, control: false });
+});
+
+test('a registered player who is not connected can be opened, and what they were given waits for the real one', async () => {
+  const db = { value: null }, one = start(db, [{ name: 'Noa', seen: 5000, made: 1, games: 3, wins: 2, elims: 9, kbucks: 700 }]); await one.control.ready; const o = await one.owner();
+  assert.ok((await o.ask('open', { name: 'nobody' })).error);
+  const { uid } = await o.ask('open', { name: 'noa' }), u = o.state.users.find(x => x.id === uid); assert.equal(u.online, false); assert.equal(u.seen, 5000); assert.equal(u.profile.kbucks, 700);
+  await o.ask('do', { do: 'admin', uid, value: true }); await o.ask('do', { do: 'gift', uid, value: { kbucks: 5, skins: ['king'] } });
+  assert.ok((await o.ask('do', { do: 'player', uid, action: 'message', value: 'hi' })).error);
+  await one.control.saved(); const two = start(db); await two.control.ready;
+  const fake = two.player('s1', OTHER, 'Noa'); assert.equal(fake.last('ctl:you').admin, false); assert.equal(fake.all('ctl:gift').length, 0); assert.equal(two.control.mayWear(fake), false);
+  const o2 = await two.owner(); await o2.ask('do', { do: 'gift', uid: o2.state.users[0].id, value: { kbucks: 1 } }); assert.equal(fake.all('ctl:gift').length, 0);
+  const real = two.player('s2', PC, 'Noa', 'noa'); assert.equal(real.last('ctl:you').admin, true); assert.equal(real.last('ctl:gift').length, 2); assert.equal(two.control.mayWear(real), true);
 });
