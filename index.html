@@ -650,7 +650,7 @@ body{color:#fff}
  <p id="shopHow">Earn Pearls by playing: 100 per win, 25 per elimination, plus Island Pass rewards. Pearls cannot be bought with real money.</p><div class="locker-section"><div class="locker-section-title"><div><b>DANCES</b><small>Buy once, keep forever</small></div></div><div class="row" id="shopDances"></div></div>
  <p id="shopMessage" style="color:#ffd23f;font-weight:800"></p>
 </aside>
-<div class="me"><span><span id="pname">PLAYER</span><br><small id="pstat">Solo</small></span><button id="emo">EMOTE</button><button id="lgo" class="me2">LOG OUT</button></div>
+<div class="me"><span><span id="pname">PLAYER</span><button type="button" id="acOpen" aria-haspopup="dialog"></button><br><small id="pstat">Solo</small></span><button id="emo">EMOTE</button><button id="lgo" class="me2">LOG OUT</button></div>
 <div class="mode"><small>GAME MODE (CLICK TO CHANGE)</small><b id="mdn">SOLO</b><small id="mdd">12 players, one winner</small></div>
 <button id="chooseMode" type="button" aria-haspopup="true" aria-expanded="false">CHOOSE MODE</button>
 <button id="partyBtn" type="button" aria-haspopup="dialog" aria-controls="partyPanel">PARTY</button>
@@ -3777,6 +3777,7 @@ $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()}
 
 
 <script src="/cloud.js"></script>
+<script src="/account.js"></script>
 <script src="/brain.js"></script>
 <script src="/drive.js"></script>
 <script src="/bigbots.js"></script>

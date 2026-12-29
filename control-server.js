@@ -183,6 +183,25 @@ module.exports = function createControl(ctx) {
   // ---- owner-only skins ----
   const named = key => kings.has('@' + key) || [...kings].some(k => k.endsWith('|' + key));
   function crown(user) { kings.add(user.key); for (const s of socketsOf(user)) if (s.data.socialKey) kings.add('@' + s.data.socialKey); }
+  // A player has a new name: the admin panel, a block, waiting gifts and an owner-only skin go with it.
+  function renamed(from, to, name) {
+    const mine = [...users.values()].filter(u => u.key.endsWith('|' + from));
+    log(`${mine[0] ? mine[0].name : from} שינה את השם ל-${name}`);
+    for (const user of mine) user.name = name;
+    if (from !== to) {
+      for (const k of [...kings]) if (k === '@' + from || k.endsWith('|' + from)) { kings.delete(k); kings.add(k.slice(0, -from.length) + to); }
+      for (const user of mine) {
+        const key = user.key.slice(0, -from.length) + to, there = userKeys.get(key);
+        userKeys.delete(user.key);
+        if (!there) { user.key = key; userKeys.set(key, user); continue; }
+        there.admin = there.admin || user.admin; there.gifts = [...there.gifts, ...user.gifts].slice(0, 20); there.name = name;
+        if (user.bannedUntil > there.bannedUntil) { there.bannedUntil = user.bannedUntil; there.banText = user.banText; }
+        for (const s of socketsOf(user)) { s.data.userId = there.id; there.sockets.add(s.id); }
+        users.delete(user.id);
+      }
+    }
+    save();
+  }
   const mayWear = socket => {
     const user = users.get(socket.data.userId), account = socket.data.socialKey;
     return !!(user && kings.has(user.key)) || !!(account && (named(account) || (socket.data.ownedSkins || []).some(s => OWNER_SKINS.includes(s))));
@@ -440,7 +459,7 @@ module.exports = function createControl(ctx) {
   const ticker = setInterval(() => { if (site.sockets.size) site.emit('state', state()); }, 1000);
   ticker.unref();
 
-  return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing, mayWear, mayOwn: named };
+  return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing, mayWear, mayOwn: named, renamed };
 };
 
 const ACTION_NAMES = { kick: 'הוצאה מהמשחק', message: 'הודעה אישית', heal: 'ריפוי', kill: 'הדחה', freeze: 'הקפאה', god: 'חסינות', hide: 'היעלמות', fly: 'תעופה', size: 'שינוי גודל', launch: 'שיגור לשמיים', dance: 'ריקוד', gear: 'ציוד מלא', goto: 'קפיצה אל שחקן', bring: 'הבאת שחקן' };

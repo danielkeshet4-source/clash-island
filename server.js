@@ -38,7 +38,7 @@ app.use(express.static(__dirname, { dotfiles: 'ignore' }));
 app.use('/models', express.static(path.join(__dirname, 'public', 'models'), { fallthrough: false }));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 const accounts = mountAccounts(app, express);
-require('./friends-server')({ app, express, io, store: accounts, verify: accounts.verify, lock: accounts.lock });
+const friends = require('./friends-server')({ app, express, io, store: accounts, verify: accounts.verify, lock: accounts.lock });
 app.get('/api/storage', (_req, res) => res.json({ kind: accounts.kind }));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'clash-island-online', accounts: accounts.kind }));
 
@@ -1180,6 +1180,7 @@ control = createControl({
   loadState: () => accounts.loadState(), saveState: value => accounts.saveState(value)
 });
 accounts.mayOwn = key => control.mayOwn(key);
+accounts.onRename = async (from, to, name) => { control.renamed(from, to, name); await friends.renamed(from, to); };
 
 // A page that was opened before an update does not know new skins or rules. The server says which
 // build it runs, so an open page can tell that it is old and offer a refresh.

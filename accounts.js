@@ -9,6 +9,11 @@ const { promisify } = require('util');
 const scrypt = promisify(crypto.scrypt);
 const NAME_RE = /^[\p{L}\p{N}_]{3,16}$/u;
 const MAX_TOKENS = 5;
+// The first new name is free, every one after it costs this many Pearls.
+const RENAME_PRICE = 500;
+// A name someone left stays theirs: nobody can take it, and logging in with it still works.
+const KEEP_NAMES = 5;
+const WAS = ':was:';
 const keyOf = name => String(name || '').normalize('NFC').trim().toLowerCase();
 const sha = v => crypto.createHash('sha256').update(v).digest('hex');
 
@@ -37,6 +42,11 @@ function fileStore(file) {
     async create(key, record) { if (Object.prototype.hasOwnProperty.call(data, key)) return false; data[key] = record; await flush(); return true; },
     async put(key, record) { if (!Object.prototype.hasOwnProperty.call(data, key)) return; data[key] = record; await flush(); },
     async remove(key) { delete data[key]; await flush(); },
+    // Gives an account another key, and leaves a note under the old one. False when the new key is in use.
+    async move(from, to, record) {
+      if (!Object.prototype.hasOwnProperty.call(data, from) || Object.prototype.hasOwnProperty.call(data, to)) return false;
+      delete data[from]; delete data[WAS + to]; data[to] = record; data[WAS + from] = { to }; await flush(); return true;
+    },
     async all() { return Object.entries(data).map(([key, record]) => [key, structuredClone(record)]); }
   };
 }
@@ -56,6 +66,17 @@ function postgresStore(pool) {
     async create(key, record) { await init(); const r = await pool.query('INSERT INTO accounts (name_key, record) VALUES ($1, $2) ON CONFLICT (name_key) DO NOTHING', [key, JSON.stringify(record)]); return r.rowCount === 1; },
     async put(key, record) { await init(); await pool.query('UPDATE accounts SET record = $2 WHERE name_key = $1', [key, JSON.stringify(record)]); },
     async remove(key) { await init(); await pool.query('DELETE FROM accounts WHERE name_key = $1', [key]); },
+    // One statement, so an account can never be lost or doubled halfway through.
+    async move(from, to, record) {
+      await init();
+      try {
+        const r = await pool.query(`WITH freed AS (DELETE FROM accounts WHERE name_key = $1),
+          moved AS (UPDATE accounts SET name_key = $2, record = $3 WHERE name_key = $4 RETURNING 1)
+          INSERT INTO accounts (name_key, record) SELECT $5::text, $6::text FROM moved
+          ON CONFLICT (name_key) DO UPDATE SET record = EXCLUDED.record`, [WAS + to, to, JSON.stringify(record), from, WAS + from, JSON.stringify({ to })]);
+        return r.rowCount === 1;
+      } catch (e) { if (e.code === '23505') return false; throw e; }
+    },
     async all() { await init(); const r = await pool.query('SELECT name_key, record FROM accounts'); return r.rows.map(q => [q.name_key, JSON.parse(q.record)]); }
   };
 }
@@ -154,11 +175,23 @@ function mountAccounts(app, express, store = createStore()) {
     return profile;
   };
   const reply = (record, token) => ({ name: record.name, token, profile: record.profile });
+  const renamePrice = record => (record.renamed ? RENAME_PRICE : 0);
+  // The account with this name, or the one that used to have it.
+  async function find(key) {
+    for (let i = 0; i < 4; i++) {
+      if (!key || key.startsWith(':')) return null; // ':' keys are the game's own notes
+      const record = await store.get(key);
+      if (record) return { key, record };
+      key = (await store.get(WAS + key))?.to;
+    }
+    return null;
+  }
+  const passwordFits = async (record, password) => crypto.timingSafeEqual(await scrypt(password, record.salt, 32), Buffer.from(record.hash, 'hex'));
   async function verify(text) {
     const [k, token] = String(text || '').split('.');
     if (!k || !token) return null;
-    const key = Buffer.from(k, 'base64url').toString(), record = await store.get(key);
-    return record && record.tokens.includes(sha(token)) ? { key, record } : null;
+    const found = await find(Buffer.from(k, 'base64url').toString());
+    return found && found.record.tokens.includes(sha(token)) ? { ...found, token } : null;
   }
   const authed = req => verify(String(req.headers.authorization || '').replace(/^Bearer /, ''));
 
@@ -166,6 +199,7 @@ function mountAccounts(app, express, store = createStore()) {
     if (limited(req)) return res.status(429).json({ error: 'slow_down' });
     const name = String(req.body?.name || '').normalize('NFC').trim(), password = String(req.body?.password || '');
     if (!NAME_RE.test(name) || password.length < 4 || password.length > 200) return res.status(400).json({ error: 'invalid' });
+    if (await store.get(WAS + keyOf(name))) return res.status(409).json({ error: 'taken' });
     const salt = crypto.randomBytes(16).toString('hex');
     const record = { name, salt, hash: (await scrypt(password, salt, 32)).toString('hex'), tokens: [], made: Date.now(), seen: Date.now(), profile: honest(keyOf(name), cleanProfile(req.body?.profile)) };
     const token = issueToken(keyOf(name), record);
@@ -175,10 +209,10 @@ function mountAccounts(app, express, store = createStore()) {
 
   router.post('/login', route(async (req, res) => {
     if (limited(req)) return res.status(429).json({ error: 'slow_down' });
-    const key = keyOf(req.body?.name), password = String(req.body?.password || '').slice(0, 200), record = await store.get(key);
-    if (!record) return res.status(404).json({ error: 'unknown' });
-    const hash = await scrypt(password, record.salt, 32);
-    if (!crypto.timingSafeEqual(hash, Buffer.from(record.hash, 'hex'))) return res.status(401).json({ error: 'password' });
+    const found = await find(keyOf(req.body?.name)), password = String(req.body?.password || '').slice(0, 200);
+    if (!found) return res.status(404).json({ error: 'unknown' });
+    const { key, record } = found;
+    if (!await passwordFits(record, password)) return res.status(401).json({ error: 'password' });
     // Read again while locked, so a gift or friend request that just arrived is kept.
     const [fresh, token] = await lock(key, async () => { const r = await store.get(key), t = issueToken(key, r); r.seen = Date.now(); await store.put(key, r); return [r, t]; });
     res.json(reply(fresh, token));
@@ -187,7 +221,7 @@ function mountAccounts(app, express, store = createStore()) {
   router.get('/me', route(async (req, res) => {
     const me = await authed(req);
     if (!me) return res.status(401).json({ error: 'signed_out' });
-    res.json({ name: me.record.name, profile: me.record.profile });
+    res.json({ name: me.record.name, profile: me.record.profile, renamePrice: renamePrice(me.record) });
   }));
 
   router.put('/profile', route(async (req, res) => {
@@ -206,16 +240,71 @@ function mountAccounts(app, express, store = createStore()) {
     res.json({ ok: true });
   }));
 
+  // A new name for the same account. The page sends the price it showed, so nobody pays by surprise.
+  router.post('/account/name', route(async (req, res) => {
+    if (limited(req)) return res.status(429).json({ error: 'slow_down' });
+    const me = await authed(req);
+    if (!me) return res.status(401).json({ error: 'signed_out' });
+    const name = String(req.body?.name || '').normalize('NFC').trim(), from = me.key, to = keyOf(name);
+    if (!NAME_RE.test(name)) return res.status(400).json({ error: 'invalid' });
+    const change = async () => {
+      const record = await store.get(from);
+      if (!record) return { status: 401, error: 'signed_out' };
+      if (record.name === name) return { status: 400, error: 'same' };
+      const was = Array.isArray(record.was) ? record.was : [];
+      if (to !== from && (await store.get(to) || !was.includes(to) && await store.get(WAS + to))) return { status: 409, error: 'taken' };
+      const price = renamePrice(record);
+      if (Number(req.body?.price) !== price) return { status: 409, error: 'price', price };
+      if ((record.profile.kbucks || 0) < price) return { status: 402, error: 'pearls', price };
+      record.profile.kbucks = (record.profile.kbucks || 0) - price;
+      record.name = name; record.renamed = (record.renamed || 0) + 1; record.seen = Date.now();
+      if (to === from) await store.put(from, record);
+      else {
+        const names = [...was.filter(k => k !== to), from];
+        record.was = names.slice(-KEEP_NAMES);
+        if (!await store.move(from, to, record)) return { status: 409, error: 'taken' };
+        for (const k of names.slice(0, -KEEP_NAMES)) await store.remove(WAS + k);
+        for (const k of record.was) if (k !== from) await store.put(WAS + k, { to });
+      }
+      return { name, spent: price, kbucks: record.profile.kbucks, renamePrice: renamePrice(record), token: Buffer.from(to).toString('base64url') + '.' + me.token };
+    };
+    // Always locked in the same order, so two players changing names cannot wait for each other forever.
+    const [x, y] = [from, to].sort();
+    const out = await lock(x, () => (x === y ? change() : lock(y, change)));
+    if (out.error) return res.status(out.status).json({ error: out.error, price: out.price });
+    // Friends, admins, blocks and waiting gifts follow the player to the new name.
+    try { if (store.onRename) await store.onRename(from, to, name); } catch (e) { console.error('Could not finish a new name:', e.message); }
+    res.json(out);
+  }));
+
+  // A new password. Every other device is signed out, this one stays in.
+  router.post('/account/password', route(async (req, res) => {
+    if (limited(req)) return res.status(429).json({ error: 'slow_down' });
+    const me = await authed(req), next = String(req.body?.next || '');
+    if (!me) return res.status(401).json({ error: 'signed_out' });
+    if (next.length < 4 || next.length > 200) return res.status(400).json({ error: 'invalid' });
+    if (!await passwordFits(me.record, String(req.body?.password || '').slice(0, 200))) return res.status(403).json({ error: 'password' });
+    const salt = crypto.randomBytes(16).toString('hex'), hash = (await scrypt(next, salt, 32)).toString('hex');
+    const done = await lock(me.key, async () => {
+      const record = await store.get(me.key);
+      if (!record || record.hash !== me.record.hash) return false; // changed by someone else in the meantime
+      Object.assign(record, { salt, hash, tokens: [sha(me.token)] });
+      await store.put(me.key, record);
+      return true;
+    });
+    if (!done) return res.status(403).json({ error: 'password' });
+    res.json({ ok: true });
+  }));
+
   // Players can erase their own account and everything saved with it. The password is asked again.
   router.delete('/account', route(async (req, res) => {
     if (limited(req)) return res.status(429).json({ error: 'slow_down' });
-    const key = keyOf(req.body?.name);
-    if (!NAME_RE.test(key)) return res.status(400).json({ error: 'invalid' });
-    const record = await store.get(key), password = String(req.body?.password || '').slice(0, 200);
-    if (!record) return res.status(404).json({ error: 'unknown' });
-    const hash = await scrypt(password, record.salt, 32);
-    if (!crypto.timingSafeEqual(hash, Buffer.from(record.hash, 'hex'))) return res.status(401).json({ error: 'password' });
-    await store.remove(key);
+    if (!NAME_RE.test(keyOf(req.body?.name))) return res.status(400).json({ error: 'invalid' });
+    const found = await find(keyOf(req.body?.name)), password = String(req.body?.password || '').slice(0, 200);
+    if (!found) return res.status(404).json({ error: 'unknown' });
+    if (!await passwordFits(found.record, password)) return res.status(401).json({ error: 'password' });
+    await store.remove(found.key);
+    for (const k of found.record.was || []) await store.remove(WAS + k);
     res.json({ ok: true });
   }));
 
@@ -237,7 +326,7 @@ function mountAccounts(app, express, store = createStore()) {
   }));
 
   app.use('/api', router);
-  return Object.assign(store, { verify, lock });
+  return Object.assign(store, { verify, lock, find });
 }
 
 module.exports = { keyOf, mountAccounts, listAccounts, createStore, fileStore, postgresStore, cleanProfile };

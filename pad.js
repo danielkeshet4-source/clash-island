@@ -101,7 +101,7 @@ window.PAD = (() => {
     if (quickSettingsOpen) return $('quickCard').classList.contains('keys') ? $('keysBack').click() : closeQuickSettings(true);
     if (inventoryOpen) return toggleInventory(false);
     if (mapOpen()) return closeMap();
-    const list = choices(), out = ['matchCancel', 'partyClose', 'lk-close', 'pass-close', 'shop-close', 'go2'].map($).find(el => el && list.includes(el));
+    const list = choices(), out = ['acClose', 'matchCancel', 'partyClose', 'lk-close', 'pass-close', 'shop-close', 'go2'].map($).find(el => el && list.includes(el));
     if (out) out.click();
   }
   function menuTick(now) {

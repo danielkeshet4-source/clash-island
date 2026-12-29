@@ -39,7 +39,8 @@ module.exports = function mountFriends({ app, express, io, store, verify, lock }
   // Changes to two accounts are made with both locked, always in the same order.
   const both = (a, b, fn) => { const [x, y] = [a, b].sort(); return lock(x, () => lock(y, fn)); };
   async function pair(me, name, fn) {
-    const other = keyOf(name);
+    let other = keyOf(name);
+    other = (await store.find(other))?.key || other; // someone who changed their name is still found by the old one
     if (!other || other === me || other.startsWith(':')) return { status: 400, error: 'invalid' };
     return both(me, other, async () => {
       const mine = await store.get(me), theirs = await store.get(other);
@@ -109,14 +110,14 @@ module.exports = function mountFriends({ app, express, io, store, verify, lock }
     // A friendship only returns when both sides remember it.
     restore: async (me, body) => {
       const names = (Array.isArray(body.friends) ? body.friends : []).map(keyOf).filter(k => k && k !== me && !k.startsWith(':')).slice(0, MAX_FRIENDS);
-      for (const other of names) await both(me, other, async () => {
+      for (const typed of names) { const other = (await store.find(typed))?.key || typed; if (other === me) continue; await both(me, other, async () => {
         const mine = await store.get(me); if (!mine) return;
         const a = socialOf(mine); if (a.friends.includes(other)) return;
         add(a.backup, other); await store.put(me, mine);
         const theirs = await store.get(other); if (!theirs) return;
         const b = socialOf(theirs); if (!b.backup.includes(me)) return;
         befriend({ me, other, a, b }); await store.put(me, mine); await store.put(other, theirs); changed(me, other);
-      });
+      }); }
       return {};
     }
   };
@@ -203,7 +204,23 @@ module.exports = function mountFriends({ app, express, io, store, verify, lock }
     socket.on('disconnect', () => leave(socket));
   });
 
-  return { presence, overview };
+  // A player has a new name: their open pages and everyone's friend lists follow it.
+  async function renamed(from, to) {
+    if (from === to) { const r = await store.get(to); if (r) changed(to, ...socialOf(r).friends); return; }
+    const sockets = online.get(from);
+    if (sockets) { online.delete(from); online.set(to, new Set([...(online.get(to) || []), ...sockets])); for (const s of sockets) s.data.socialKey = to; }
+    const record = await store.get(to); if (!record) return;
+    const s = socialOf(record);
+    for (const other of new Set([...s.friends, ...s.incoming, ...s.outgoing, ...s.backup])) await lock(other, async () => {
+      const theirs = await store.get(other); if (!theirs) return;
+      const b = socialOf(theirs); let hit = false;
+      for (const list of [b.friends, b.incoming, b.outgoing, b.backup]) if (list.includes(from)) { drop(list, from); add(list, to); hit = true; }
+      if (hit) { await store.put(other, theirs); changed(other); }
+    });
+    changed(to);
+  }
+
+  return { presence, overview, renamed };
 };
 module.exports.SKINS = SKINS;
 module.exports.DANCES = DANCES;
