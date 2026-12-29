@@ -1180,6 +1180,7 @@ control = createControl({
   loadState: () => accounts.loadState(), saveState: value => accounts.saveState(value)
 });
 accounts.mayOwn = key => control.mayOwn(key);
+accounts.reserved = key => control.reserved(key);
 accounts.onRename = async (from, to, name) => { control.renamed(from, to, name); await friends.renamed(from, to); };
 
 // A page that was opened before an update does not know new skins or rules. The server says which

@@ -66,13 +66,19 @@ test('a new name: free once, then for Pearls; a new password signs the other dev
 test('the admin panel, a block and an owner-only skin follow the new name', async () => {
   const emitter = () => { const h = {}; return { h, on(n, f) { h[n] = f; return this; } }; };
   const site = { ...emitter(), use() {}, emit() {}, sockets: new Map() }, sockets = new Map(); let connect;
-  const db = { value: { kings: ['@dana'], users: [{ key: 'a'.repeat(32) + '|dana', name: 'Dana', admin: true }, { key: 'b'.repeat(32) + '|dana', name: 'Dana', bannedUntil: 9e13, banText: 'out' }] } };
+  const A = 'a'.repeat(32), B = 'b'.repeat(32);
+  const db = { value: { kings: ['@dana', A + '|dana'], users: [{ key: 'dana', name: 'Dana', devices: [A], admin: true, gifts: [{ kbucks: 5 }] }, { key: 'rotem', name: 'Rotem', bannedUntil: 9e13, banText: 'out' }] } };
   const control = createControl({ io: { of: () => site, on: (n, f) => { connect = f; }, emit() {}, sockets: { sockets } }, rooms: new Map(), queues: new Map(), MODE_CONFIG: {}, safeName: String, cancelQueue() {}, leaveParty() {}, leaveRoom() {}, loadState: async () => db.value, saveState: async v => { db.value = v; } });
   await control.ready;
-  control.renamed('dana', 'nova', 'Nova'); await control.saved();
+  assert.deepEqual(['dana', 'rotem', 'nova'].map(k => control.reserved(k)), [true, true, false]);
+  const hello = (id, device, name) => { const got = {}, s = { ...emitter(), id, data: {}, use() {}, emit: (n, d) => { got[n] = d; } }; sockets.set(id, s); connect(s); s.h.hello({ device, name }); return got; };
+  hello('0', B, 'Nova'); // someone was once seen under the new name
+  control.renamed('dana', 'nova', 'Nova'); control.renamed('rotem', 'roni', 'Roni'); await control.saved();
   assert.equal(control.mayOwn('nova'), true); assert.equal(control.mayOwn('dana'), false);
-  const hello = (id, device) => { const got = {}, s = { ...emitter(), id, data: {}, use() {}, emit: (n, d) => { got[n] = d; } }; sockets.set(id, s); connect(s); s.h.hello({ device, name: 'Nova' }); return got['ctl:you']; };
-  assert.equal(hello('1', 'a'.repeat(32)).admin, true);
-  assert.equal(hello('2', 'b'.repeat(32)).banned, true);
-  assert.deepEqual(db.value.users.map(u => u.key.slice(33)), ['nova', 'nova']);
+  const mine = hello('1', A, 'Nova');
+  assert.equal(mine['ctl:you'].admin, true); assert.equal(mine['ctl:gift'][0].kbucks, 5);
+  assert.equal(hello('2', B, 'Nova')['ctl:you'].admin, false);
+  assert.equal(hello('3', B, 'Roni')['ctl:you'].banned, true);
+  assert.equal(hello('4', A, 'Dana')['ctl:you'].admin, false);
+  assert.deepEqual(db.value.users.map(u => u.key).sort(), ['nova', 'roni']);
 });

@@ -252,7 +252,7 @@ function mountAccounts(app, express, store = createStore()) {
       if (!record) return { status: 401, error: 'signed_out' };
       if (record.name === name) return { status: 400, error: 'same' };
       const was = Array.isArray(record.was) ? record.was : [];
-      if (to !== from && (await store.get(to) || !was.includes(to) && await store.get(WAS + to))) return { status: 409, error: 'taken' };
+      if (to !== from && (await store.get(to) || !was.includes(to) && (await store.get(WAS + to) || store.reserved && store.reserved(to)))) return { status: 409, error: 'taken' };
       const price = renamePrice(record);
       if (Number(req.body?.price) !== price) return { status: 409, error: 'price', price };
       if ((record.profile.kbucks || 0) < price) return { status: 402, error: 'pearls', price };
