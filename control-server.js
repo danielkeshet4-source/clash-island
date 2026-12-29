@@ -58,7 +58,7 @@ module.exports = function createControl(ctx) {
   let touched = false; // becomes true after the first owner change since the server started
   let nextId = 1;
   const users = new Map();   // number -> user
-  const userKeys = new Map(); // device|name -> user
+  const userKeys = new Map(); // name in small letters -> user
   const events = [];
   const kings = new Set(); // players who were given an owner-only skin: device|name, or @account
   const tokens = new Map();
@@ -78,18 +78,62 @@ module.exports = function createControl(ctx) {
   const socketsOf = user => [...user.sockets].map(id => io.sockets.sockets.get(id)).filter(Boolean);
   const tell = (user, event, data) => socketsOf(user).forEach(s => s.emit(event, data));
   const roomOf = socket => (socket.data.roomCode ? rooms.get(socket.data.roomCode) : null);
+  // Where the player is now. With two devices in a match, the one still alive comes first.
   function place(user) {
+    let out = null;
     for (const socket of socketsOf(user)) {
       const room = roomOf(socket), player = room && room.players.get(socket.id);
-      if (player) return { socket, room, player };
+      if (player && player.alive !== false) return { socket, room, player };
+      if (player && !out) out = { socket, room, player };
     }
-    return null;
+    return out;
   }
   const publicSettings = () => settings;
-  const you = user => ({ admin: !!user.admin, banned: isBanned(user), bannedUntil: user.bannedUntil, banText: user.banText });
+  const you = (user, socket) => ({ admin: !!user.admin && trusts(user, socket), banned: isBanned(user), bannedUntil: user.bannedUntil, banText: user.banText });
+  const tellYou = user => socketsOf(user).forEach(s => s.emit('ctl:you', you(user, s)));
 
-  function findUser(device, name) {
-    const key = device + '|' + name.toLowerCase();
+  // ---- one player, many devices ----
+  // Everyone who uses the same name is one entry. Anybody can type a name though, so powers and gifts
+  // only reach devices that proved they are this player: signed in to the account with that name, or
+  // already known when the owner gave the power.
+  const nameKey = name => String(name).normalize('NFC').trim().toLowerCase();
+  const signedIn = (user, socket) => !!socket && !!socket.data.socialKey && socket.data.socialKey === user.key;
+  const trusts = (user, socket) => !!user && !!socket && (signedIn(user, socket) || user.trusted.has(socket.data.device));
+  function trustNow(user) {
+    note(user);
+    const proven = [...user.devices].filter(([, d]) => d.signed).map(([id]) => id);
+    if (proven.length) proven.forEach(id => user.trusted.add(id));
+    else if (!user.trusted.size) for (const id of user.devices.keys()) user.trusted.add(id);
+  }
+  // Remembers which devices are signed in. The account is checked a moment after the page says hello.
+  function note(user) {
+    for (const s of socketsOf(user)) { const d = user.devices.get(s.data.device); if (d && !s.data.proved && signedIn(user, s)) { s.data.proved = d.signed = true; s.emit('ctl:you', you(user, s)); sendGifts(user); } }
+  }
+  const MAX_DEVICES = 12;
+  function addDevice(user, id, kind) {
+    let d = user.devices.get(id);
+    if (!d) {
+      if (user.devices.size >= MAX_DEVICES) { const live = new Set(socketsOf(user).map(s => s.data.device)), old = [...user.devices].filter(([k]) => !live.has(k) && !user.trusted.has(k)).sort((a, b) => a[1].seen - b[1].seen)[0]; if (old) user.devices.delete(old[0]); }
+      user.devices.set(id, d = { kind: '', seen: 0, signed: false, profile: null });
+    }
+    if (kind) d.kind = kind;
+    d.seen = Date.now(); return d;
+  }
+  function deviceKind(socket) {
+    const a = String(socket.handshake && socket.handshake.headers && socket.handshake.headers['user-agent'] || '');
+    return !a ? '' : /iPad|Tablet/i.test(a) || /Android/.test(a) && !/Mobile/.test(a) ? 'טאבלט' : /iPhone/.test(a) ? 'אייפון' : /Android/.test(a) ? 'טלפון אנדרואיד' : /Windows/.test(a) ? 'מחשב Windows' : /CrOS/.test(a) ? 'כרומבוק' : /Mac/.test(a) ? 'מק או אייפד' : 'מחשב';
+  }
+  // One set of numbers from all devices. The newest one says how many Pearls there are; what only grows takes the highest.
+  function mergedProfile(user) {
+    let list = [...user.devices.values()].filter(d => d.profile);
+    if (list.some(d => d.signed)) list = list.filter(d => d.signed);
+    if (!list.length) return {};
+    list.sort((a, b) => b.at - a.at); const top = k => Math.max(...list.map(d => d.profile[k] || 0));
+    return { ...list[0].profile, level: top('level'), wins: top('wins'), elims: top('elims'), skins: SKINS.filter(s => list.some(d => d.profile.skins.includes(s))) };
+  }
+
+  function findUser(name) {
+    const key = nameKey(name);
     let user = userKeys.get(key);
     if (!user) {
       if (users.size >= MAX_USERS) {
@@ -97,7 +141,7 @@ module.exports = function createControl(ctx) {
         if (!old) return null;
         users.delete(old.id); userKeys.delete(old.key);
       }
-      user = { id: nextId++, key, name, sockets: new Set(), seen: Date.now(), admin: false, bannedUntil: 0, banText: '', gifts: [], profile: {} };
+      user = { id: nextId++, key, name, sockets: new Set(), devices: new Map(), trusted: new Set(), seen: Date.now(), admin: false, bannedUntil: 0, banText: '', gifts: [] };
       users.set(user.id, user); userKeys.set(key, user);
     }
     return user;
@@ -182,13 +226,22 @@ module.exports = function createControl(ctx) {
 
   // ---- owner-only skins ----
   const named = key => kings.has('@' + key) || [...kings].some(k => k.endsWith('|' + key));
-  function crown(user) { kings.add(user.key); for (const s of socketsOf(user)) if (s.data.socialKey) kings.add('@' + s.data.socialKey); }
+  function crown(user) {
+    trustNow(user);
+    for (const id of user.trusted) kings.add(id + '|' + user.key);
+    if ([...user.devices.values()].some(d => d.signed)) kings.add('@' + user.key);
+  }
   const mayWear = socket => {
     const user = users.get(socket.data.userId), account = socket.data.socialKey;
-    return !!(user && kings.has(user.key)) || !!(account && (named(account) || (socket.data.ownedSkins || []).some(s => OWNER_SKINS.includes(s))));
+    return !!(user && kings.has(socket.data.device + '|' + user.key)) || !!(account && (named(account) || (socket.data.ownedSkins || []).some(s => OWNER_SKINS.includes(s))));
   };
 
-  function sendGifts(user) { if (user.gifts.length) tell(user, 'ctl:gift', user.gifts); }
+  // One device opens the gift, so two open devices never add it twice. A signed-in one comes first.
+  function sendGifts(user) {
+    if (!user.gifts.length) return;
+    const to = socketsOf(user).filter(s => trusts(user, s)).sort((a, b) => signedIn(user, b) - signedIn(user, a))[0];
+    if (to) to.emit('ctl:gift', user.gifts);
+  }
 
   function rosterFor(room) {
     return {
@@ -209,7 +262,7 @@ module.exports = function createControl(ctx) {
       if (['quickMatch', 'createRoom', 'joinRoom', 'startMatch', 'createParty', 'joinParty'].includes(name)) {
         const user = users.get(socket.data.userId);
         if (isBanned(user)) { socket.emit('roomError', { message: user.banText || 'YOU ARE BLOCKED FROM THIS GAME' }); return; }
-        if (settings.closed && !(user && user.admin) && !name.endsWith('Party')) { socket.emit('roomError', { message: settings.closedText || 'THE GAME IS CLOSED FOR NOW. TRY AGAIN LATER' }); return; }
+        if (settings.closed && !(user && user.admin && trusts(user, socket)) && !name.endsWith('Party')) { socket.emit('roomError', { message: settings.closedText || 'THE GAME IS CLOSED FOR NOW. TRY AGAIN LATER' }); return; }
         const mode = Number(packet[1] && packet[1].mode);
         if ((name === 'quickMatch' || name === 'createRoom') && settings.offModes.includes(mode)) { socket.emit('roomError', { message: 'THIS MODE IS CLOSED FOR NOW. PICK ANOTHER ONE' }); return; }
       }
@@ -218,30 +271,32 @@ module.exports = function createControl(ctx) {
     socket.on('hello', data => {
       const device = String(data && data.device || ''), name = ctx.safeName(data && data.name);
       if (!/^[a-f0-9]{32}$/.test(device)) return;
-      const user = findUser(device, name);
+      const user = findUser(name);
       if (!user) return;
       const joined = !user.sockets.size;
       if (socket.data.userId !== user.id) detach(socket);
+      socket.data.device = device; const mine = addDevice(user, device, deviceKind(socket)); socket.data.proved = signedIn(user, socket); if (socket.data.proved) mine.signed = true;
       socket.data.userId = user.id; user.sockets.add(socket.id); user.name = name; user.seen = Date.now();
       const p = data.profile && typeof data.profile === 'object' ? data.profile : {};
-      user.profile = {
+      mine.at = Date.now();
+      mine.profile = {
         kbucks: Math.round(num(p.kbucks, 0, 1e9, 0)), level: Math.round(num(p.level, 1, 999, 1)), wins: Math.round(num(p.wins, 0, 1e6, 0)), elims: Math.round(num(p.elims, 0, 1e7, 0)),
         skins: SKINS.filter(s => Array.isArray(p.skins) && p.skins.includes(s)), skin: SKINS.includes(p.skin) ? p.skin : 'default'
       };
       if (joined) log(`${name} התחבר`);
-      socket.emit('ctl:you', you(user));
+      socket.emit('ctl:you', you(user, socket));
       if (isBanned(user)) kick(user, user.banText);
       else sendGifts(user);
     });
     socket.on('ctl:giftOk', id => {
       const user = users.get(socket.data.userId);
-      if (user && user.gifts.some(g => g.id === id)) { user.gifts = user.gifts.filter(g => g.id !== id); save(); }
+      if (user && trusts(user, socket) && user.gifts.some(g => g.id === id)) { user.gifts = user.gifts.filter(g => g.id !== id); save(); }
     });
     // In-game admin panel. The server checks the permission on every action.
     socket.on('ctl:act', (data, reply) => {
       const done = typeof reply === 'function' ? reply : () => {};
       const actor = users.get(socket.data.userId);
-      if (!actor || !actor.admin || isBanned(actor)) return done({ error: 'אין לך הרשאת אדמין.' });
+      if (!actor || !actor.admin || !trusts(actor, socket) || isBanned(actor)) return done({ error: 'אין לך הרשאת אדמין.' });
       const at = place(actor), d = data && typeof data === 'object' ? data : {};
       if (!at) return done({ error: 'הפאנל עובד בתוך משחק.' });
       // Gifts from inside a match: only a player with the admin panel, and never to themselves.
@@ -254,7 +309,7 @@ module.exports = function createControl(ctx) {
         if (!cleanGift(d.value)) return done({ error: 'בחר מה לתת.' });
         const room = targets.filter(u => u.gifts.length < 20);
         if (!room.length) return done({ error: 'כבר מחכות לו 20 מתנות.' });
-        for (const u of room) { u.gifts.push(cleanGift(d.value)); sendGifts(u); }
+        for (const u of room) { trustNow(u); u.gifts.push(cleanGift(d.value)); sendGifts(u); }
         save();
         log(`${actor.name} (אדמין במשחק): מתנה אל ${room.length === 1 ? room[0].name : room.length + ' שחקנים'}`);
         return done({ ok: true, sent: room.length });
@@ -271,7 +326,19 @@ module.exports = function createControl(ctx) {
       if (!error && target !== actor) log(`${actor.name} (אדמין במשחק): ${ACTION_NAMES[d.action] || d.action}, ${target.name}`);
       done(error ? { error } : { ok: true, fx: fx(spot.player) });
     });
-    socket.on('disconnect', () => detach(socket));
+    // The owner is watching: pictures of the game go to the owner's site, and nowhere else.
+    socket.on('ctl:frame', (data, reply) => {
+      const list = viewers(socket.id); if (!list.length || !data) return;
+      const at = Date.now(); if (at - (socket.data.frameAt || 0) < 50) return; socket.data.frameAt = at;
+      const image = Buffer.isBuffer(data.image) && data.image.length < 200000 && data.image[0] === 0xff && data.image[1] === 0xd8 ? data.image : null;
+      const v = data.view && typeof data.view === 'object' ? data.view : {}, n = (k, hi) => Math.round(num(v[k], 0, hi, 0));
+      const view = { play: v.play === true, away: v.away === true, busy: v.busy === true, hp: n('hp', 100), elims: n('elims', 999), slot: n('slot', 4), ammo: n('ammo', 9999), spare: n('spare', 9999), guns: (Array.isArray(v.guns) ? v.guns : []).slice(0, 5).map(g => text(g, 24)) };
+      for (const s of list) (s.volatile || s).emit('frame', { uid: s.data.watch.uid, image, view });
+      if (typeof reply === 'function') reply();
+    });
+    // The player pressed "give me back control".
+    socket.on('ctl:release', () => { for (const s of viewers(socket.id)) if (s.data.watch.control) { s.data.watch.control = false; s.data.watch.rest = Date.now() + 30000; s.emit('watch', { ...watchView(s), why: 'השחקן לקח את השליטה בחזרה.' }); } });
+    socket.on('disconnect', () => { detach(socket); aim(); });
   });
 
   // ---- the owner's site ----
@@ -302,10 +369,38 @@ module.exports = function createControl(ctx) {
     next();
   });
 
+  // ---- watching a player and playing for them ----
+  // Only a signed-in owner's site can do this. The player's page shows a notice the whole time.
+  const siteSockets = () => [...(site.sockets && site.sockets.values ? site.sockets.values() : [])];
+  const viewers = id => siteSockets().filter(s => s.data.watch && s.data.watch.sid === id);
+  const watchView = s => { const w = s.data.watch; return w ? { uid: w.uid, control: w.control, online: !!w.sid } : null; };
+  const tellPlayer = id => { const p = io.sockets.sockets.get(id), list = viewers(id); if (p) p.emit('ctl:watch', { on: !!list.length, control: list.some(s => s.data.watch.control) }); };
+  // Follows the player: into a match, out of it, and to another of their devices.
+  function aim() {
+    for (const s of siteSockets()) {
+      const w = s.data.watch; if (!w) continue;
+      const user = users.get(w.uid), at = user && place(user), best = user && (at ? at.socket : socketsOf(user).find(x => x.id === w.sid) || socketsOf(user).sort((a, b) => signedIn(user, b) - signedIn(user, a))[0]), sid = best ? best.id : '', was = w.sid;
+      if (w.control && (!at || sid !== was || !tokenOk(s))) { w.control = false; s.emit('watch', { ...watchView(s), online: !!sid, why: 'השליטה הסתיימה כי השחקן כבר לא במשחק.' }); if (sid === was) tellPlayer(sid); }
+      if (!tokenOk(s)) { stopWatch(s); continue; }
+      if (sid === was) continue;
+      w.sid = sid; if (was) tellPlayer(was); if (sid) tellPlayer(sid); s.emit('watch', watchView(s));
+    }
+  }
+  const tokenOk = s => tokens.has(s.data.token) && tokens.get(s.data.token) > Date.now();
+  function stopWatch(s) { const w = s.data.watch; s.data.watch = null; if (w && w.sid) tellPlayer(w.sid); }
+  const PLAY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'KeyQ', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyG', 'KeyT', 'Space', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
+  // Only what is needed to play passes: movement, looking, shooting, weapons and building.
+  function cleanInput(raw) {
+    const v = raw && typeof raw === 'object' ? raw : {};
+    return { keys: [...new Set((Array.isArray(v.keys) ? v.keys : []).slice(0, 20).filter(k => PLAY_KEYS.has(k)))], fire: v.fire === true, aim: v.aim === true, run: v.run === true, dx: num(v.dx, -900, 900, 0), dy: num(v.dy, -900, 900, 0) };
+  }
+
   const userView = u => {
-    const at = place(u), s = socketsOf(u)[0];
+    note(u);
+    const at = place(u), live = socketsOf(u), s = live.find(x => x.data.queueTicketId) || live[0];
     return {
-      id: u.id, name: u.name, online: !!s, seen: u.seen, admin: u.admin, bannedUntil: isBanned(u) ? u.bannedUntil : 0, gifts: u.gifts.length, profile: u.profile,
+      id: u.id, name: u.name, online: !!s, seen: u.seen, admin: u.admin, bannedUntil: isBanned(u) ? u.bannedUntil : 0, gifts: u.gifts.length, profile: mergedProfile(u),
+      devices: [...u.devices].map(([id, d]) => { const on = live.filter(x => x.data.device === id); return { kind: d.kind, seen: d.seen, online: !!on.length, playing: !!at && on.includes(at.socket), signed: d.signed, trusted: d.signed || u.trusted.has(id) }; }).sort((a, b) => b.online - a.online || b.seen - a.seen),
       room: at ? at.room.code : '', mode: at ? at.room.mode : null, hp: at ? Math.round(at.player.hp) : null, alive: at ? at.player.alive !== false : null,
       queue: s && s.data.queueTicketId ? s.data.queueMode : null, fx: at ? fx(at.player) : null
     };
@@ -319,7 +414,7 @@ module.exports = function createControl(ctx) {
     parties: [...(ctx.parties || new Map()).values()].map(p => [...p.members.values()]).filter(list => list.length && !list.some(m => { const s = io.sockets.sockets.get(m.id); return s && (s.data.roomCode || s.data.queueTicketId); })).map(list => ({ names: list.map(m => m.name) }))
   });
   // Everything the owner set, so their browser can put it back after the server restarts.
-  const backup = () => ({ settings, kings: [...kings], users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, admin: u.admin, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
+  const backup = () => ({ settings, kings: [...kings], users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, devices: [...u.trusted].slice(0, MAX_DEVICES), admin: u.admin, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
   function restore(data) {
     if (touched || !data || typeof data !== 'object') return false;
     apply(data);
@@ -327,19 +422,25 @@ module.exports = function createControl(ctx) {
     return true;
   }
   function apply(data) {
+    const fresh = new Set();
     settings = cleanSettings(data.settings, settings);
     for (const k of (Array.isArray(data.kings) ? data.kings : []).slice(0, 5000)) if (typeof k === 'string' && /^(@|[a-f0-9]{32}\|).{1,40}$/u.test(k)) kings.add(k);
     for (const row of (Array.isArray(data.users) ? data.users : []).slice(0, 500)) {
-      const m = /^([a-f0-9]{32})\|/.exec(String(row && row.key || ''));
-      if (!m) continue;
-      const user = findUser(m[1], ctx.safeName(row.name));
+      if (!row || typeof row !== 'object' || !row.name) continue;
+      // Rows from before devices were joined are one device each; they add up to one player here.
+      const m = /^([a-f0-9]{32})\|/.exec(String(row.key || '')), devices = m ? [m[1]] : (Array.isArray(row.devices) ? row.devices : []).filter(d => /^[a-f0-9]{32}$/.test(d)).slice(0, MAX_DEVICES);
+      if (!m && typeof row.key !== 'string') continue;
+      const user = findUser(ctx.safeName(row.name));
       if (!user) break;
-      user.admin = row.admin === true; user.bannedUntil = num(row.bannedUntil, 0, 1e14, 0); user.banText = text(row.banText, 120);
-      user.gifts = (Array.isArray(row.gifts) ? row.gifts : []).slice(0, 20).map(g => { const c = cleanGift(g); if (c && /^[a-f0-9]{16}$/.test(g.id)) c.id = g.id; return c; }).filter(Boolean);
-      if (user.gifts.some(g => g.skins.some(s => OWNER_SKINS.includes(s)))) kings.add(user.key);
-      tell(user, 'ctl:you', you(user));
-      if (isBanned(user)) kick(user, user.banText); else sendGifts(user);
+      for (const d of devices) user.trusted.add(d);
+      user.admin = user.admin || row.admin === true;
+      const until = num(row.bannedUntil, 0, 1e14, 0); if (until > user.bannedUntil) { user.bannedUntil = until; user.banText = text(row.banText, 120); }
+      const had = new Set(user.gifts.map(g => g.id));
+      for (const g of (Array.isArray(row.gifts) ? row.gifts : []).slice(0, 40)) { const c = cleanGift(g); if (!c) continue; if (/^[a-f0-9]{16}$/.test(g.id)) c.id = g.id; if (!had.has(c.id)) { had.add(c.id); user.gifts.push(c); } }
+      if (user.gifts.some(g => g.skins.some(s => OWNER_SKINS.includes(s)))) for (const d of user.trusted) kings.add(d + '|' + user.key);
+      fresh.add(user);
     }
+    for (const user of fresh) { tellYou(user); if (isBanned(user)) kick(user, user.banText); else sendGifts(user); }
     io.emit('ctl:settings', publicSettings());
   }
 
@@ -375,14 +476,14 @@ module.exports = function createControl(ctx) {
       if (!cleanGift(d.value)) return 'בחר לפחות דבר אחד לתת.';
       for (const user of targets) {
         if (user.gifts.length >= 20) { if (targets.length === 1) return 'כבר מחכות לשחקן 20 מתנות.'; continue; }
-        const g = cleanGift(d.value); if (g.skins.some(s => OWNER_SKINS.includes(s))) crown(user);
+        trustNow(user); const g = cleanGift(d.value); if (g.skins.some(s => OWNER_SKINS.includes(s))) crown(user);
         user.gifts.push(g); sendGifts(user);
       }
       log(d.uid === 'all' ? `מתנה נשלחה ל-${targets.length} שחקנים` : `מתנה נשלחה אל ${targets[0].name}`);
     },
     admin(d) {
       const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.';
-      user.admin = d.value === true; tell(user, 'ctl:you', you(user));
+      user.admin = d.value === true; if (user.admin) trustNow(user); tellYou(user);
       const at = !user.admin && place(user);
       if (at) { Object.assign(at.player, { god: false, hidden: false, fly: false, size: 1 }); at.socket.emit('ctl:fx', fx(at.player)); }
       log(user.admin ? `${user.name} קיבל פאנל אדמין` : `פאנל האדמין נלקח מ-${user.name}`);
@@ -391,9 +492,9 @@ module.exports = function createControl(ctx) {
       const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.';
       const minutes = num(d.minutes, 1, 5256000, 60);
       user.bannedUntil = Date.now() + minutes * 60000; user.banText = text(d.value, 120); user.admin = false;
-      tell(user, 'ctl:you', you(user)); kick(user, user.banText); log(`${user.name} נחסם`);
+      tellYou(user); kick(user, user.banText); log(`${user.name} נחסם`);
     },
-    unban(d) { const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.'; user.bannedUntil = 0; tell(user, 'ctl:you', you(user)); log(`החסימה של ${user.name} בוטלה`); },
+    unban(d) { const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.'; user.bannedUntil = 0; tellYou(user); log(`החסימה של ${user.name} בוטלה`); },
     player(d) {
       const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.';
       const error = playerAction(user, String(d.action), d.value, null);
@@ -435,9 +536,34 @@ module.exports = function createControl(ctx) {
       try { reply(await ctx.listAccounts(text(data && data.find, 40))); }
       catch (e) { console.error('Could not list accounts:', e.message); reply({ error: 'אי אפשר לקרוא את החשבונות כרגע. נסה שוב בעוד רגע.' }); }
     });
+    // Watching. Control is a second, separate step, and works only inside a match.
+    socket.on('watch', (data, reply) => {
+      const done = typeof reply === 'function' ? reply : () => {};
+      if (!tokenOk(socket)) { socket.disconnect(true); return; }
+      const d = data && typeof data === 'object' ? data : {}, user = users.get(Number(d.uid)), old = socket.data.watch;
+      if (d.on === false) { stopWatch(socket); return done({ ok: true }); }
+      if (!user) return done({ error: 'השחקן לא נמצא.' });
+      if (!user.sockets.size) return done({ error: 'השחקן לא מחובר עכשיו.' });
+      if (!old || old.uid !== user.id) { stopWatch(socket); socket.data.watch = { uid: user.id, sid: '', control: false, rest: 0 }; log(`צפייה במסך של ${user.name}`); aim(); }
+      const w = socket.data.watch, want = d.control === true;
+      if (want && !w.control) {
+        const at = place(user);
+        if (!at || at.socket.id !== w.sid || at.player.alive === false) return done({ error: 'אפשר לקחת שליטה רק כשהוא חי בתוך משחק.' });
+        if (w.rest > Date.now()) return done({ error: `השחקן לקח את השליטה בחזרה. אפשר לנסות שוב בעוד ${Math.ceil((w.rest - Date.now()) / 1000)} שניות.` });
+        for (const s of viewers(w.sid)) s.data.watch.control = false;
+        log(`שליטה בדמות של ${user.name}`);
+      }
+      if (want !== w.control) { w.control = want; tellPlayer(w.sid); }
+      done({ ok: true, ...watchView(socket) });
+    });
+    socket.on('input', data => {
+      const w = socket.data.watch; if (!w || !w.control || !tokenOk(socket)) return;
+      const p = io.sockets.sockets.get(w.sid); if (p) p.emit('ctl:input', cleanInput(data));
+    });
+    socket.on('disconnect', () => stopWatch(socket));
     socket.on('logout', () => { tokens.delete(socket.data.token); socket.disconnect(true); });
   });
-  const ticker = setInterval(() => { if (site.sockets.size) site.emit('state', state()); }, 1000);
+  const ticker = setInterval(() => { for (const u of users.values()) if (u.sockets.size) note(u); aim(); if (site.sockets.size) site.emit('state', state()); }, 1000);
   ticker.unref();
 
   return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing, mayWear, mayOwn: named };

@@ -52,8 +52,59 @@
 @media(max-width:900px){#ctlOpen{transform:none;left:calc(8px + env(safe-area-inset-left,0px));top:calc(54px + env(safe-area-inset-top,0px))}}
 @media(max-width:600px){#ctlOpen{top:calc(138px + env(safe-area-inset-top,0px));flex-direction:column}}
 @media(prefers-reduced-motion:reduce){#ctlSky.disco,.ctlBox{animation:none}}`;
+  css.textContent += `
+#ctlEye{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483015;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:max-content;max-width:92vw;background:#0b3447;color:#fff;font:700 15px Rubik,sans-serif;padding:9px 16px;border-radius:12px;border:2px solid #ffd23f}
+@media(max-height:500px){#ctlEye{font-size:13px;padding:5px 12px}#ctlEye button{font-size:13px}}#ctlEye [hidden],#ctlEye[hidden]{display:none}#ctlEye::before{content:'';width:10px;height:10px;border-radius:50%;background:#ff6a55;flex:none}
+#ctlEye button{font:800 15px Rubik,sans-serif;background:#ffd23f;color:#132238;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}`;
   document.head.append(css);
   const sky = el('div'); sky.id = 'ctlSky'; $('gl').after(sky);
+
+  // ---- the owner is watching, or playing for this player ----
+  // Shown the whole time, and one press gives the player the controls back.
+  const eye = el('div'), eyeText = el('span'), eyeBack = el('button', '', ''); eye.id = 'ctlEye'; eye.hidden = true; eye.setAttribute('role', 'status'); eyeBack.type = 'button'; eye.append(eyeText, eyeBack); document.body.append(eye);
+  const seen = { on: false, control: false }; let held = new Set(), lastInput = 0, frameAt = 0, frameBusy = 0;
+  const shot = document.createElement('canvas'), pen = shot.getContext('2d', { alpha: false });
+  const press = (type, code) => document.body.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'ShiftLeft' ? 'Shift' : code, bubbles: true, cancelable: true }));
+  function letGo() {
+    for (const code of held) press('keyup', code);
+    held = new Set(); down = false; ads = false; sprintActive = false; K = {};
+  }
+  function watched(d) {
+    const was = seen.control; seen.on = !!(d && d.on); seen.control = seen.on && !!d.control; frameBusy = 0; if (seen.on) lastInput = performance.now();
+    if (seen.control !== was) { letGo(); if (seen.control) document.exitPointerLock?.(); }
+    eye.hidden = !seen.on; eye.dir = he() ? 'rtl' : 'ltr'; eyeBack.hidden = !seen.control; eyeBack.textContent = L('להחזיר לי את השליטה', 'Give me back control');
+    eyeText.textContent = seen.control ? L('מנהל המשחק משחק עכשיו במקומך', 'The game owner is playing for you') : L('מנהל המשחק צופה במשחק שלך', 'The game owner is watching your game');
+  }
+  function giveBack() { seen.control = false; letGo(); watched({ on: seen.on }); if (sock) sock.emit('ctl:release'); }
+  eyeBack.onclick = giveBack;
+  // While the owner plays, this player's own keys, mouse and fingers do not move the character.
+  for (const type of ['keydown', 'keyup', 'mousedown', 'mouseup', 'mousemove', 'wheel', 'pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'click']) {
+    addEventListener(type, e => { if (seen.control && mode === 'play' && e.isTrusted && !eye.contains(e.target)) { e.stopImmediatePropagation(); if (e.cancelable && !e.type.startsWith('key')) e.preventDefault(); } }, { capture: true, passive: false });
+  }
+  addEventListener('load', () => { if (window.PAD) { const basePad = PAD.play; PAD.play = dt => (seen.control ? null : basePad(dt)); } }); // pad.js loads after this file
+  for (const type of ['mousedown', 'pointerdown', 'touchstart', 'click']) eye.addEventListener(type, e => e.stopPropagation());
+  function input(d) {
+    if (!seen.control || !d) return; lastInput = performance.now();
+    if (mode !== 'play' || quickSettingsOpen || inventoryOpen || !panel.hidden) { if (held.size) letGo(); return; }
+    const next = new Set(Array.isArray(d.keys) ? d.keys : []);
+    for (const code of held) if (!next.has(code)) press('keyup', code);
+    for (const code of next) if (!held.has(code)) press('keydown', code);
+    held = next; down = !!d.fire; ads = !!d.aim; sprintActive = !!d.run && next.has('KeyW');
+    const s = .0025 * (ads && fpv() ? cam.fov / 75 : 1);
+    yaw -= (Number(d.dx) || 0) * s; pitch = cl(pitch - (Number(d.dy) || 0) * s, -1.48, 1.38);
+  }
+  // The owner's line dropped: nothing stays pressed.
+  setInterval(() => { if (seen.control && performance.now() - lastInput > 1500 && (held.size || down || ads)) letGo(); if (seen.on && document.hidden && sock) sock.emit('ctl:frame', { view: { ...view(), away: true } }); }, 700);
+  const view = () => ({ play: mode === 'play', busy: quickSettingsOpen || inventoryOpen || $('mapScreen').classList.contains('show'), hp: Math.max(0, hp), elims, slot: wi, ammo: mag[wi] || 0, spare: res[wi] || 0, guns: own.map((o, i) => (o ? (sid[i] === 8 ? 'MEDKIT' : (WP[sid[i]] || {}).n || '') : '')) });
+  // Only the picture of the game world is sent, never the menus, the chat or anything outside the game.
+  function snap() {
+    if (!seen.on || !sock || !sock.connected || mode !== 'play' && mode !== 'lobby') return;
+    const at = performance.now(), gl = $('gl'); if (at - frameAt < (seen.control ? 70 : 120) || frameBusy && at - frameBusy < 2500 || !gl.width) return;
+    frameAt = frameBusy = at; const w = 640, h = Math.max(2, Math.round(w * gl.height / gl.width)); if (shot.width !== w || shot.height !== h) { shot.width = w; shot.height = Math.min(h, 1300); }
+    pen.fillStyle = '#7cc4e8'; pen.fillRect(0, 0, w, shot.height); pen.drawImage(gl, 0, 0, w, shot.height);
+    shot.toBlob(async b => { if (!b || !seen.on) { frameBusy = 0; return; } sock.emit('ctl:frame', { image: await b.arrayBuffer(), view: view() }, () => { frameBusy = 0; }); }, 'image/jpeg', .5);
+  }
+  { const baseFrame = GFX.frame; GFX.frame = (...a) => { const out = baseFrame(...a); if (seen.on) try { snap(); } catch (e) { frameBusy = 0; } return out; }; }
 
   // ---- messages ----
   let sayTimer = 0;
@@ -360,6 +411,7 @@
     s.on('ctl:say', d => say(String(d && d.message || '')));
     s.on('ctl:gift', list => { if (!acct || !users()[acct]) return; for (const g of Array.isArray(list) ? list : []) { if (applyGift(g)) waiting.push(g); s.emit('ctl:giftOk', g.id); } hello(); if (waiting.length && mode === 'play') say(L('קיבלת מתנה! היא מחכה לך בלובי', 'You got a gift! It is waiting in the lobby')); showGifts(); });
     s.on('ctl:kick', d => { $('matchWaitScreen').classList.remove('show'); if (mode !== 'lobby') $('quickExit').onclick(); togglePanel(false); cover(d && d.soft ? L('המשחק הסתיים', 'MATCH ENDED') : L('הוצאת מהמשחק', 'YOU WERE REMOVED'), String(d && d.message || ''), L('חזרה ללובי', 'BACK TO LOBBY')); });
+    s.on('ctl:watch', watched); s.on('ctl:input', input); s.on('disconnect', () => watched(null));
     s.on('ctl:launch', launch); s.on('ctl:teleport', teleport); s.on('ctl:fireworks', fireworks); s.on('ctl:gear', gear);
     s.on('ctl:dance', d => { if (mode === 'play') { activeDance = d.id; danceUntil = ck() + 7; } });
     s.on('matchStarted', () => { Object.assign(mine, { frozen: false, god: false, hidden: false, fly: false, size: 1 }); freeFly = false; flyAt = frozenAt = null; boost.speed = 1; boost.jump = false; for (const m of MD) m.fs = Math.max(.0001, rules.storm); paint(); });
