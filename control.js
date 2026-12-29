@@ -69,9 +69,16 @@
     for (const code of held) press('keyup', code);
     held = new Set(); down = false; ads = false; sprintActive = false; K = {};
   }
+  // A menu, the bag or the map that is open here would swallow everything the owner presses.
+  function clearWay() {
+    if (mode !== 'play') return;
+    hadGamePointerLock = false; // letting go of the mouse is not the player pressing Esc
+    closeQuickSettings(false); if (inventoryOpen) toggleInventory(false); $('mapScreen').classList.remove('show'); togglePanel(false);
+    document.exitPointerLock?.();
+  }
   function watched(d) {
     const was = seen.control; seen.on = !!(d && d.on); seen.control = seen.on && !!d.control; frameBusy = 0; if (seen.on) lastInput = performance.now();
-    if (seen.control !== was) { letGo(); if (seen.control) document.exitPointerLock?.(); }
+    if (seen.control !== was) { letGo(); if (seen.control) clearWay(); }
     eye.hidden = !seen.on; eye.dir = he() ? 'rtl' : 'ltr'; eyeBack.hidden = !seen.control; eyeBack.textContent = L('להחזיר לי את השליטה', 'Give me back control');
     eyeText.textContent = seen.control ? L('מנהל המשחק משחק עכשיו במקומך', 'The game owner is playing for you') : L('מנהל המשחק צופה במשחק שלך', 'The game owner is watching your game');
   }

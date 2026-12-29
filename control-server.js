@@ -582,7 +582,7 @@ module.exports = function createControl(ctx) {
       const w = socket.data.watch, want = d.control === true;
       if (want && !w.control) {
         const at = place(user);
-        if (!at || at.socket.id !== w.sid || at.player.alive === false) return done({ error: 'אפשר לקחת שליטה רק כשהוא חי בתוך משחק.' });
+        if (!at || at.socket.id !== w.sid || at.player.alive === false) return done({ error: at && at.player.alive === false ? 'הוא כבר הודח. אפשר לקחת שליטה כשיתחיל משחק חדש.' : 'הוא עדיין בלובי. אפשר לקחת שליטה ברגע שהוא נכנס למשחק.' });
         if (w.rest > Date.now()) return done({ error: `השחקן לקח את השליטה בחזרה. אפשר לנסות שוב בעוד ${Math.ceil((w.rest - Date.now()) / 1000)} שניות.` });
         for (const s of viewers(w.sid)) s.data.watch.control = false;
         log(`שליטה בדמות של ${user.name}`);
