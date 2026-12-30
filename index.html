@@ -1100,7 +1100,7 @@ function buildChickenModel(){
 }
 // ---- GLB character skins: jointed models that follow the procedural animation rig ----
 const FP_PAW=new THREE.MeshLambertMaterial({color:0xd69466}),FP_SLEEVE=new THREE.MeshLambertMaterial({color:0xd6d2c5});
-const SKIN_FILES={default:'/models/street_rebel.glb',rabbit:'/models/ninja_rabbit.glb',chicken:'/models/chicken_fighter.glb',king:'/models/street_king.glb'},SKIN_SCALE=1.1,skinAssets={},AVATARS=new Set();
+const SKIN_FILES={default:'/models/street_rebel.glb',rabbit:'/models/ninja_rabbit.glb',chicken:'/models/chicken_fighter.glb',king:'/models/street_king.glb',neon:'/models/neon_rebel.glb'},SKIN_SCALE=1.1,skinAssets={},AVATARS=new Set();
 // Nobody stays unseen on a very slow connection: after this long the simple figure stands in until the look arrives.
 const skinSince={},SKIN_PATIENCE=10000,skinLate=id=>performance.now()-(skinSince[id]||performance.now())>=SKIN_PATIENCE-50;
 function loadSkinAsset(id){
@@ -1156,7 +1156,7 @@ function placeHeldWeapon(g){const held=g.userData.heldWeapon;if(held&&held.paren
 // The weapon is placed in front of the chest and both arms are solved to reach it, so it
 // never floats, never drags behind the hands and always points where the character aims.
 const IK={s:new THREE.Vector3(),t:new THREE.Vector3(),e:new THREE.Vector3(),d:new THREE.Vector3(),p:new THREE.Vector3(),r:new THREE.Vector3(),m:new THREE.Matrix4(),q:new THREE.Quaternion(),q2:new THREE.Quaternion(),grip:new THREE.Vector3(),fore:new THREE.Vector3(),off:new THREE.Vector3()};
-const HAND={default:[.045,-.35,.02],rabbit:[.17,-.36,0],king:[.1,-.38,.029]},WING=[.3,-.72,0];
+const HAND={default:[.045,-.35,.02],rabbit:[.17,-.36,0],king:[.1,-.38,.029],neon:[.1,-.38,.029]},WING=[.3,-.72,0];
 function reach(n,id,side,target,weight){
   const L=side>0?'L':'R',arm=n['arm_'+L]||n['wing_'+L],fore=n['fore_'+L],torso=n.torso.o;if(!arm)return;
   IK.s.copy(arm.o.position).applyQuaternion(torso.quaternion).add(torso.position);
@@ -1723,10 +1723,10 @@ function setAvatarHeldWeapon(g,weaponId,tier){
   g.userData.heldWeaponSignature=sig;
   placeHeldWeapon(g);
 }
-var skin=0,curCol=null;const SK=[{n:'STREET REBEL',id:'default'},{n:'NINJA RABBIT',id:'rabbit'},{n:'CHICKEN WARRIOR',id:'chicken'},{n:'STREET KING',id:'king',gift:true}];
+var skin=0,curCol=null;const SK=[{n:'STREET REBEL',id:'default'},{n:'NINJA RABBIT',id:'rabbit'},{n:'CHICKEN WARRIOR',id:'chicken'},{n:'STREET KING',id:'king',gift:true},{n:'NEON REBEL',id:'neon',gift:true}];
 // Skins that only the owner can give never appear on bots or in the shop.
 const BOT_SKINS=SK.filter(s=>!s.gift);
-function setSkin(i){skin=SKIN_FILES[i]?i:'default';FP_SLEEVE.color.setHex(skin==='chicken'?0xddd6c8:skin==='rabbit'?0x1f1d22:skin==='king'?0xe9e1da:0xd6d2c5);FP_PAW.color.setHex(skin==='default'||skin==='king'?0xd69466:0xeeece8);meG.userData.tint=curCol||null;setAvatarSkin(meG,skin);if(skin==='chicken'&&curCol)setChickenColor(meG.userData.chickenRig,curCol);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
+function setSkin(i){skin=SKIN_FILES[i]?i:'default';FP_SLEEVE.color.setHex(skin==='chicken'?0xddd6c8:skin==='rabbit'?0x1f1d22:skin==='king'?0xe9e1da:skin==='neon'?0xd9602f:0xd6d2c5);FP_PAW.color.setHex(skin==='default'||skin==='king'||skin==='neon'?0xd69466:0xeeece8);meG.userData.tint=curCol||null;setAvatarSkin(meG,skin);if(skin==='chicken'&&curCol)setChickenColor(meG.userData.chickenRig,curCol);const k=SK.find(x=>x.id===skin)||SK[0];if(skin!=='chicken'){if(curCol){setCol(curCol)}else{const base=[0x102b50,0x1d4773,0x102b50,0x1d4773,0x142957,0x4269a5,0x8e202b];(meG.clothingMaterials||[]).forEach((m,j)=>m.color.setHex(base[j]??0x102b50))}}$('lk-sk').querySelectorAll('button').forEach(b=>b.classList.toggle('selected',b.dataset.skinId===skin));$('loadoutSkin').textContent=k.n;const preview=$('lockerCharacterPreview');if(preview)preview.dataset.previewSkin=skin;}
 let activeDance='groove',danceUntil=0;
 function renderOwnedLockerSkins(){const root=$('lk-sk'),u=acct?users()[acct]:null,owned=new Set(['default',...(u&&Array.isArray(u.ownedSkins)?u.ownedSkins:[])]),items=SK.filter(k=>owned.has(k.id));root.innerHTML='';const count=$('lockerSkinCount');if(count)count.textContent=items.length+' '+(items.length===1?'SKIN':'SKINS');items.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='skin-choice';b.dataset.skinId=k.id;b.innerHTML='<span class="skin-choice-model"></span><small>'+k.n+'</small><i class="skin-owned-mark">OWNED</i>';b.setAttribute('aria-label','Equip '+k.n+' skin');b.title='Equip '+k.n;b.onclick=()=>{setSkin(k.id);saveCos();root.querySelectorAll('button').forEach(x=>x.classList.toggle('selected',x===b));const canvas=$('lockerCharacterPreview');if(canvas)canvas.dataset.previewSkin=k.id};root.append(b);skinThumb(k.id,b.querySelector('.skin-choice-model'));if(k.id==='chicken'){const c=document.createElement('canvas');c.className='skin-tile-preview';b.prepend(c);mountChickenPreview(c)}});if(!owned.has(skin))setSkin('default');else setSkin(skin);const canvas=$('lockerCharacterPreview');if(canvas)mountLockerPreview(canvas);renderOwnedLockerDances()};
 const DANCE_ITEMS=CF.DANCES;

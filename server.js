@@ -82,15 +82,16 @@ function safeName(value) {
   return s || 'PLAYER';
 }
 // What a player asks to wear. An owner-only skin is taken off anyone who was not given it.
+const OWNER_LOOKS = ['king', 'neon'];
 function dress(socket, value) {
   const look = cleanAppearance(value);
-  if (look.skin === 'king' && !(control && control.mayWear(socket))) look.skin = 'default';
+  if (OWNER_LOOKS.includes(look.skin) && !(control && control.mayWear(socket, look.skin))) look.skin = 'default';
   return look;
 }
 function cleanAppearance(value) {
   const a = value && typeof value === 'object' ? value : {};
   const color = typeof a.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(a.color) ? a.color.toLowerCase() : null;
-  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)), skin: ['chicken', 'rabbit', 'king'].includes(a.skin) ? a.skin : 'default' };
+  return { color, hat: Math.max(0, Math.min(6, Number.isFinite(Number(a.hat)) ? Math.trunc(Number(a.hat)) : 0)), back: Math.max(0, Math.min(5, Number.isFinite(Number(a.back)) ? Math.trunc(Number(a.back)) : 0)), skin: ['chicken', 'rabbit', 'king', 'neon'].includes(a.skin) ? a.skin : 'default' };
 }
 function cleanInventorySnapshot(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};
@@ -1179,7 +1180,7 @@ control = createControl({
   listAccounts: find => listAccounts(accounts, find),
   loadState: () => accounts.loadState(), saveState: value => accounts.saveState(value)
 });
-accounts.mayOwn = key => control.mayOwn(key);
+accounts.mayOwn = (key, skin) => control.mayOwn(key, skin);
 accounts.reserved = key => control.reserved(key);
 accounts.onRename = async (from, to, name) => { control.renamed(from, to, name); await friends.renamed(from, to); };
 

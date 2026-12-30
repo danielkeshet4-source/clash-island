@@ -2,9 +2,9 @@
 // The site opens with the ADMIN_PASSWORD environment variable. Nothing secret is kept in this file.
 const crypto = require('crypto');
 
-const SKINS = ['rabbit', 'chicken', 'king'];
+const SKINS = ['rabbit', 'chicken', 'king', 'neon'];
 // These skins can only come from the owner's site. The server remembers who received them.
-const OWNER_SKINS = ['king'];
+const OWNER_SKINS = ['king', 'neon'];
 const DANCE_IDS = ['wave', 'floss', 'robot', 'disco', 'jacks', 'kicks', 'spin', 'chicken'];
 const DEFAULTS = {
   closed: false, closedText: '', offModes: [], waitSec: 20, winRounds: 25,
@@ -60,7 +60,7 @@ module.exports = function createControl(ctx) {
   const users = new Map();   // number -> user
   const userKeys = new Map(); // name in small letters -> user
   const events = [];
-  const kings = new Set(); // players who were given an owner-only skin: device|name, or @account
+  const kings = new Set(); // who was given an owner-only skin: device|name or @account, with 'skin:' in front for every skin but the king
   const tokens = new Map();
   const failures = new Map();
   const password = String(process.env.ADMIN_PASSWORD || '');
@@ -226,11 +226,15 @@ module.exports = function createControl(ctx) {
   }
 
   // ---- owner-only skins ----
-  const named = key => kings.has('@' + key) || [...kings].some(k => k.endsWith('|' + key));
-  function crown(user) {
+  const mark = skin => (skin === 'king' ? '' : skin + ':');
+  const skinOf = k => (OWNER_SKINS.find(s => s !== 'king' && k.startsWith(s + ':')) || 'king');
+  const named = (key, skin = 'king') => kings.has(mark(skin) + '@' + key) || [...kings].some(k => skinOf(k) === skin && k.endsWith('|' + key));
+  function crown(user, skins) {
     trustNow(user);
-    for (const id of user.trusted) kings.add(id + '|' + user.key);
-    if (user.account || [...user.devices.values()].some(d => d.signed)) kings.add('@' + user.key);
+    for (const s of skins) if (OWNER_SKINS.includes(s)) {
+      for (const id of user.trusted) kings.add(mark(s) + id + '|' + user.key);
+      if (user.account || [...user.devices.values()].some(d => d.signed)) kings.add(mark(s) + '@' + user.key);
+    }
   }
   // A player has a new name: the admin panel, a block, waiting gifts and an owner-only skin go with it.
   function renamed(from, to, name) {
@@ -238,7 +242,7 @@ module.exports = function createControl(ctx) {
     log(`${user ? user.name : from} שינה את השם ל-${name}`);
     if (user) user.name = name;
     if (from !== to) {
-      for (const k of [...kings]) if (k === '@' + from || k.endsWith('|' + from)) { kings.delete(k); kings.add(k.slice(0, -from.length) + to); }
+      for (const k of [...kings]) if (k === mark(skinOf(k)) + '@' + from || k.endsWith('|' + from)) { kings.delete(k); kings.add(k.slice(0, -from.length) + to); }
       if (user) {
         const there = userKeys.get(to); // seen before under that name, without anything of value (see reserved)
         if (there) { for (const s of socketsOf(there)) { s.data.userId = user.id; user.sockets.add(s.id); } users.delete(there.id); }
@@ -248,10 +252,10 @@ module.exports = function createControl(ctx) {
     save();
   }
   // A name the owner gave something to, or blocked, cannot be taken over by changing to it.
-  const reserved = key => { const u = userKeys.get(key); return named(key) || !!u && (u.admin || isBanned(u) || u.gifts.length > 0); };
-  const mayWear = socket => {
+  const reserved = key => { const u = userKeys.get(key); return OWNER_SKINS.some(s => named(key, s)) || !!u && (u.admin || isBanned(u) || u.gifts.length > 0); };
+  const mayWear = (socket, skin = 'king') => {
     const user = users.get(socket.data.userId), account = socket.data.socialKey;
-    return !!(user && kings.has(socket.data.device + '|' + user.key)) || !!(account && (named(account) || (socket.data.ownedSkins || []).some(s => OWNER_SKINS.includes(s))));
+    return !!(user && kings.has(mark(skin) + socket.data.device + '|' + user.key)) || !!(account && (named(account, skin) || (socket.data.ownedSkins || []).includes(skin)));
   };
 
   // One device opens the gift, so two open devices never add it twice. A signed-in one comes first.
@@ -442,7 +446,7 @@ module.exports = function createControl(ctx) {
   function apply(data) {
     const fresh = new Set();
     settings = cleanSettings(data.settings, settings);
-    for (const k of (Array.isArray(data.kings) ? data.kings : []).slice(0, 5000)) if (typeof k === 'string' && /^(@|[a-f0-9]{32}\|).{1,40}$/u.test(k)) kings.add(k);
+    for (const k of (Array.isArray(data.kings) ? data.kings : []).slice(0, 5000)) if (typeof k === 'string' && /^([a-z]{1,12}:)?(@|[a-f0-9]{32}\|).{1,40}$/u.test(k)) kings.add(k);
     for (const row of (Array.isArray(data.users) ? data.users : []).slice(0, 500)) {
       if (!row || typeof row !== 'object' || !row.name) continue;
       // Rows from before devices were joined are one device each; they add up to one player here.
@@ -456,7 +460,7 @@ module.exports = function createControl(ctx) {
       const until = num(row.bannedUntil, 0, 1e14, 0); if (until > user.bannedUntil) { user.bannedUntil = until; user.banText = text(row.banText, 120); }
       const had = new Set(user.gifts.map(g => g.id));
       for (const g of (Array.isArray(row.gifts) ? row.gifts : []).slice(0, 40)) { const c = cleanGift(g); if (!c) continue; if (/^[a-f0-9]{16}$/.test(g.id)) c.id = g.id; if (!had.has(c.id)) { had.add(c.id); user.gifts.push(c); } }
-      if (user.gifts.some(g => g.skins.some(s => OWNER_SKINS.includes(s)))) for (const d of user.trusted) kings.add(d + '|' + user.key);
+      for (const g of user.gifts) for (const s of g.skins) if (OWNER_SKINS.includes(s)) for (const d of user.trusted) kings.add(mark(s) + d + '|' + user.key);
       fresh.add(user);
     }
     for (const user of fresh) { tellYou(user); if (isBanned(user)) kick(user, user.banText); else sendGifts(user); }
@@ -495,7 +499,7 @@ module.exports = function createControl(ctx) {
       if (!cleanGift(d.value)) return 'בחר לפחות דבר אחד לתת.';
       for (const user of targets) {
         if (user.gifts.length >= 20) { if (targets.length === 1) return 'כבר מחכות לשחקן 20 מתנות.'; continue; }
-        trustNow(user); const g = cleanGift(d.value); if (g.skins.some(s => OWNER_SKINS.includes(s))) crown(user);
+        trustNow(user); const g = cleanGift(d.value); crown(user, g.skins);
         user.gifts.push(g); sendGifts(user);
       }
       log(d.uid === 'all' ? `מתנה נשלחה ל-${targets.length} שחקנים` : `מתנה נשלחה אל ${targets[0].name}`);

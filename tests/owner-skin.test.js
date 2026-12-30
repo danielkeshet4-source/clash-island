@@ -29,6 +29,7 @@ test('the king skin: only a player the owner gave it to may wear it, also after 
   const answer = await new Promise(ok => owner.h.do({ do: 'gift', uid, value: { skins: ['king'] } }, ok));
   assert.deepEqual(answer, { ok: true });
   assert.deepEqual(dana.got.find(e => e[0] === 'ctl:gift')[1][0].skins, ['king']);
+  assert.equal(one.control.mayWear(dana, 'neon'), false); // one owner-only skin does not bring the other
   assert.equal(one.control.mayWear(dana), true); assert.equal(one.control.mayWear(guy), false);
   // A player with the in-game admin panel can give gifts in a match, but not this skin.
   const noa = one.player('s5', C, 'Noa', 'noa'), now = await one.owner(), id = name => now.state.users.find(u => u.name === name).id;
@@ -61,4 +62,17 @@ test('the king skin: a saved profile cannot add it, and it stays once given', as
     given = true; await call('PUT', '/profile', { profile }, me.token); assert.ok(data.dana.profile.ownedSkins.includes('king'));
     given = false; await call('PUT', '/profile', { profile }, me.token); assert.equal(data.dana.profile.skin, 'king');
   } finally { server.close(); }
+});
+
+test('the neon skin is given on its own, stays after a restart, and is remembered for the account', async () => {
+  const db = { value: null }, one = start(db); await one.control.ready;
+  const dana = one.player('n1', A, 'Dana', 'dana'), owner = await one.owner();
+  const uid = owner.state.users.find(u => u.name === 'Dana').id;
+  assert.deepEqual(await new Promise(ok => owner.h.do({ do: 'gift', uid, value: { skins: ['neon'] } }, ok)), { ok: true });
+  assert.equal(one.control.mayWear(dana, 'neon'), true); assert.equal(one.control.mayWear(dana, 'king'), false);
+  one.control.renamed('dana', 'nova', 'Nova'); await one.control.saved();
+  const two = start(db); await two.control.ready;
+  assert.equal(two.control.mayOwn('nova', 'neon'), true); assert.equal(two.control.mayOwn('nova', 'king'), false); assert.equal(two.control.mayOwn('dana', 'neon'), false);
+  assert.equal(two.control.mayWear(two.player('n2', A, 'Nova'), 'neon'), true);
+  assert.equal(two.control.mayWear(two.player('n3', B, 'Guy'), 'neon'), false);
 });
