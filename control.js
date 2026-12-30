@@ -113,7 +113,7 @@
   const view = () => ({ play: mode === 'play', busy: quickSettingsOpen || inventoryOpen || $('mapScreen').classList.contains('show'), hp: Math.max(0, hp), elims, slot: wi, ammo: mag[wi] || 0, spare: res[wi] || 0, guns: own.map((o, i) => (o ? (sid[i] === 8 ? 'MEDKIT' : (WP[sid[i]] || {}).n || '') : '')) });
   // The numbers around the picture, for an admin who plays from inside the match.
   const off = id => $(id).style.display === 'block';
-  const hud = () => ({ text: Object.fromEntries(['al', 'el', 'wd', 'sd', 'mt', 'amt', 'tc', 'hint', 'sprintLabel'].map(k => [k, $(k).textContent])), rar: rar.slice(0, 5), build: bm, piece: ['wall', 'floor', 'stairs', 'roof'].indexOf(bk), mat: mi, sprint: sprintEnergy / 13 * 100, open: off('cbar') ? parseFloat($('cbar').firstChild.style.width) || 0 : 0, hurt: Math.min(1, dmgT * 1.6), wet: Number($('vig').style.opacity) > 0, scope: off('scope') ? 1 : off('scope2') ? 2 : 0, x: ph === 'bus' ? bus.position.x : me.x, z: ph === 'bus' ? bus.position.z : me.z, yaw });
+  const hud = () => ({ text: Object.fromEntries(['al', 'el', 'wd', 'sd', 'mt', 'amt', 'tc', 'hint', 'sprintLabel'].map(k => [k, $(k).textContent])), rar: rar.slice(0, 5), build: bm, piece: ['wall', 'floor', 'stairs', 'roof'].indexOf(bk), mat: mi, sprint: sprintEnergy / 13 * 100, open: off('cbar') ? parseFloat($('cbar').firstChild.style.width) || 0 : 0, hurt: Math.min(1, dmgT * 1.6), wet: Number($('vig').style.opacity) > 0, scope: off('scope') ? 1 : off('scope2') ? 2 : 0, x: ph === 'bus' ? bus.position.x : me.x, z: ph === 'bus' ? bus.position.z : me.z, yaw, cam: [...cam.position.toArray(), ...cam.quaternion.toArray(), cam.fov, cam.aspect].map(n => +n.toFixed(4)) });
   // A real film instead of single pictures: sharp and smooth, and no heavier on the line. Browsers without it keep sending pictures.
   const film = { enc: null, codec: '', w: 0, h: 0, fresh: true, flying: 0, at: 0, keyAt: 0, busy: false, sentAt: 0 };
   function endFilm() { if (film.enc) try { film.enc.close(); } catch (e) { /* already closed */ } film.enc = null; film.flying = 0; film.fresh = true; film.busy = false; }
@@ -155,7 +155,7 @@
     pen.fillStyle = '#7cc4e8'; pen.fillRect(0, 0, w, shot.height); pen.drawImage(gl, 0, 0, w, shot.height);
     shot.toBlob(async b => { if (!b || !seen.on) { frameBusy = 0; return; } sock.emit('ctl:frame', { image: await b.arrayBuffer(), view: { ...view(), ...(seen.by ? { hud: hud() } : {}) } }, () => { frameBusy = 0; }); }, 'image/jpeg', .5);
   }
-  { const baseFrame = GFX.frame; GFX.frame = (...a) => { if (window.POSSESS && POSSESS.viewing && !seen.on) return; const out = baseFrame(...a); if (seen.on) try { snap(); } catch (e) { frameBusy = 0; } return out; }; }
+  { const baseFrame = GFX.frame; GFX.frame = (...a) => { if (window.POSSESS && POSSESS.viewing && !seen.on) { POSSESS.aim(); return; } const out = baseFrame(...a); if (seen.on) try { snap(); } catch (e) { frameBusy = 0; } return out; }; }
 
   // ---- messages ----
   let sayTimer = 0;

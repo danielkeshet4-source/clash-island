@@ -85,7 +85,7 @@
 .feelMark{position:fixed;z-index:24;transform:translate(-50%,-100%);pointer-events:none;font:800 11px Rubik,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 4px #000;white-space:nowrap}
 .feelMark::after{content:'';display:block;margin:2px auto 0;width:10px;height:10px;background:#38d67a;border:2px solid #fff;transform:rotate(45deg)}.feelName{position:fixed;z-index:24;transform:translate(-50%,-100%);pointer-events:none;display:flex;flex-direction:column;align-items:center;font:800 15px Rubik,sans-serif;color:#fff;white-space:nowrap;direction:ltr}
 .feelName span{padding:3px 10px 5px;border-radius:7px;background:rgba(0,0,0,.82);border-bottom:3px solid #38d67a;unicode-bidi:plaintext}.feelName small{margin-inline-start:7px;font:700 12px Rubik,sans-serif;color:#ffd23f}.feelName i{font:900 15px/16px Arial;color:#38d67a;text-shadow:0 1px 3px #000}
-.feelName.foe span{border-color:#4aa8ff}.feelName.foe i{color:#4aa8ff}@media (max-width:900px){.feelName{font-size:13px}.feelName small{font-size:11px}}.feelName.way span{border-color:#ffd23f}.feelName.way i{color:#ffd23f}.feelMark.spot{color:#ffd23f}.feelMark.spot::after{background:#ffd23f;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:14px;height:14px}
+.feelName.foe span{border-color:#4aa8ff}.feelName.foe i{color:#4aa8ff}@media (max-width:900px){.feelName{font-size:13px}.feelName small{font-size:11px}}.feelName.way span{border-color:#ffd23f}.feelName.way i{color:#ffd23f}.feelName.own span{border-color:#5ff2ff}.feelName.own i{color:#5ff2ff}.feelMark.spot{color:#ffd23f}.feelMark.spot::after{background:#ffd23f;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:14px;height:14px}
 #feelBig{position:fixed;left:50%;top:26%;z-index:31;transform:translateX(-50%);pointer-events:none;text-align:center;font:30px 'Lilita One',Rubik,sans-serif;color:#ffd23f;text-shadow:0 3px 0 #0008,0 0 24px #ff7a0099;opacity:0;white-space:nowrap}#feelBig.on{animation:feelBig 1.6s ease-out}
 @keyframes feelBig{0%{opacity:0;transform:translateX(-50%) scale(1.7)}12%{opacity:1;transform:translateX(-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-22px)}}
 #feelNet{position:fixed;top:6px;left:12px;z-index:30;pointer-events:none;font:700 11px Rubik,sans-serif;color:#9fe8c4;text-shadow:0 1px 3px #000;direction:ltr}#feelNet.slow{color:#ffd23f}#feelNet.bad{color:#ff8d98}
@@ -212,7 +212,9 @@
       }
       if (spot && performance.now() < spot.until) mark(spot.x, spot.y + 1.5, spot.z, spot.from + ' ' + Math.round(Math.hypot(spot.x - me.x, spot.z - me.z)) + 'm', 'feelMark spot');
       // The spot marked on the map: how far it is, and an arrow when it is out of view. Reaching it clears it.
-      if (marker && !duelModeActive) {
+      // Playing as somebody else: your own body still stands where you left it, and this shows where.
+      const mineAt = window.POSSESS && POSSESS.bodyAt; if (mineAt && !$('mapScreen').classList.contains('show')) plate('ME', T('הגוף שלך', 'Your body'), mineAt, 'own', POSSESS.from || me);
+      if (marker && !duelModeActive && !(window.POSSESS && POSSESS.from)) {
         turnBeam(); const here = ph === 'bus' ? bus.position : me;
         if (ph === 'ground' && Math.hypot(me.x - marker.x, me.z - marker.z) < 5) { setMarker(null); toast(T('הגעת לסימון', 'YOU REACHED YOUR MARKER')); }
         else if (!$('mapScreen').classList.contains('show')) plate('MARKER', T('הסימון שלך', 'Marker'), beam.position, 'way', here);

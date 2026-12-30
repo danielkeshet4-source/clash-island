@@ -6,8 +6,9 @@ window.POSSESS = (() => {
   let sock = null, rights = () => ({ admin: false, super: false }), send = () => {};
   const el = (tag, id) => { const n = document.createElement(tag); if (id) n.id = id; return n; };
   const css = el('style'); css.textContent = `
-#ctlFilm{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#050a1c;pointer-events:none}#ctlFilm[hidden]{display:none}
-body.ctlFilm .feelName,body.ctlFilm .feelMark{visibility:hidden}body.ctlFilm #slots *{transition:none!important}
+/* The game's own canvas has z-index 1, so the film needs it too: it comes later in the page and lies over it, under the buttons. */
+#ctlFilm{position:fixed;inset:0;z-index:1;width:100%;height:100%;object-fit:contain;background:#050a1c;pointer-events:none}#ctlFilm.ctlFilmWide{object-fit:cover}#ctlFilm[hidden]{display:none}
+body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{visibility:hidden}body.ctlFilm #slots *{transition:none!important}
 #ctlBody{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483014;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:max-content;max-width:92vw;background:#0b3447;color:#fff;font:700 15px Rubik,sans-serif;padding:8px 14px;border-radius:12px;border:2px solid #5ff2ff}#ctlBody[hidden]{display:none}
 #ctlBody button{font:800 14px Rubik,sans-serif;background:#ffd23f;color:#132238;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
 @media(max-height:500px){#ctlBody{font-size:13px;padding:5px 10px}}
@@ -27,9 +28,16 @@ body.ctlFilm .feelName,body.ctlFilm .feelMark{visibility:hidden}body.ctlFilm #sl
   function write(v) { own = v.own; sid = v.sid; rar = v.rar; mag = v.mag; res = v.res; ammoStock = v.ammoStock; backpack = v.backpack; mats = v.mats; }
   const still = () => { K = {}; jp = {}; down = false; ads = false; sprintActive = false; bm = false; vy = 0; moveVel.x = moveVel.z = 0; healT = 0; rlT = 0; fireCd = .2; };
   function move(x, y, z) { if (typeof BW !== 'undefined' && BW.jump && !duelModeActive) BW.jump(x, z); me.set(x, y, z); meG.position.copy(me); if (ph !== 'ground') { ph = 'ground'; glider.visible = false; } }
+  // Your own body stays in the world while you are a bot. For another player it stands there anyway: their page draws you.
+  let stand = null;
+  function leaveBody(at) {
+    stand = bunnyPlayer(); setAvatarSkin(stand, skin); setAvatarNameTag(stand, (users()[acct] || {}).name || 'PLAYER'); stand.position.set(at.x, at.y, at.z); stand.rotation.y = at.yaw; stand.visible = true;
+    stand.userData.weapon = Number(sid[wi]); scene.add(stand); T.push(stand);
+  }
+  function takeBody() { if (!stand) return; scene.remove(stand); AVATARS.delete(stand); const i = T.indexOf(stand); if (i >= 0) T.splice(i, 1); stand = null; }
   function enter(b, info) {
     const now = read(), keep = { x: me.x, y: me.y, z: me.z, yaw, pitch, hp, wi, lists: Object.fromEntries(lists.map(k => [k, now[k].slice()])) };
-    still(); body = { b, keep, hp: b.hp };
+    still(); takeBody(); leaveBody(keep); body = { b, keep, hp: b.hp };
     const id = Number(info.weaponId) || 1, tier = Number(info.weaponTier) || 0;
     write({ own: [1, 1, 0, 0, 0], sid: [0, id, -1, -1, -1], rar: [0, tier, 0, 0, 0], mag: [0, WP[id].ms, 0, 0, 0], res: [0, WP[id].ms * 6, 0, 0, 0], ammoStock: Array(8).fill(0), backpack: Array(15).fill(null), mats: [0, 0, 0] });
     wi = 1; window.icDrive = b.id; yaw = b.m.rotation.y; pitch = 0; hp = cl(Number(b.hp) || 100, 1, 100);
@@ -39,7 +47,7 @@ body.ctlFilm .feelName,body.ctlFilm .feelMark{visibility:hidden}body.ctlFilm #sl
   // tell: false when the server already knows (the bot is out, or the match ended).
   function exit(tell = true) {
     if (!body) return;
-    const { b, keep } = body; body = null; window.icDrive = null;
+    const { b, keep } = body; body = null; window.icDrive = null; takeBody();
     if (tell) send('release', {});
     b.m.visible = true; b.last = null; b.drv = null; hide();
     if (mode !== 'play') return;
@@ -69,11 +77,11 @@ body.ctlFilm .feelName,body.ctlFilm .feelMark{visibility:hidden}body.ctlFilm #sl
   }
   let last = { yaw: 0, pitch: 0 }, turnX = 0, turnY = 0, sentAt = 0, busy = false;
   function look(uid, name) {
-    still(); held.clear(); taps.clear(); closeDec(); ask = ''; fails = 0; far = { uid, name, view: null, at: 0, since: performance.now(), hp, bm, wi }; last = { yaw, pitch }; turnX = turnY = 0;
+    still(); held.clear(); taps.clear(); closeDec(); ask = ''; fails = 0; far = { uid, name, view: null, at: 0, since: performance.now(), hp, bm, wi, spot: me.clone() }; last = { yaw, pitch }; turnX = turnY = 0;
     pen.clearRect(0, 0, film.width, film.height); film.hidden = false; document.body.classList.add('ctlFilm'); show(name);
   }
   function leave(tell = true) {
-    if (!far) return; yaw = last.yaw; pitch = last.pitch; hp = far.hp; bm = far.bm; wi = far.wi; far = null; closeDec(); mapRefresh = 0;
+    if (!far) return; yaw = last.yaw; pitch = last.pitch; hp = far.hp; bm = far.bm; wi = far.wi; me.copy(far.spot); meG.position.copy(me); vy = 0; far = null; document.body.classList.remove('ctlBars'); closeDec(); mapRefresh = 0;
     $('el').textContent = elims; $('al').textContent = String((window.icNetAliveHumanCount || 1) + bots.length); $('dmg').style.opacity = 0; $('vig').style.opacity = 0;
     held.clear(); still(); film.hidden = true; document.body.classList.remove('ctlFilm'); hide(); if (tell) send('release', {}); }
   addEventListener('keydown', e => {
@@ -116,9 +124,19 @@ body.ctlFilm .feelName,body.ctlFilm .feelMark{visibility:hidden}body.ctlFilm #sl
     $('dmg').style.opacity = h.hurt; $('vig').style.opacity = h.wet ? 1 : 0; $('scope').style.display = h.scope === 1 ? 'block' : 'none'; $('scope2').style.display = h.scope === 2 ? 'block' : 'none'; $('cross').classList.toggle('off', h.scope > 0);
     if (map) { const x = me.x, z = me.z, turned = yaw, own = marker; me.x = h.x; me.z = h.z; yaw = h.yaw; marker = null; try { mini(); } finally { me.x = x; me.z = z; yaw = turned; marker = own; } }
   }
+  // The own body waits exactly where it was left. Only a real move (a new round, a teleport) gives it a new place.
+  function hold() { if (me.distanceTo(far.spot) > 3) far.spot.copy(me); else me.copy(far.spot); moveVel.x = moveVel.z = 0; meG.position.copy(me); }
+  // This page's camera goes to the other player's eyes, so what is written over the picture sits in the right place.
+  function aim() {
+    const c = far && far.view && far.view.hud && far.view.hud.cam; if (!c) return;
+    const own = innerWidth / innerHeight, off = own / c[8], full = off > .6 && off < 1.7;
+    film.classList.toggle('ctlFilmWide', full); document.body.classList.toggle('ctlBars', !full);
+    cam.position.set(c[0], c[1], c[2]); cam.quaternion.set(c[3], c[4], c[5], c[6]); cam.fov = full && off > 1 ? Math.atan(Math.tan(c[7] * Math.PI / 360) / off) * 360 / Math.PI : c[7]; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  }
   function step(base, dt) {
     const was = before(), map = mapRefresh; if (was) { K = {}; jp = {}; down = false; ads = false; }
-    base(dt); after(was); if (far) { hp = far.hp; mirror(mapRefresh > map); }
+    base(dt); after(was); if (far) { hp = far.hp; hold(); mirror(mapRefresh > map); }
+    if (stand) { anim(stand, 0, 'ground'); poseWeaponHolder(stand, stand.userData.weapon, 0, false, 0, dt, 0); }
     if (far) {
       const quiet = performance.now() - Math.max(far.at, far.since) > 3000;
       const says = quiet ? L('לא מגיעה תמונה מ', 'No picture from ') + far.name + L('. הוא צריך לרענן את המשחק', '. They need to refresh the game') : far.at ? L('אתה משחק בתור ', 'Playing as ') + far.name : L('מתחבר למסך של ', 'Connecting to ') + far.name;
@@ -241,5 +259,5 @@ body.ctlFilm .feelName,body.ctlFilm .feelMark{visibility:hidden}body.ctlFilm #sl
     crowd(false); const q = bits[bits.length - 1], lead = '/' + [k, ...bits.slice(1, -1)].join(' '); if (k === 'size' && bits.length === 2) return [.4, 1, 2, 4].map(n => ({ label: String(n), text: '/size ' + n, run: false }));
     return (q ? find(q) : people).slice(0, 12).map(p => ({ label: p.name + (p.bot ? L(' (בוט)', ' (bot)') : ''), text: lead + ' ' + p.name, run: true }));
   }
-  return { attach, control, release, step, run, hints, isCommand, crowd, setup(r, s) { rights = r; send = s; }, get active() { return !!(body || far); }, get viewing() { return !!(far && far.at); }, warp: null };
+  return { attach, control, release, step, run, hints, isCommand, crowd, setup(r, s) { rights = r; send = s; }, aim, get bodyAt() { return stand ? stand.position : far && far.at ? far.spot : null; }, get from() { const h = far && far.view && far.view.hud; return h && h.cam ? { x: h.cam[0], y: h.cam[1] - 1.6, z: h.cam[2] } : null; }, get active() { return !!(body || far); }, get viewing() { return !!(far && far.at); }, warp: null };
 })();

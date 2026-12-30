@@ -52,7 +52,9 @@ test('a super admin becomes a bot with "/", walks and shoots as it, and has the 
     await p.locator('#partyChatText').fill('/control ' + A); await p.keyboard.press('Enter');
     await p.waitForFunction(() => !!window.icDrive); await p.waitForTimeout(500); const from = await botOf(A);
     await walk(p); await p.waitForTimeout(400);
-    if (SHOTS) await p.screenshot({ path: SHOTS + '/asbot.png' });
+    // The own body still stands where it was left, with a label over it.
+    const left = await p.evaluate(() => { const b = POSSESS.bodyAt; return { x: b.x, z: b.z, label: !!document.querySelector('.feelName.own') }; }); assert.ok(Math.hypot(left.x - start.x, left.z - start.z) < 2); assert.ok(left.label);
+    if (SHOTS) { await p.evaluate(() => { const b = POSSESS.bodyAt; yaw = Math.atan2(-(b.x - me.x), -(b.z - me.z)); pitch = 0; }); await p.waitForTimeout(1500); await p.screenshot({ path: SHOTS + '/asbot.png' }); }
     const to = await botOf(A), still = await mine(); assert.ok(Math.hypot(to.x - from.x, to.z - from.z) > 2, 'the bot did not walk ' + JSON.stringify([from, to])); assert.ok(Math.hypot(still.x - start.x, still.z - start.z) < 2, 'the real body moved');
     // Shooting another bot, as this bot.
     const before = (await botOf(B)).hp; await p.evaluate(n => { const t = bots.find(b => b.name === n); testSock.emit('botHit', { id: t.id, damage: 20, weaponId: 1, x: t.m.position.x, y: 0, z: t.m.position.z }); }, B); await p.waitForTimeout(500); assert.ok((await botOf(B)).hp < before);
@@ -99,6 +101,7 @@ test('playing as a player shows their own screen, works while their tab is in th
     const boss = s.pages.BossMan, guy = s.pages.GuyMan; for (const p of [boss, guy]) await s.play(p, 6); for (const p of [boss, guy]) await p.waitForFunction(() => mode === 'play'); await boss.waitForFunction(() => window.icSeeHidden && $('partyChat').classList.contains('cmd')); await boss.waitForTimeout(1000);
     const list = await s.act(boss, { action: 'roster' }), uid = list.players.find(p => p.name === 'GuyMan').uid; for (const b of list.bots) await s.act(boss, { action: 'freeze', bot: b.id }); await s.act(boss, { action: 'god', uid });
     await guy.evaluate(() => { mats = [7, 8, 9]; own = [1, 1, 0, 0, 0]; sid = [0, 6, -1, -1, -1]; rar = [0, 2, 0, 0, 0]; mag[1] = 5; res[1] = 21; wi = 0; });
+    const b1 = await boss.evaluate(() => ({ x: me.x, z: me.z }));
     // The other player's tab goes to the background: the browser stops drawing it.
     await guy.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true }); window.requestAnimationFrame = () => 0; });
     await s.command(boss, '/control guy'); await boss.waitForFunction(() => POSSESS.viewing);
@@ -112,6 +115,11 @@ test('playing as a player shows their own screen, works while their tab is in th
     // Nothing hurts the admin's own body meanwhile. Afterwards it can be hurt again.
     const hpOf = async () => (await s.act(boss, { action: 'roster' })).players.find(p => p.name === 'BossMan').hp;
     const whole = await hpOf(); await boss.evaluate(() => testSock.emit('botDamage', { damage: 9 })); await boss.waitForTimeout(500); assert.equal(await hpOf(), whole);
+    // The own body is seen from the other player's eyes, and coming back is to the same place.
+    if (SHOTS) { await guy.evaluate(() => { const b = [...icNetOthers.values()][0].mesh.position; yaw = Math.atan2(-(b.x - me.x), -(b.z - me.z)); pitch = 0; }); await boss.waitForTimeout(4000); await boss.screenshot({ path: SHOTS + '/me.png' }); }
+    assert.deepEqual(await boss.evaluate(() => { const r = $('ctlFilm').getBoundingClientRect(), c = getComputedStyle($('ctlFilm')); return [r.width, r.height, c.display, c.visibility, c.opacity, c.zIndex]; }), [1000, 600, 'block', 'visible', '1', '1'], 'the film covers the game, under the buttons');
+    assert.equal(await boss.evaluate(() => { $('ctlFilm').style.pointerEvents = 'auto'; const top = document.elementsFromPoint(500, 200).map(n => n.id); $('ctlFilm').style.pointerEvents = ''; return top.indexOf('ctlFilm') >= 0 && top.indexOf('ctlFilm') < top.indexOf('gl'); }), true, 'the film lies over the own game');
+    await boss.waitForFunction(() => document.querySelector('.feelName.own')); const b2 = await at(boss); assert.ok(Math.hypot(b1.x - b2.x, b1.z - b2.z) < .1, 'the own body moved');
     await boss.keyboard.press('Backspace'); await boss.waitForFunction(() => $('ctlFilm').hidden && mats[0] !== 7 && $('wd').textContent === String(mats[0])); await guy.waitForFunction(() => $('ctlEye').hidden, null, { polling: 100 });
     assert.deepEqual(s.errors, []);
   } finally { await s.end(); }
