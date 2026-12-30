@@ -2677,7 +2677,7 @@ function updateDuelBots(dt){
   const isEnemyTeam=b=>online?Number(b.team)!==localTeam:(b.team==='enemy'||Number(b.team)===1||M.teams===1);
   const isAllyTeam=b=>online?Number(b.team)===localTeam:(b.team==='ally'||(M.teams===2&&Number(b.team)===0));
   for(const b of bots.slice()){
-    if(b.dead)continue;
+    if(b.dead||window.icBotHeld&&icBotHeld(b,dt))continue;
     const enemy=isEnemyTeam(b),ally=isAllyTeam(b);let target=null,best=1e9;
     if(!online&&enemy&&M.teams===2){const friendly=bots.find(x=>isAllyTeam(x)&&!x.dead);if(friendly){best=b.m.position.distanceTo(friendly.m.position);target=friendly}}
     if(enemy){const d=Math.hypot(me.x-b.m.position.x,me.z-b.m.position.z);if(d<best){best=d;target='player'}}
@@ -3066,7 +3066,7 @@ function update(dt){
   $('tc').textContent=duelModeActive?(M.n+' · ROUND '+duelRound+' · '+duelWins[0]+' - '+duelWins[1]):M.training?'TRAINING MODE':ph==='bus'?'SKY TURTLE':waveLabel();
   if(window.DRIVE)DRIVE.tick(dt);updateDuelScore();if(window.icNetBotSync)window.icNetBotSync(dt);
   if(duelModeActive)updateDuelBots(dt);else for(const b of bots.slice()){if(b.fl>0)b.fl=Math.max(0,b.fl-dt)
-    if(b.dead||window.BOTS&&BOTS.step(b,dt))continue;
+    if(b.dead||window.icBotHeld&&icBotHeld(b,dt)||window.BOTS&&BOTS.step(b,dt))continue;
     // The closest enemy bot becomes the target when it is nearer than the player (teammates always hunt bots).
     const foe=nearestEnemyBot(b),mate=!!window.icNetActive&&Number(b.team)===Number(window.icNetTeam),you=predictedPlayerPosition(),fight=!!foe&&(mate||Math.hypot(foe.m.position.x-b.m.position.x,foe.m.position.z-b.m.position.z)<Math.hypot(you.x-b.m.position.x,you.z-b.m.position.z));
     const learned=fight?foe.m.position:you,p=b.m.position,dx=learned.x-p.x,dz=learned.z-p.z,d=Math.hypot(dx,dz)||1,bo=botFlees(p);
@@ -3585,7 +3585,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     sendAccum+=dt;
     if(sendAccum>=1/20){
       sendAccum=0;
-      sock.emit('playerState',{x:me.x,y:me.y,z:me.z,yaw,pitch,hp,walking:!!(K.w||K.a||K.s||K.d),moveSpeed:Number(mv)||0,phase:window.DRIVE&&DRIVE.mine?'sit':meG.userData.moveState==='swim'?'swim':ph,aiming:!!ads,name:playerName(),appearance:playerAppearance(),dance:danceUntil>ck()?activeDance:'',weaponId:Number(sid[wi]),weaponTier:Number(rar[wi])||0,inventory:playerInventorySnapshot()});
+      sock.emit('playerState',{drive:window.icDrive||undefined,x:me.x,y:me.y,z:me.z,yaw,pitch,hp,walking:!!(K.w||K.a||K.s||K.d),moveSpeed:Number(mv)||0,phase:window.DRIVE&&DRIVE.mine?'sit':meG.userData.moveState==='swim'?'swim':ph,aiming:!!ads,name:playerName(),appearance:playerAppearance(),dance:danceUntil>ck()?activeDance:'',weaponId:Number(sid[wi]),weaponTier:Number(rar[wi])||0,inventory:playerInventorySnapshot()});
     }
     const renderTime=performance.now()-100;
     for(const p of netPlayers.values())if(p.target){
@@ -3718,6 +3718,7 @@ $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()}
 </script>
 <!-- party.js goes first: control.js opens the connection, and the group chat listens on it. -->
 <script src="/party.js"></script>
+<script src="/possess.js"></script>
 <script src="/control.js"></script>
 
 <style>

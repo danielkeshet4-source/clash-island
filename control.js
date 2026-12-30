@@ -77,10 +77,10 @@
     document.exitPointerLock?.();
   }
   function watched(d) {
-    const was = seen.control; seen.on = !!(d && d.on); seen.control = seen.on && !!d.control; frameBusy = 0; if (seen.on) lastInput = performance.now();
+    const was = seen.control; seen.on = !!(d && d.on); seen.control = seen.on && !!d.control; seen.by = d && d.by ? String(d.by).slice(0, 20) : ''; frameBusy = 0; if (seen.on) lastInput = performance.now();
     if (seen.control !== was) { letGo(); if (seen.control) clearWay(); }
     eye.hidden = !seen.on; eye.dir = he() ? 'rtl' : 'ltr'; eyeBack.hidden = !seen.control; eyeBack.textContent = L('להחזיר לי את השליטה', 'Give me back control');
-    eyeText.textContent = seen.control ? L('מנהל המשחק משחק עכשיו במקומך', 'The game owner is playing for you') : L('מנהל המשחק צופה במשחק שלך', 'The game owner is watching your game');
+    eyeText.textContent = seen.control ? seen.by ? L('סופר אדמין משחק עכשיו במקומך: ', 'A super admin is playing for you: ') + seen.by : L('מנהל המשחק משחק עכשיו במקומך', 'The game owner is playing for you') : L('מנהל המשחק צופה במשחק שלך', 'The game owner is watching your game');
   }
   function giveBack() { seen.control = false; letGo(); watched({ on: seen.on }); if (sock) sock.emit('ctl:release'); }
   eyeBack.onclick = giveBack;
@@ -199,7 +199,7 @@
     const playing = mode === 'play';
     if (playing && flying()) { jp[' '] = 0; sprintEnergy = 13; }
     // Immortal also covers the damage this browser works out by itself (storm and waves).
-    if (playing && mine.god && hp > 0) hp = 100;
+    if (playing && mine.god && hp > 0 && !window.icDrive) hp = 100;
     if (playing && ph === 'ground' && !flying()) {
       if (rules.gravity !== 1) vy += 62 * dt * (1 - rules.gravity);
       const sp = rules.speed * (admin ? boost.speed : 1);
@@ -207,8 +207,8 @@
       if (admin && boost.jump && vy > 0 && !me.stuck) vy += 37 * dt;
     }
     if (playing && rules.ammo) for (let i = 1; i < 5; i++) if (own[i] && sid[i] >= 1 && sid[i] <= 7) mag[i] = WP[sid[i]].ms;
-    baseUpdate(dt);
-    if (playing && mine.god && hp > 0) hp = 100;
+    if (window.POSSESS) POSSESS.step(baseUpdate, dt); else baseUpdate(dt);
+    if (playing && mine.god && hp > 0 && !window.icDrive) hp = 100;
   };
   window.icSize = () => (mode === 'play' ? mine.size * rules.size : 1);
   const baseCamera = camera;
@@ -247,6 +247,7 @@
   const panel = el('aside'); panel.id = 'ctlPanel'; panel.hidden = true; document.body.append(bar, panel);
   for (const n of [bar, panel]) for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel', 'keydown']) n.addEventListener(type, e => e.stopPropagation());
   const act = (action, extra) => sock && sock.emit('ctl:act', { action, ...extra }, r => { const err = $('ctlErr'); if (err) err.textContent = (r && r.error) || ''; refresh(); });
+  if (window.POSSESS) POSSESS.setup(() => ({ admin, super: superAdmin }), (action, extra) => new Promise(ok => { if (!sock || !sock.connected) return ok(null); const timer = setTimeout(() => ok(null), 6000); sock.emit('ctl:act', { action, ...extra }, a => { clearTimeout(timer); ok(a); }); }));
   const toggleFly = () => setFly(!flying());
   const togglePanel = on => { if (!admin || mode !== 'play') on = false; panel.hidden = !on; if (!on && panel.contains(document.activeElement)) document.activeElement.blur(); if (on) { document.exitPointerLock?.(); K = {}; down = false; build(); refresh(); } };
   openB.onclick = () => togglePanel(panel.hidden); flyB.onclick = toggleFly;
@@ -321,6 +322,7 @@
     button(places, L('חוף הים', 'Beach'), () => { const p = BIG.beaches[Math.floor(Math.random() * BIG.beaches.length)]; warp(p.x, p.z); });
     for (const v of BIG.villages) button(places, he() ? v.name : v.en, () => warp(v.x, v.z));
   }
+  if (window.POSSESS) POSSESS.warp = warp;
   function matchTab(box) {
     const room = (id, value) => act(id, { scope: 'room', value });
     title(box, 'כיף לכולם', 'FUN FOR EVERYONE');
@@ -357,8 +359,8 @@
   }
   function playerCard(p) {
     const card = el('div', 'p'), top = el('div', 'row'), bar = el('div', 'hp'), fill = el('span');
-    top.append(el('b', '', p.name + (p.hidden && superAdmin ? L(' (בלתי נראה)', ' (invisible)') : '')), el('span', '', p.alive ? p.hp + ' HP' : L('הודח', 'out'))); fill.style.width = (p.alive ? cl(p.hp, 0, 100) : 0) + '%'; bar.append(fill); card.append(top, bar);
-    const to = (a, value) => () => act(a, { uid: p.uid, value });
+    top.append(el('b', '', p.name + (p.bot ? L(' (בוט)', ' (bot)') : '') + (p.hidden && superAdmin ? L(' (בלתי נראה)', ' (invisible)') : '')), el('span', '', p.alive ? p.hp + ' HP' : L('הודח', 'out'))); fill.style.width = (p.alive ? cl(p.hp, 0, 100) : 0) + '%'; bar.append(fill); card.append(top, bar);
+    const to = (a, value) => () => act(a, { ...(p.bot ? { bot: p.bot } : { uid: p.uid }), value });
     if (p.super) {
       const g = grid(card); button(g, L('קפוץ אליו', 'Go to'), to('goto')); card.append(el('p', '', L('סופר אדמין: כוחות לא משפיעים עליו', 'Super admin: powers do not work on them')));
       giftRow(card, L('תן מתנה', 'Give gift'), { uid: p.uid }); return card;
@@ -366,7 +368,12 @@
     const quick = grid(card, 'three');
     button(quick, L('קפוץ אליו', 'Go to'), to('goto')); button(quick, L('הבא אליי', 'Bring'), to('bring'));
     button(quick, open.has(p.uid) ? L('פחות', 'Less') : L('עוד', 'More'), () => { open.has(p.uid) ? open.delete(p.uid) : open.add(p.uid); listKey = ''; refresh(); });
+    if (superAdmin && window.POSSESS) { const take = grid(card); take.style.gridTemplateColumns = '1fr'; take.style.marginTop = '8px'; button(take, L('לשלוט בו', 'Play as them'), async () => { togglePanel(false); const bad = await POSSESS.control({ bot: p.bot, uid: p.uid, name: p.name }); if (bad) say(bad); else if (!TOUCH) requestGamePointerLock(); }); }
     if (!open.has(p.uid)) return card;
+    if (p.bot) {
+      const g = grid(card, 'three'); g.style.marginTop = '8px'; button(g, L('רפא', 'Heal'), to('heal')); button(g, p.frozen ? L('הפשר', 'Unfreeze') : L('הקפא', 'Freeze'), to('freeze'), p.frozen ? 'on' : ''); button(g, L('חסינות', 'God mode'), to('god'), p.god ? 'on' : '');
+      button(g, L('בלתי נראה', 'Invisible'), to('hide'), p.hidden ? 'on' : ''); button(g, L('שגר', 'Launch'), to('launch')); button(g, L('הרקד', 'Dance'), to('dance', 'disco')); button(g, L('ענק', 'Giant'), to('size', 2.5)); button(g, L('קטנטן', 'Tiny'), to('size', .4)); button(g, L('גודל רגיל', 'Normal size'), to('size', 1)); careful(g, L('הדח', 'Eliminate'), to('kill')); return card;
+    }
     giftRow(card, L('תן מתנה', 'Give gift'), { uid: p.uid });
     const more = grid(card, 'three'); more.style.marginTop = '8px';
     button(more, L('רפא', 'Heal'), to('heal')); button(more, p.frozen ? L('הפשר', 'Unfreeze') : L('הקפא', 'Freeze'), to('freeze'), p.frozen ? 'on' : ''); button(more, L('ציוד', 'Gear'), to('gear'));
@@ -387,7 +394,7 @@
   }
   function paint() {
     const playing = mode === 'play';
-    bar.style.display = playing && (admin || rules.flyAll) ? 'flex' : 'none'; openB.style.display = admin ? '' : 'none';
+    bar.style.display = playing && (admin || rules.flyAll) ? 'flex' : 'none'; openB.style.display = admin ? '' : 'none'; const chatBox = $('partyChat'); if (chatBox) chatBox.classList.toggle('cmd', admin && playing);
     openB.textContent = TOUCH ? L('אדמין', 'ADMIN') : L('אדמין (6)', 'ADMIN (6)'); flyB.textContent = TOUCH ? L('עוף', 'FLY') : L('עוף (L)', 'FLY (L)'); flyB.classList.toggle('on', flying()); downB.style.display = TOUCH && flying() ? '' : 'none'; downB.textContent = L('רד', 'DOWN');
     if (!panel.hidden) for (const f of painters) f();
   }
@@ -395,11 +402,11 @@
     if (panel.hidden || !sock || tab !== 'players' || !listBox) return;
     sock.emit('ctl:act', { action: 'roster' }, r => {
       if (!r || !r.ok || panel.hidden || !listBox) return;
-      const others = r.players.filter(p => p.uid && p.uid !== r.me), found = others.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()));
-      const key = JSON.stringify([others.length, found.map(p => [p.uid, p.name, p.hp, p.alive, p.frozen, p.super, p.hidden, open.has(p.uid)])]);
+      const mineAt = r.players.find(p => p.uid === r.me) || { x: 0, z: 0 }, others = [...r.players.filter(p => p.uid && p.uid !== r.me), ...(r.super ? r.bots.filter(b => b.alive).map(b => ({ ...b, bot: b.id, uid: b.id, d: Math.hypot(b.x - mineAt.x, b.z - mineAt.z) })).sort((a, b) => a.d - b.d) : [])], found = others.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()));
+      const key = JSON.stringify([others.length, found.map(p => [p.uid, p.name, p.hp, p.alive, p.frozen, p.super, p.hidden, p.god, open.has(p.uid)])]);
       if (listKey === key) return; listKey = key; listBox.textContent = '';
       if (!found.length) listBox.append(el('p', 'none', others.length ? L('לא נמצא שחקן בשם הזה', 'No player by that name') : L('אין כאן עוד שחקנים אמיתיים, רק בוטים', 'Only bots here right now')));
-      for (const p of found) listBox.append(playerCard(p));
+      for (const p of found.slice(0, 40)) listBox.append(playerCard(p));
     });
   }
 
@@ -432,6 +439,7 @@
     s.on('ctl:say', d => say(String(d && d.message || '')));
     s.on('ctl:gift', list => { if (!acct || !users()[acct]) return; for (const g of Array.isArray(list) ? list : []) { if (applyGift(g)) waiting.push(g); s.emit('ctl:giftOk', g.id); } hello(); if (waiting.length && mode === 'play') say(L('קיבלת מתנה! היא מחכה לך בלובי', 'You got a gift! It is waiting in the lobby')); showGifts(); });
     s.on('ctl:kick', d => { $('matchWaitScreen').classList.remove('show'); if (mode !== 'lobby') $('quickExit').onclick(); togglePanel(false); cover(d && d.soft ? L('המשחק הסתיים', 'MATCH ENDED') : L('הוצאת מהמשחק', 'YOU WERE REMOVED'), String(d && d.message || ''), L('חזרה ללובי', 'BACK TO LOBBY')); });
+    if (window.POSSESS) POSSESS.attach(s);
     s.on('ctl:watch', watched); s.on('ctl:input', input); s.on('disconnect', () => watched(null));
     s.on('ctl:launch', launch); s.on('ctl:teleport', teleport); s.on('ctl:fireworks', fireworks); s.on('ctl:gear', gear);
     s.on('ctl:dance', d => { if (mode === 'play') { activeDance = d.id; danceUntil = ck() + 7; } });

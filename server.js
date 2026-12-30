@@ -146,12 +146,38 @@ function emitLootDrop(room, source, ownerId, position, inventory) {
 }
 // A super admin hurts players who are in god mode too.
 const breaksGod = id => !!(control && control.isSuper(io.sockets.sockets.get(id)));
+// The bot a super admin is playing as right now. Their own character waits where it stood and cannot be hurt.
+function drivenBot(room, player) {
+  if (!player || !player.drive) return null;
+  const bot = room.bots.find(b => b.id === player.drive);
+  if (bot && bot.alive !== false && bot.driver === player.id) return bot;
+  player.drive = ''; player.syncUntil = now() + 2500;
+  return null;
+}
+const driverOf = (room, bot) => { const p = bot.driver && room.players.get(bot.driver); return p && p.alive !== false && p.drive === bot.id ? p : null; };
+const standsAt = bot => ({ x: Number.isFinite(bot.liveX) ? bot.liveX : bot.x, y: Number.isFinite(bot.liveY) ? bot.liveY : bot.y || 0, z: Number.isFinite(bot.liveZ) ? bot.liveZ : bot.z });
+// Damage to a bot that somebody plays as: same path as any other hit, round end included.
+function hurtDriven(room, bot, damage, by) {
+  if (bot.god || damage <= 0) return;
+  hurtBot(room, bot, damage, by);
+  if (bot.alive === false && room.duel && !teamHasLivingCombatants(room, bot.team)) finishDuelRound(room, bot.team === 0 ? 1 : 0);
+}
+function hurtBot(room, bot, damage, by) {
+  if (bot.alive === false || bot.hp <= 0 || bot.god && !breaksGod(by)) return;
+  bot.hp = Math.max(0, bot.hp - damage);
+  io.to(room.code).emit('botHealthUpdate', { id: bot.id, hp: bot.hp, maxHp: 100, damage, by, team: bot.team });
+  if (bot.hp > 0) return;
+  bot.alive = false;
+  if (Number.isFinite(bot.liveX)) { bot.x = bot.liveX; bot.z = bot.liveZ; }
+  dropBotLoot(room, bot);
+  io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by });
+}
 // Damage from cars, shared by crashes, explosions and being run over.
 const carRooms = require('./car-rooms')({
   io, roomFor,
   hurtPlayer(room, player, amount, from, by) {
     const damage = amount * rules().playerDamage;
-    if (player.god && !breaksGod(by) || player.alive === false || player.hp <= 0 || damage <= 0) return;
+    if ((player.god || drivenBot(room, player)) && !breaksGod(by) || player.alive === false || player.hp <= 0 || damage <= 0) return;
     player.hp = Math.max(0, player.hp - damage);
     io.to(player.id).emit('playerDamaged', { id: player.id, hp: player.hp, damage, from });
     if (player.hp > 0) return;
@@ -159,16 +185,7 @@ const carRooms = require('./car-rooms')({
     dropPlayerLoot(room, player);
     io.to(room.code).emit('playerEliminated', { id: player.id, by: by || from, team: player.team });
   },
-  hurtBot(room, bot, damage, by) {
-    if (bot.alive === false || bot.hp <= 0) return;
-    bot.hp = Math.max(0, bot.hp - damage);
-    io.to(room.code).emit('botHealthUpdate', { id: bot.id, hp: bot.hp, maxHp: 100, damage, by, team: bot.team });
-    if (bot.hp > 0) return;
-    bot.alive = false;
-    if (Number.isFinite(bot.liveX)) { bot.x = bot.liveX; bot.z = bot.liveZ; }
-    dropBotLoot(room, bot);
-    io.to(room.code).emit('botEliminated', { id: bot.id, team: bot.team, by });
-  }
+  hurtBot
 });
 // One player's page moves the bots. When that player is out, or their page goes quiet, someone still playing takes over.
 function passHost(room, from, to = null) {
@@ -850,6 +867,17 @@ io.on('connection', socket => {
     const maxY = room.duel ? 25 : 420;
     if (nx < -bound || nx > bound || nz < -bound || nz > bound || ny < -40 || ny > maxY) return;
     if (room.hostId !== player.id && player.hp > 0 && room.bots.some(b => b.alive !== false) && t - (room.lastBotState || room.startedAt || t) > 4000) passHost(room, room.hostId, player);
+    // Playing as a bot: this is where the bot is. The player's own place does not change.
+    const bot = drivenBot(room, player);
+    if (bot || data.drive) {
+      if (!bot || data.drive !== bot.id) return;
+      player.lastState = t; player.stateAt = t; bot.liveX = nx; bot.liveY = ny; bot.liveZ = nz;
+      const weapon = Number(data.weaponId), speed = Number(data.moveSpeed);
+      io.to(room.code).emit('ctl:botState', { id: bot.id, by: player.id, x: nx, y: ny, z: nz, yaw, pitch: Math.max(-1.5, Math.min(1.5, pitch)), speed: Number.isFinite(speed) ? Math.max(0, Math.min(1.5, speed)) : 0,
+        phase: ['ground', 'swim', 'fall', 'glide', 'jump'].includes(data.phase) ? data.phase : 'ground', aiming: !!data.aiming, weaponId: Number.isInteger(weapon) && weapon >= -1 && weapon <= 8 ? weapon : 0, dance: /^[a-z]{1,16}$/.test(data.dance || '') ? data.dance : '' });
+      socket.to(room.code).emit('playerState', { ...publicPlayers(room).find(p => p.id === player.id), dead: player.hp <= 0, hp: Math.max(0, Math.round(player.hp)) });
+      return;
+    }
     // The first position from a client is a synchronization point. Its local
     // spawn animation can already have advanced, so don't reject that first sync.
     // The control room can also move a player far on purpose (teleport, launch).
@@ -920,12 +948,13 @@ io.on('connection', socket => {
     if (!Number.isInteger(weaponId) || weaponId < 1 || weaponId > 7) return;
     const weaponTier = Number(data.weaponTier);
     if (Number.isInteger(weaponTier) && weaponTier >= 0 && weaponTier <= 2) player.weaponTier = weaponTier;
-    player.weaponId = weaponId;
+    if (!drivenBot(room, player)) player.weaponId = weaponId;
     const range = WEAPON_RANGES[weaponId] || 80;
     const rightX = Math.cos(aimYaw || 0), rightZ = -Math.sin(aimYaw || 0);
-    const defaultOrigin = { x: player.x + rightX * .4 + direction.x * .48, y: player.y + 1.34 + direction.y * .48, z: player.z + rightZ * .4 + direction.z * .48 };
+    const bot = drivenBot(room, player), from = bot ? standsAt(bot) : player;
+    const defaultOrigin = { x: from.x + rightX * .4 + direction.x * .48, y: from.y + 1.34 + direction.y * .48, z: from.z + rightZ * .4 + direction.z * .48 };
     const supplied = { x: n(data.x), y: n(data.y), z: n(data.z) };
-    const originGap = Math.hypot(supplied.x - player.x, supplied.y - (player.y + 1.34), supplied.z - player.z);
+    const originGap = Math.hypot(supplied.x - from.x, supplied.y - (from.y + 1.34), supplied.z - from.z);
     const origin = originGap <= 3.0 ? supplied : defaultOrigin;
     player.lastShot = t;
     player.recentShot = { at: t, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, botHitCounts: new Map() };
@@ -934,7 +963,7 @@ io.on('connection', socket => {
     const ends = (Array.isArray(data.ends) ? data.ends : []).slice(0, 12)
       .map(v => Array.isArray(v) ? v.slice(0, 3).map(Number) : [])
       .filter(v => v.length === 3 && v.every(Number.isFinite) && Math.hypot(v[0] - origin.x, v[1] - origin.y, v[2] - origin.z) <= range + 8);
-    socket.to(room.code).emit('playerShot', { ends, id: player.id, team: player.team, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, weaponTier: player.weaponTier, color: shotColors[weaponId] || 0xffd36b });
+    socket.to(room.code).emit('playerShot', { ends, id: bot ? bot.id : player.id, team: bot ? bot.team : player.team, x: origin.x, y: origin.y, z: origin.z, dx: direction.x, dy: direction.y, dz: direction.z, range, weaponId, weaponTier: player.weaponTier, color: shotColors[weaponId] || 0xffd36b });
   });
 
   socket.on('playerHit', data => {
@@ -958,7 +987,7 @@ io.on('connection', socket => {
     attacker.lastHit = t;
     const raw = Number(data.damage);
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(100, raw)) * rules().playerDamage : rules().playerDamage;
-    if (target.god && !breaksGod(attacker.id) || damage <= 0) return;
+    if ((target.god || drivenBot(room, target)) && !breaksGod(attacker.id) || damage <= 0) return;
     target.hp = Math.max(0, target.hp - damage);
     io.to(target.id).emit('playerDamaged', { id: target.id, hp: target.hp, damage, from: attacker.name });
     if (target.hp <= 0) {
@@ -983,6 +1012,8 @@ io.on('connection', socket => {
       return;
     }
     player.lastMedkitAt = t;
+    const bot = drivenBot(room, player);
+    if (bot) { bot.hp = 100; io.to(room.code).emit('botHealthUpdate', { id: bot.id, hp: 100, maxHp: 100, damage: 0, by: player.id, team: bot.team }); return; }
     const before = player.hp;
     player.hp = Math.min(100, Math.max(0, player.hp) + 100);
     socket.emit('playerHealed', { id: player.id, hp: player.hp, amount: player.hp - before, accepted: true });
@@ -998,6 +1029,8 @@ io.on('connection', socket => {
     player.lastBotDamage = t;
     const raw = Number(data && data.damage);
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(7, Math.round(raw))) * rules().botDamage : rules().botDamage;
+    const bot = drivenBot(room, player);
+    if (bot) return hurtDriven(room, bot, damage, 'BOT');
     if (player.god || damage <= 0) return;
     player.hp = Math.max(0, player.hp - damage);
     socket.emit('playerDamaged', { id: player.id, hp: player.hp, damage, from: 'BOT / ENVIRONMENT' });
@@ -1021,7 +1054,7 @@ io.on('connection', socket => {
     const botId = String(data && data.id || '').slice(0, 80);
     const bot = room && room.bots.find(candidate => candidate.id === botId);
     if (!room || !room.started || !player || player.alive === false || player.hp <= 0 ||
-        !bot || bot.alive === false) return;
+        !bot || bot.alive === false || player.drive === bot.id || bot.god && !breaksGod(player.id)) return;
 
     const t = now();
     const melee = !!(data && data.melee);
@@ -1078,9 +1111,11 @@ io.on('connection', socket => {
   socket.on('waveHit', () => {
     const room = roomFor(socket), player = room && room.players.get(socket.id);
     if (!room || !room.started || !player || player.hp <= 0) return;
-    const t = now(), wave = waveOver(room, player.x, player.z);
-    if (!wave || player.y > wave.top + 1.5 || t - (player.lastWave || 0) < 900) return;
+    const bot = drivenBot(room, player), at = bot ? standsAt(bot) : player;
+    const t = now(), wave = waveOver(room, at.x, at.z);
+    if (!wave || at.y > wave.top + 1.5 || t - (player.lastWave || 0) < 900) return;
     player.lastWave = t;
+    if (bot) return hurtDriven(room, bot, wave.damage, 'WAVE');
     if (player.god) return;
     player.hp = Math.max(0, player.hp - wave.damage);
     socket.emit('playerDamaged', { id: player.id, hp: player.hp, damage: wave.damage, from: 'WAVE' });
@@ -1095,7 +1130,7 @@ io.on('connection', socket => {
     const player = room && room.players.get(socket.id);
     const bot = room && room.bots.find(candidate => candidate.id === String(data && data.id || ''));
     if (!room || !room.started || room.duel || !player || player.alive === false || player.hp <= 0 ||
-        !bot || bot.alive === false) return;
+        !bot || bot.alive === false || bot.god || driverOf(room, bot)) return;
     const t = now(), live = Number.isFinite(bot.liveX);
     const wave = waveOver(room, live ? bot.liveX : bot.x, live ? bot.liveZ : bot.z);
     // Bots standing on a hill above the water are safe, whatever a page reports.
@@ -1120,7 +1155,7 @@ io.on('connection', socket => {
     const shooter = find(data && data.id), bot = find(data && data.target);
     if (!room || !room.started || room.duel || !player || player.alive === false || player.hp <= 0 ||
         !shooter || !bot || shooter === bot || shooter.team === bot.team ||
-        shooter.alive === false || bot.alive === false) return;
+        shooter.alive === false || bot.alive === false || bot.god || shooter.frozen || driverOf(room, shooter)) return;
     const t = now();
     if (t - (shooter.lastShotAt || 0) < 1400) return;
     const at = b => Number.isFinite(b.liveX) ? [b.liveX, b.liveZ] : [b.x, b.z];
@@ -1146,7 +1181,7 @@ io.on('connection', socket => {
     room.lastBotState = t;
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const list = data.bots.slice(0, 48).map(b => ({ id: String(b && b.id || '').slice(0, 80), x: n(b && b.x), z: n(b && b.z), yaw: n(b && b.yaw), y: Math.max(-40, Math.min(700, n(b && b.y))), s: [1, 2, 3].includes(n(b && b.s)) ? n(b.s) : 0, g: b && b.g ? 1 : 0 }));
-    for (const item of list) { const bot = room.bots.find(b => b.id === item.id); if (bot) { bot.liveX = item.x; bot.liveZ = item.z; } }
+    for (const item of list) { const bot = room.bots.find(b => b.id === item.id); if (bot && !driverOf(room, bot)) { bot.liveX = item.x; bot.liveY = item.y; bot.liveZ = item.z; } }
     socket.to(room.code).emit('botStates', { bots: list });
   });
 
@@ -1176,7 +1211,7 @@ function eliminateBot(room, bot) {
   if (room.duel && !teamHasLivingCombatants(room, bot.team)) finishDuelRound(room, bot.team === 0 ? 1 : 0);
 }
 control = createControl({
-  io, rooms, queues, parties, MODE_CONFIG, safeName, flushQueue, eliminate, eliminateBot,
+  io, rooms, queues, parties, MODE_CONFIG, safeName, flushQueue, eliminate, eliminateBot, leaveCar: (room, id) => carRooms.leave(room, id),
   leaveRoom: removeRemoteRoomPlayer, leaveParty: removeFromParty,
   cancelQueue: socket => cancelQueueForSocket(socket),
   listAccounts: find => listAccounts(accounts, find),

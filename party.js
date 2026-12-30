@@ -5,7 +5,7 @@
 #partyCard{max-height:calc(100vh - 20px);overflow:auto}
 @media (max-height:560px){#partyCard{padding:12px 18px}#partyCard h2{margin:0}#partyCard p{margin:4px 0}}
 #partyChat{position:fixed;left:14px;bottom:14px;z-index:20;width:min(300px,60vw);display:none;flex-direction:column;gap:6px;pointer-events:none;font:600 13px Rubik,sans-serif;direction:ltr}
-#partyChat.on{display:flex}
+#partyChat.on,#partyChat.cmd{display:flex}
 body:not(.play) #partyChat{bottom:104px}
 @media (max-height:560px){body:not(.play) #partyChatLog{max-height:64px}body:not(.play) #partyChat{bottom:80px}}
 #partyChatLog{display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:hidden;justify-content:flex-end}
@@ -29,7 +29,7 @@ body.play #partyChatOpen{display:block}
   const box = document.createElement('div');
   box.id = 'partyChat';
   box.innerHTML = '<div id="partyChatLog" aria-live="polite"></div><button id="partyChatOpen" type="button">CHAT (ENTER)</button>' +
-    '<form id="partyChatRow" autocomplete="off"><input id="partyChatText" maxlength="120" placeholder="Message your group"><button type="submit">SEND</button><button id="partyChatDance" class="alt" type="button">DANCE</button></form>';
+    '<div id="ctlHints"></div><form id="partyChatRow" autocomplete="off"><input id="partyChatText" maxlength="120" placeholder="Message your group"><button type="submit">SEND</button><button id="partyChatDance" class="alt" type="button">DANCE</button></form>';
   document.body.append(box);
   const log = box.querySelector('#partyChatLog'), form = box.querySelector('#partyChatRow'), input = box.querySelector('#partyChatText');
 
@@ -43,6 +43,15 @@ body.play #partyChatOpen{display:block}
     while (log.children.length > 6) log.firstChild.remove();
     setTimeout(() => p.classList.remove('fresh'), 7000);
   }
+  const hintBox = box.querySelector('#ctlHints');
+  // "/" and a command, for admins. Anything else is an ordinary message to the group.
+  function hints() {
+    const list = window.POSSESS && window.icChatOpen ? POSSESS.hints(input.value) : [];
+    hintBox.replaceChildren(...list.slice(0, 18).map(h => { const b = document.createElement('button'); b.type = 'button'; b.textContent = h.label; b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('click', () => { input.value = h.text; if (h.run) form.requestSubmit(); else { input.focus(); hints(); } }); return b; }));
+    return list;
+  }
+  input.addEventListener('input', hints);
+  setInterval(() => { if (window.icChatOpen && input.value.startsWith('/') && input.value.includes(' ')) hints(); }, 700);
   function openChat() {
     window.icChatOpen = true;
     box.classList.add('typing');
@@ -52,7 +61,7 @@ body.play #partyChatOpen{display:block}
   }
   function closeChat() {
     if (!window.icChatOpen) return;
-    box.classList.remove('typing'); input.blur();
+    box.classList.remove('typing'); hintBox.textContent = ''; input.blur();
     if (mode === 'play' && !TOUCH) requestGamePointerLock();
     setTimeout(() => { window.icChatOpen = false; }, 250);
   }
@@ -62,17 +71,20 @@ body.play #partyChatOpen{display:block}
   form.addEventListener('submit', e => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text && sock) sock.emit('partyChat', { text });
+    if (text && window.POSSESS && POSSESS.isCommand(text)) POSSESS.run(text, line);
+    else if (text && sock) sock.emit('partyChat', { text });
     input.value = '';
     if (mode === 'play') closeChat();
   });
   input.addEventListener('keydown', e => {
     e.stopPropagation();
+    if (e.key === 'Tab') { e.preventDefault(); const first = hints()[0]; if (first) { input.value = first.text; hints(); } return; }
     if (e.key === 'Escape') { input.value = ''; closeChat(); }
     else if (e.key === 'Enter' && !input.value.trim()) { e.preventDefault(); closeChat(); }
   });
   addEventListener('keydown', e => {
-    if (e.key === 'Enter' && mode === 'play' && box.classList.contains('on') && !window.icChatOpen && e.target.tagName !== 'INPUT') { e.preventDefault(); openChat(); }
+    if ((e.code === 'Slash' || e.code === 'NumpadDivide') && mode === 'play' && box.classList.contains('cmd') && !window.icChatOpen && !quickSettingsOpen && !inventoryOpen && e.target.tagName !== 'INPUT') { e.preventDefault(); openChat(); input.value = '/'; hints(); if (window.POSSESS) POSSESS.crowd(false); return; }
+    if (e.key === 'Enter' && mode === 'play' && (box.classList.contains('on') || box.classList.contains('cmd')) && !window.icChatOpen && e.target.tagName !== 'INPUT') { e.preventDefault(); openChat(); }
   });
 
   function remove(id) {

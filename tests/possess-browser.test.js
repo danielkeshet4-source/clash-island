@@ -1,0 +1,94 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { spawn } = require('node:child_process');
+const { chromium } = require('playwright');
+const SHOTS = process.env.SHOTS, word = 'local-test-only-1';
+
+// Walks with the real keys until the way is free and some metres are behind.
+async function walk(p, far = 3.5) {
+  const from = await p.evaluate(() => [me.x, me.z]);
+  for (let i = 0; i < 8; i++) {
+    await p.evaluate(i => { yaw = i * Math.PI / 4; }, i); await p.keyboard.down('KeyW');
+    try { await p.waitForFunction(([x, z, far]) => Math.hypot(me.x - x, me.z - z) > far, [...from, far], { timeout: 5000 }); return; } catch {} finally { await p.keyboard.up('KeyW'); }
+  }
+  throw new Error('could not walk anywhere');
+}
+async function setup(port, names) {
+  const base = `http://localhost:${port}`, errors = [];
+  const server = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: String(port), DATABASE_URL: '', ADMIN_PASSWORD: word, DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'ic-ps-')) }, stdio: 'ignore' });
+  for (let i = 0; i < 60; i++) { try { if ((await fetch(base + '/health')).ok) break; } catch {} await new Promise(r => setTimeout(r, 250)); }
+  const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+  const open = async (url, width, height) => {
+    const p = await (await browser.newContext({ viewport: { width, height } })).newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => errors.push(e.message));
+    await p.addInitScript(() => { let v; Object.defineProperty(window, 'io', { configurable: true, get: () => v, set(f) { v = Object.assign((...a) => (window.testSock = f(...a)), f); } }); }); await p.goto(base + url); return p;
+  };
+  const pages = {};
+  for (const name of names) {
+    const p = pages[name] = await open('/', 1000, 600);
+    await p.locator('#aT0').click(); await p.locator('#an').fill(name); await p.locator('#ap').fill('test-pass'); await p.locator('#ap2').fill('test-pass'); await p.locator('#ago').click(); await p.locator('#auth').waitFor({ state: 'hidden' });
+  }
+  const owner = await open('/control', 1280, 1000); await owner.locator('#pass').fill(word); await owner.locator('#enterBtn').click();
+  await owner.locator('#users .who', { hasText: 'BossMan' }).click({ position: { x: 300, y: 10 } }); await owner.getByRole('button', { name: 'לתת פאנל אדמין' }).click(); await owner.getByRole('button', { name: 'לתת סופר אדמין' }).click(); await owner.getByRole('button', { name: 'לקחת סופר אדמין' }).waitFor(); await owner.close();
+  const act = (p, d) => p.evaluate(d => new Promise(ok => testSock.emit('ctl:act', d, ok)), d);
+  const play = async (p, mode) => { await p.evaluate(m => { document.querySelector(`[data-mode="${m}"]`).click(); $('play').click(); }, mode); };
+  const command = async (p, text) => { await p.keyboard.press('Slash'); await p.locator('#partyChatText').waitFor(); assert.equal(await p.locator('#partyChatText').inputValue(), '/'); await p.locator('#partyChatText').fill(text); await p.keyboard.press('Enter'); };
+  return { server, browser, errors, pages, act, play, command, async end() { await browser.close(); server.kill('SIGTERM'); } };
+}
+
+test('a super admin becomes a bot with "/", walks and shoots as it, and has the other powers on bots', async () => {
+  const s = await setup(3195, ['BossMan']);
+  try {
+    const p = s.pages.BossMan; await s.play(p, 2); await p.waitForFunction(() => mode === 'play' && window.icSeeHidden && bots.length > 2 && $('partyChat').classList.contains('cmd')); await p.waitForTimeout(1500);
+    assert.ok((await s.act(p, { action: 'god' })).ok);
+    const roster = () => s.act(p, { action: 'roster' }), names = await p.evaluate(() => bots.map(b => b.name)), [A, B, C] = names;
+    const botOf = async n => (await roster()).bots.find(b => b.name === n), mine = async () => (await roster()).players[0];
+    // Messages take a while on a slow test machine: ask again until it is so.
+    const close = async (name, far) => { let d; for (let i = 0; i < 25; i++) { const b = await botOf(name), m = await mine(); d = Math.hypot(b.x - m.x, b.z - m.z); if (d < far) return; await p.waitForTimeout(400); } assert.fail(name + ' is still ' + d + ' away'); };
+    const start = await mine();
+    // The list of what can come next.
+    await p.keyboard.press('Slash'); await p.locator('#partyChatText').fill('/con'); assert.match(await p.locator('#ctlHints button').first().textContent(), /control/); await p.locator('#partyChatText').press('Tab'); assert.equal(await p.locator('#partyChatText').inputValue(), '/control ');
+    await p.waitForFunction(n => [...document.querySelectorAll('#ctlHints button')].some(b => b.textContent.includes(n)), A); if (SHOTS) await p.screenshot({ path: SHOTS + '/hints.png' });
+    await p.locator('#partyChatText').fill('/control ' + A); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => !!window.icDrive); await p.waitForTimeout(500); const from = await botOf(A);
+    await walk(p); await p.waitForTimeout(400);
+    if (SHOTS) await p.screenshot({ path: SHOTS + '/asbot.png' });
+    const to = await botOf(A), still = await mine(); assert.ok(Math.hypot(to.x - from.x, to.z - from.z) > 2, 'the bot did not walk ' + JSON.stringify([from, to])); assert.ok(Math.hypot(still.x - start.x, still.z - start.z) < 2, 'the real body moved');
+    // Shooting another bot, as this bot.
+    const before = (await botOf(B)).hp; await p.evaluate(n => { const t = bots.find(b => b.name === n); testSock.emit('botHit', { id: t.id, damage: 20, weaponId: 1, x: t.m.position.x, y: 0, z: t.m.position.z }); }, B); await p.waitForTimeout(500); assert.ok((await botOf(B)).hp < before);
+    // Hits on the player land on the bot now.
+    await p.evaluate(() => testSock.emit('botDamage', { damage: 7 })); await p.waitForTimeout(500); assert.ok((await botOf(A)).hp < 100); assert.equal((await mine()).hp, 100); await p.waitForFunction(() => hp < 100);
+    await p.keyboard.press('Backspace'); await p.waitForFunction(() => !window.icDrive); const back = await p.evaluate(() => ({ x: me.x, z: me.z, hp, shown: !$('ctlBody').hidden })); assert.ok(Math.hypot(back.x - start.x, back.z - start.z) < 2); assert.equal(back.hp, 100); assert.equal(back.shown, false);
+    await p.waitForTimeout(700); const free = await mine(); assert.ok(Math.hypot(free.x - start.x, free.z - start.z) < 2);
+    // The other powers, by name. The last one is typed with a Hebrew keyboard: /אפ is /tp.
+    await s.command(p, '/freeze ' + B); await p.waitForTimeout(800); assert.equal((await botOf(B)).frozen, true); const f1 = await p.evaluate(n => bots.find(b => b.name === n).m.position.toArray(), B); await p.waitForTimeout(1500); const f2 = await p.evaluate(n => bots.find(b => b.name === n).m.position.toArray(), B); assert.ok(Math.hypot(f1[0] - f2[0], f1[2] - f2[2]) < .1);
+    await s.command(p, '/bring ' + B); await close(B, 5);
+    await s.command(p, '/size 2 ' + B); await p.waitForFunction(n => bots.find(b => b.name === n).m.scale.x === 2, B);
+    await s.command(p, '/אפ ' + C); await close(C, 10);
+    await s.command(p, '/kill ' + C); await p.waitForFunction(n => !bots.some(b => b.name === n), C);
+    // Panel.
+    await p.keyboard.press('Digit6'); await p.locator('#ctlPanel nav button').nth(2).click(); await p.locator('#ctlPanel .p', { hasText: B }).waitFor(); if (SHOTS) await p.screenshot({ path: SHOTS + '/panelbots.png' });
+    await p.locator('#ctlPanel .p', { hasText: B }).getByRole('button', { name: 'Play as them' }).click(); await p.waitForFunction(n => window.icDrive && bots.find(b => b.id === icDrive).name === n, B);
+    // The bot is eliminated while played: back in the real body.
+    await p.evaluate(() => new Promise(ok => testSock.emit('ctl:act', { action: 'kill', bot: icDrive }, ok))); await p.waitForFunction(() => !window.icDrive && mode === 'play');
+    assert.deepEqual(s.errors, []);
+  } finally { await s.end(); }
+});
+
+test('a super admin plays as another player, who sees it and can stop it; everyone sees a played bot move', async () => {
+  const s = await setup(3198, ['BossMan', 'GuyMan']);
+  try {
+    const boss = s.pages.BossMan, guy = s.pages.GuyMan; for (const p of [boss, guy]) await s.play(p, 6); for (const p of [boss, guy]) await p.waitForFunction(() => mode === 'play'); await boss.waitForFunction(() => window.icSeeHidden && $('partyChat').classList.contains('cmd')); await boss.waitForTimeout(1000);
+    for (const b of (await s.act(boss, { action: 'roster' })).bots) await s.act(boss, { action: 'freeze', bot: b.id }); await s.act(boss, { action: 'god' }); const uid = (await s.act(boss, { action: 'roster' })).players.find(p => p.name === 'GuyMan').uid; await s.act(boss, { action: 'god', uid });
+    assert.ok((await s.act(guy, { action: 'control', uid: 1 })).error);
+    await s.command(boss, '/control guy'); await guy.waitForFunction(() => $('ctlEye').innerText.includes('BossMan')); await boss.waitForFunction(() => $('ctlFilm').width === 640 && !$('ctlFilm').hidden);
+    const at = p => p.evaluate(() => ({ x: me.x, z: me.z })), g1 = await at(guy), b1 = await at(boss); await boss.keyboard.down('KeyS'); await boss.waitForTimeout(3500); if (SHOTS) await boss.screenshot({ path: SHOTS + '/asplayer.png' }); await boss.keyboard.up('KeyS');
+    const g2 = await at(guy), b2 = await at(boss); assert.ok(Math.hypot(g1.x - g2.x, g1.z - g2.z) > 1, 'the other player did not walk'); assert.ok(Math.hypot(b1.x - b2.x, b1.z - b2.z) < .5, 'the super admin walked too');
+    await guy.locator('#ctlEye button').click(); await boss.waitForFunction(() => $('ctlFilm').hidden && $('ctlBody').hidden); assert.match((await s.act(boss, { action: 'control', uid })).error, /בחזרה/);
+    // A played bot, seen from the other page.
+    const bot = (await s.act(boss, { action: 'roster' })).bots.find(b => b.alive); await s.command(boss, '/control ' + bot.name); await boss.waitForFunction(() => !!window.icDrive); await boss.waitForTimeout(600);
+    const seen = () => guy.evaluate(id => { const b = bots.find(b => b.id === id); return { x: b.m.position.x, z: b.m.position.z }; }, bot.id), s1 = await seen(); await walk(boss); await boss.waitForTimeout(1500);
+    const s2 = await seen(), me2 = await at(boss); assert.ok(Math.hypot(s1.x - s2.x, s1.z - s2.z) > 1, 'the other page did not see the bot move'); assert.ok(Math.hypot(s2.x - me2.x, s2.z - me2.z) < 2);
+    await s.command(boss, '/release'); await boss.waitForFunction(() => !window.icDrive); assert.deepEqual(s.errors, []);
+  } finally { await s.end(); }
+});

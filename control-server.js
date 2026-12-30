@@ -210,6 +210,24 @@ module.exports = function createControl(ctx) {
     socket.emit('ctl:fx', fx(player));
     return '';
   }
+  const botFx = b => ({ frozen: !!b.frozen, god: !!b.god, hidden: !!b.hidden, size: b.size || 1 });
+  const botAt = b => ({ x: Number.isFinite(b.liveX) ? b.liveX : b.x, y: Number.isFinite(b.liveY) ? b.liveY : b.y || 0, z: Number.isFinite(b.liveZ) ? b.liveZ : b.z });
+  // The same powers, on a bot. Only for super admins.
+  function botAction(at, bot, action, value) {
+    const { room, player, socket } = at, all = (event, data) => io.to(room.code).emit(event, data), p = botAt(bot);
+    if (action === 'kill') { ctx.eliminateBot(room, bot); return ''; }
+    if (action === 'heal') { bot.hp = 100; all('botHealthUpdate', { id: bot.id, hp: 100, maxHp: 100, damage: 0, by: 'ADMIN', team: bot.team }); return ''; }
+    if (action === 'goto') { player.syncUntil = Date.now() + 2500; socket.emit('ctl:teleport', { x: p.x + 2, y: p.y + 1, z: p.z }); return ''; }
+    if (action === 'bring' || action === 'launch') {
+      if (bot.driver && room.players.get(bot.driver)?.drive === bot.id) return 'מישהו שולט בבוט הזה עכשיו.';
+      const to = action === 'bring' ? { x: player.x + 2, y: player.y, z: player.z } : { x: p.x, y: p.y + 70, z: p.z, fall: true };
+      bot.liveX = to.x; bot.liveY = to.y; bot.liveZ = to.z; if (ctx.leaveCar) ctx.leaveCar(room, bot.id); all('ctl:botMove', { id: bot.id, ...to }); return '';
+    }
+    if (action === 'dance') { all('ctl:botDance', { id: bot.id, dance: ['groove', ...DANCE_IDS].includes(value) ? value : 'disco' }); return ''; }
+    if (action === 'freeze') bot.frozen = !bot.frozen; else if (action === 'god') bot.god = !bot.god; else if (action === 'hide') bot.hidden = !bot.hidden;
+    else if (action === 'size') bot.size = num(value, 0.3, 4, 1); else return 'את זה אי אפשר לעשות לבוט.';
+    all('ctl:bot', { id: bot.id, ...botFx(bot) }); return '';
+  }
   const fx = p => ({ frozen: !!p.frozen, god: !!p.god, hidden: !!p.hidden, fly: !!p.fly, size: p.size || 1 });
 
   function roomAction(room, action, value, actor) {
@@ -278,7 +296,7 @@ module.exports = function createControl(ctx) {
         const s = io.sockets.sockets.get(p.id), u = s && users.get(s.data.userId);
         return { uid: u ? u.id : 0, name: p.name, team: p.team, hp: Math.round(p.hp), alive: p.alive !== false, super: isSuper(s), x: Math.round(p.x), z: Math.round(p.z), yaw: +(p.yaw || 0).toFixed(2), ...fx(p) };
       }),
-      bots: room.bots.map(b => ({ name: b.name, team: b.team, hp: Math.round(b.hp), alive: b.alive !== false, x: Math.round(Number.isFinite(b.liveX) ? b.liveX : b.x), z: Math.round(Number.isFinite(b.liveZ) ? b.liveZ : b.z) }))
+      bots: room.bots.map(b => ({ id: b.id, ...botFx(b), name: b.name, team: b.team, hp: Math.round(b.hp), alive: b.alive !== false, x: Math.round(Number.isFinite(b.liveX) ? b.liveX : b.x), z: Math.round(Number.isFinite(b.liveZ) ? b.liveZ : b.z) }))
     };
   }
 
@@ -343,11 +361,20 @@ module.exports = function createControl(ctx) {
         log(`${actor.name} (אדמין במשחק): מתנה אל ${room.length === 1 ? room[0].name : room.length + ' שחקנים'}`);
         return done({ ok: true, sent: room.length });
       }
-      if (d.action === 'roster') return done({ ok: true, me: actor.id, ...rosterFor(at.room) });
+      if (d.action === 'roster') return done({ ok: true, me: actor.id, super: isSuper(socket), ...rosterFor(at.room) });
       if (d.scope === 'room') {
         const error = d.action === 'end' ? 'רק בעל המשחק יכול לסיים משחק.' : roomAction(at.room, String(d.action), d.value, actor);
         if (!error) log(`${actor.name} (אדמין במשחק): ${ROOM_NAMES[d.action] || d.action}`);
         return done(error ? { error } : { ok: true });
+      }
+      if (d.action === 'release') { letGo(socket); if (socket.data.watch) stopWatch(socket); return done({ ok: true }); }
+      if (d.bot || d.action === 'control') {
+        if (!isSuper(socket)) return done({ error: 'רק סופר אדמין יכול לעשות את זה.' });
+        const bot = d.bot && at.room.bots.find(b => b.id === String(d.bot) && b.alive !== false), user = !d.bot && users.get(Number(d.uid));
+        if (d.bot ? !bot : !user) return done({ error: d.bot ? 'הבוט כבר לא במשחק.' : 'השחקן לא במשחק שלך.' });
+        const error = d.action === 'control' ? (bot ? playAsBot(socket, actor, bot) : playAs(socket, actor, user)) : botAction(at, bot, String(d.action), d.value);
+        if (!error && bot && d.action !== 'control') log(`${actor.name} (סופר אדמין): ${ACTION_NAMES[d.action] || d.action}, הבוט ${bot.name}`);
+        return done(error ? { error } : { ok: true, ...(bot ? { bot: { ...botAt(bot), hp: bot.hp, weaponId: bot.weaponId, weaponTier: bot.weaponTier } } : {}) });
       }
       const target = d.uid ? users.get(Number(d.uid)) : actor, spot = target && place(target);
       if (!spot || spot.room !== at.room) return done({ error: 'השחקן לא במשחק שלך.' });
@@ -365,9 +392,11 @@ module.exports = function createControl(ctx) {
       for (const s of list) (s.volatile || s).emit('frame', { uid: s.data.watch.uid, image, view });
       if (typeof reply === 'function') reply();
     });
+    // A super admin playing as another player.
+    socket.on('ctl:drive', data => { const w = socket.data.watch, p = w && w.inGame && inGameOk(socket) && io.sockets.sockets.get(w.sid); if (p) p.emit('ctl:input', cleanInput(data)); });
     // The player pressed "give me back control".
-    socket.on('ctl:release', () => { for (const s of viewers(socket.id)) if (s.data.watch.control) { s.data.watch.control = false; s.data.watch.rest = Date.now() + 30000; s.emit('watch', { ...watchView(s), why: 'השחקן לקח את השליטה בחזרה.' }); } });
-    socket.on('disconnect', () => { detach(socket); aim(); });
+    socket.on('ctl:release', () => { socket.data.restUntil = Date.now() + 30000; for (const s of viewers(socket.id)) if (s.data.watch.control) { s.data.watch.control = false; s.data.watch.rest = Date.now() + 30000; s.emit('watch', { ...watchView(s), why: 'השחקן לקח את השליטה בחזרה.' }); if (s.data.watch.inGame) stopWatch(s); } });
+    socket.on('disconnect', () => { if (socket.data.watch) stopWatch(socket); detach(socket); aim(); });
   });
 
   // ---- the owner's site ----
@@ -400,22 +429,51 @@ module.exports = function createControl(ctx) {
 
   // ---- watching a player and playing for them ----
   // Only a signed-in owner's site can do this. The player's page shows a notice the whole time.
-  const siteSockets = () => [...(site.sockets && site.sockets.values ? site.sockets.values() : [])];
+  // A super admin may do the same from inside the match, for the time they play as somebody.
+  const siteSockets = () => [...(site.sockets && site.sockets.values ? site.sockets.values() : []), ...[...io.sockets.sockets.values()].filter(s => s.data.watch)];
   const viewers = id => siteSockets().filter(s => s.data.watch && s.data.watch.sid === id);
   const watchView = s => { const w = s.data.watch; return w ? { uid: w.uid, control: w.control, online: !!w.sid } : null; };
-  const tellPlayer = id => { const p = io.sockets.sockets.get(id), list = viewers(id); if (p) p.emit('ctl:watch', { on: !!list.length, control: list.some(s => s.data.watch.control) }); };
+  const tellPlayer = id => { const p = io.sockets.sockets.get(id), list = viewers(id); if (p) { const inGame = list.find(s => s.data.watch.inGame && s.data.watch.control), by = inGame && users.get(inGame.data.userId); p.emit('ctl:watch', { on: !!list.length, control: list.some(s => s.data.watch.control), ...(by ? { by: by.name } : {}) }); } };
   // Follows the player: into a match, out of it, and to another of their devices.
   function aim() {
     for (const s of siteSockets()) {
       const w = s.data.watch; if (!w) continue;
       const user = users.get(w.uid), at = user && place(user), best = user && (at ? at.socket : socketsOf(user).find(x => x.id === w.sid) || socketsOf(user).sort((a, b) => signedIn(user, b) - signedIn(user, a))[0]), sid = best ? best.id : '', was = w.sid;
       if (w.control && (!at || sid !== was || !tokenOk(s))) { w.control = false; s.emit('watch', { ...watchView(s), online: !!sid, why: 'השליטה הסתיימה כי השחקן כבר לא במשחק.' }); if (sid === was) tellPlayer(sid); }
+      if (w.inGame) { if (!w.control || sid !== was || !inGameOk(s)) { if (w.control || sid === was) s.emit('watch', { uid: w.uid, control: false, why: 'השליטה הסתיימה.' }); stopWatch(s); } continue; }
       if (!tokenOk(s)) { stopWatch(s); continue; }
       if (sid === was) continue;
       w.sid = sid; if (was) tellPlayer(was); if (sid) tellPlayer(sid); s.emit('watch', watchView(s));
     }
   }
-  const tokenOk = s => tokens.has(s.data.token) && tokens.get(s.data.token) > Date.now();
+  const tokenOk = s => s.data.watch && s.data.watch.inGame ? inGameOk(s) : tokens.has(s.data.token) && tokens.get(s.data.token) > Date.now();
+  const inGameOk = s => { const mine = place(users.get(s.data.userId)), to = place(users.get(s.data.watch.uid)); return isSuper(s) && !!mine && mine.socket === s && mine.player.alive !== false && !!to && to.room === mine.room && to.player.alive !== false && !isSuper(to.socket); };
+  function playAs(socket, actor, user) {
+    const mine = place(actor), at = place(user);
+    if (user === actor) return 'זה אתה.';
+    if (!mine || mine.socket !== socket || mine.player.alive === false) return 'צריך להיות חי בתוך המשחק.';
+    if (!at || at.room !== mine.room || at.player.alive === false) return 'אפשר לקחת שליטה רק על מי שחי במשחק שלך.';
+    if (isSuper(at.socket)) return SUPER_SAFE;
+    const left = (at.socket.data.restUntil || 0) - Date.now(); if (left > 0) return `השחקן לקח את השליטה בחזרה. אפשר לנסות שוב בעוד ${Math.ceil(left / 1000)} שניות.`;
+    if (viewers(at.socket.id).some(s => s !== socket && s.data.watch.control)) return 'מישהו אחר כבר שולט בו.';
+    letGo(socket); if (socket.data.watch) stopWatch(socket);
+    socket.data.watch = { uid: user.id, sid: at.socket.id, control: true, rest: 0, inGame: true };
+    tellPlayer(at.socket.id); log(`${actor.name} (סופר אדמין): שליטה בדמות של ${user.name}`); return '';
+  }
+  // Playing as a bot: the page of the super admin reports where the bot is (see playerState in server.js).
+  function playAsBot(socket, actor, bot) {
+    const at = place(actor); if (!at || at.socket !== socket || at.player.alive === false) return 'צריך להיות חי בתוך המשחק.';
+    const other = bot.driver && at.room.players.get(bot.driver); if (other && other !== at.player && other.drive === bot.id && other.alive !== false) return 'מישהו אחר כבר שולט בבוט הזה.';
+    if (socket.data.watch) stopWatch(socket); letGo(socket);
+    if (ctx.leaveCar) ctx.leaveCar(at.room, bot.id);
+    at.player.drive = bot.id; bot.driver = at.player.id; bot.frozen = false; at.player.walking = false; at.player.moveSpeed = 0;
+    io.to(at.room.code).emit('ctl:bot', { id: bot.id, ...botFx(bot), driver: at.player.id }); log(`${actor.name} (סופר אדמין): שליטה בבוט ${bot.name}`); return '';
+  }
+  function letGo(socket) {
+    const room = roomOf(socket), player = room && room.players.get(socket.id); if (!player || !player.drive) return;
+    const bot = room.bots.find(b => b.id === player.drive); player.drive = ''; player.syncUntil = Date.now() + 2500;
+    if (bot && bot.driver === player.id) { bot.driver = ''; io.to(room.code).emit('ctl:bot', { id: bot.id, ...botFx(bot), driver: '' }); }
+  }
   function stopWatch(s) { const w = s.data.watch; s.data.watch = null; if (w && w.sid) tellPlayer(w.sid); }
   const PLAY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'KeyQ', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyG', 'KeyT', 'Space', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
   // Only what is needed to play passes: movement, looking, shooting, weapons and building.
