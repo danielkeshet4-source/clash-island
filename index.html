@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Clash Island"><link rel="apple-touch-icon" href="/art/icon-180.png">
 <title>Clash Island</title>
 <link href="/node_modules/@fontsource/lilita-one/latin.css" rel="stylesheet">
 <link href="/node_modules/@fontsource/rubik/latin-500.css" rel="stylesheet">
@@ -595,6 +596,7 @@ body{color:#fff}
  <div class="qs-row"><label for="quickBlur">Motion blur<small>High graphics only</small></label><select id="quickBlur"><option value="on">On</option><option value="off">Off</option></select></div>
  <div class="qs-row"><label for="quickQuality">Graphics quality<small>Visual performance preset</small></label><select id="quickQuality"><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Performance</option></select></div>
  <div class="qs-row"><label for="controllerEnabled">Controller support<small>Use a connected Xbox / PlayStation-compatible gamepad</small></label><input id="controllerEnabled" type="checkbox" checked></div>
+ <div class="qs-row"><label for="screenGo">Full screen<small>Hides the browser and stops zooming</small></label><button id="screenGo" type="button">Turn on</button></div>
  <div class="qs-actions"><button class="primary" id="quickResume">RESUME</button><button id="quickControls" type="button">KEYS &amp; CONTROLS</button><button id="quickReset">RESET SETTINGS</button><button class="danger" id="quickExit">EXIT TO LOBBY</button></div>
  <div id="accountPrivacy"></div>
  <div id="ctPad"><b>CONTROLLER</b><br><kbd>A</kbd> Jump &nbsp;<kbd>X</kbd> Chest, door, car<br><kbd>RT</kbd> Fire / Build &nbsp;<kbd>LT</kbd> Aim<br><kbd>B</kbd> Reload / material &nbsp;<kbd>LB</kbd> <kbd>RB</kbd> Sprint<br><kbd>&#9664; &#9654;</kbd> Weapon / piece<br><kbd>&#9650;</kbd> Build &nbsp;<kbd>&#9660;</kbd> Drop weapon<br><kbd>Y</kbd> Backpack &nbsp;<kbd>SELECT</kbd> Map<br>Car: <kbd>RT</kbd> Gas &nbsp;<kbd>LT</kbd> Brake &nbsp;<kbd>A</kbd> Drift<br><kbd>RB</kbd> Turbo &nbsp;<kbd>B</kbd> Fill up</div>
@@ -728,9 +730,9 @@ $('quickLanguage').value=quickLanguage;
 function closeQuickSettings(resume=true){if(!quickSettingsOpen)return;quickSettingsOpen=false;quickSettings.classList.remove('show');if(typeof fit==='function')fit();if(resume&&mode==='play')requestGamePointerLock();else showMouseLockPrompt(false);}
 function openQuickSettings(){quickSettingsOpen=true;quickSettings.classList.add('show');quickHeadText();$('quickExit').style.display=mode==='play'?'':'none';down=false;ads=false;K={};jp={};if(document.pointerLockElement)document.exitPointerLock();}
 const QTEXT={en:{title:'QUICK SETTINGS',resume:'RESUME',close:'CLOSE',controls:'KEYS & CONTROLS',reset:'RESET SETTINGS',exit:'EXIT TO LOBBY',paused:'GAME PAUSED · ESC TO RESUME',lobby:'GAME SETTINGS',hint:'Press ESC to close this menu and continue playing',
-  rows:{mouseSensitivity:['Mouse sensitivity','Adjust how fast the camera turns'],quickLanguage:['Language','Menu language'],quickMusic:['Dance music','Beat while you dance'],quickBlur:['Motion blur','High graphics only'],quickQuality:['Graphics quality','Sharpness and speed'],controllerEnabled:['Controller support','Use a connected gamepad']},quality:['High','Balanced','Performance'],music:['On','Off']},
+  rows:{mouseSensitivity:['Mouse sensitivity','Adjust how fast the camera turns'],quickLanguage:['Language','Menu language'],quickMusic:['Dance music','Beat while you dance'],quickBlur:['Motion blur','High graphics only'],quickQuality:['Graphics quality','Sharpness and speed'],controllerEnabled:['Controller support','Use a connected gamepad'],screenGo:['Full screen','Hides the browser and stops zooming']},quality:['High','Balanced','Performance'],music:['On','Off']},
  he:{title:'הגדרות מהירות',resume:'המשך משחק',close:'סגירה',controls:'מקשים ושליטה',reset:'איפוס הגדרות',exit:'יציאה ללובי',paused:'המשחק מושהה · ESC להמשך',lobby:'הגדרות משחק',hint:'לחץ ESC כדי לסגור ולהמשיך לשחק',
-  rows:{mouseSensitivity:['רגישות עכבר','כמה מהר המצלמה מסתובבת'],quickLanguage:['שפה','שפת התפריט'],quickMusic:['מוזיקת ריקוד','מוזיקה בזמן שרוקדים'],quickBlur:['טשטוש תנועה','רק באיכות גבוהה'],quickQuality:['איכות גרפיקה','חדות מול מהירות'],controllerEnabled:['שלט','שימוש בשלט מחובר']},quality:['גבוהה','מאוזנת','ביצועים'],music:['פועל','כבוי']}};
+  rows:{mouseSensitivity:['רגישות עכבר','כמה מהר המצלמה מסתובבת'],quickLanguage:['שפה','שפת התפריט'],quickMusic:['מוזיקת ריקוד','מוזיקה בזמן שרוקדים'],quickBlur:['טשטוש תנועה','רק באיכות גבוהה'],quickQuality:['איכות גרפיקה','חדות מול מהירות'],controllerEnabled:['שלט','שימוש בשלט מחובר'],screenGo:['מסך מלא','מסתיר את הדפדפן ומונע זום בטעות']},quality:['גבוהה','מאוזנת','ביצועים'],music:['פועל','כבוי']}};
 function quickHeadText(){const t=QTEXT[quickLanguage]||QTEXT.en,playing=document.body.classList.contains('play');$('quickHead').querySelector('small').textContent=playing?t.paused:t.lobby;$('quickResume').textContent=playing?t.resume:t.close}
 function setQuickLanguage(lang){quickLanguage=lang==='he'?'he':'en';localStorage.setItem('icLanguage',quickLanguage);const t=QTEXT[quickLanguage];$('quickLanguage').value=quickLanguage;
   $('quickCard').dir=quickLanguage==='he'?'rtl':'ltr';$('quickTitle').textContent=t.title;quickHeadText();$('quickControls').textContent=t.controls;$('quickReset').textContent=t.reset;$('quickExit').textContent=t.exit;
@@ -3009,8 +3011,6 @@ addEventListener('contextmenu',e=>e.preventDefault());
      mark('sprint',sprintActive);mark('aim',ads);mark('build',!!bm);
      if(TOUCH){const h=$('hint'),t=h.textContent;if(t.includes('E  -  ')||t.includes('HOLD  E'))h.textContent=t.replace('HOLD  E  TO','HOLD USE TO').replace('E  -  ','USE  -  ')}
    };
-   // Fullscreen landscape where the browser allows it (Android); iPhone ignores this.
-   $('play').addEventListener('click',()=>{if(!TOUCH)return;try{const f=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(f)f.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}});
    const reset=()=>{clearMove();lookId=null;down=false;ads=false;sprintActive=false};
    document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});
    addEventListener('blur',reset);
@@ -3785,6 +3785,7 @@ $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()}
 <script src="/friends.js"></script>
 <script src="/feel.js"></script>
 <script src="/lobby.js"></script>
+<script src="/screen.js"></script>
 </body>
 </html>
 
