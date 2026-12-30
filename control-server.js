@@ -88,8 +88,10 @@ module.exports = function createControl(ctx) {
     }
     return out;
   }
+  // A super admin: other admins' powers do nothing to them, their shots go through god mode, and they see hidden players.
+  const isSuper = socket => { const u = socket && users.get(socket.data.userId); return !!u && u.admin && u.super && !isBanned(u) && trusts(u, socket); };
   const publicSettings = () => settings;
-  const you = (user, socket) => ({ admin: !!user.admin && trusts(user, socket), banned: isBanned(user), bannedUntil: user.bannedUntil, banText: user.banText });
+  const you = (user, socket) => ({ admin: !!user.admin && trusts(user, socket), super: isSuper(socket), banned: isBanned(user), bannedUntil: user.bannedUntil, banText: user.banText });
   const tellYou = user => socketsOf(user).forEach(s => s.emit('ctl:you', you(user, s)));
 
   // ---- one player, many devices ----
@@ -141,7 +143,7 @@ module.exports = function createControl(ctx) {
         if (!old) return null;
         users.delete(old.id); userKeys.delete(old.key);
       }
-      user = { id: nextId++, key, name, sockets: new Set(), devices: new Map(), trusted: new Set(), seen: Date.now(), admin: false, bannedUntil: 0, banText: '', gifts: [] };
+      user = { id: nextId++, key, name, sockets: new Set(), devices: new Map(), trusted: new Set(), seen: Date.now(), admin: false, super: false, bannedUntil: 0, banText: '', gifts: [] };
       users.set(user.id, user); userKeys.set(key, user);
     }
     return user;
@@ -171,8 +173,11 @@ module.exports = function createControl(ctx) {
     return n;
   }
 
+  const SUPER_SAFE = 'הוא סופר אדמין. הכוחות שלך לא משפיעים עליו.';
   // Actions on one player. They work the same from the site and from the in-game panel.
   function playerAction(user, action, value, actor) {
+    // From another player's panel only: going to them and writing to them stay possible. The owner's site can always act.
+    if (actor && actor !== user && action !== 'goto' && action !== 'message') { const p = place(user); if (p ? isSuper(p.socket) : user.admin && user.super) return SUPER_SAFE; }
     if ((action === 'kick' || action === 'message') && !user.sockets.size) return 'השחקן לא מחובר עכשיו.';
     if (action === 'kick') { kick(user, text(value, 120)); return ''; }
     if (action === 'message') { const m = text(value, 160); if (!m) return 'כתוב הודעה קודם.'; tell(user, 'ctl:say', { message: m }); return ''; }
@@ -207,13 +212,15 @@ module.exports = function createControl(ctx) {
   }
   const fx = p => ({ frozen: !!p.frozen, god: !!p.god, hidden: !!p.hidden, fly: !!p.fly, size: p.size || 1 });
 
-  function roomAction(room, action, value) {
+  function roomAction(room, action, value, actor) {
+    const safe = actor ? [...room.players.keys()].filter(id => { const s = io.sockets.sockets.get(id); return s && s.data.userId !== actor.id && isSuper(s); }) : [];
+    const everyone = (event, data) => { if (!safe.length) io.to(room.code).emit(event, data); else for (const id of room.players.keys()) if (!safe.includes(id)) io.to(id).emit(event, data); };
     if (action === 'loot') return lootRain(room) ? '' : 'אין שחקנים חיים במשחק.';
     if (action === 'bots') { for (const bot of room.bots.slice()) if (bot.alive !== false) ctx.eliminateBot(room, bot); return ''; }
     if (action === 'fireworks') { io.to(room.code).emit('ctl:fireworks', {}); return ''; }
-    if (action === 'dance') { io.to(room.code).emit('ctl:dance', { id: 'disco' }); return ''; }
-    if (action === 'launch') { for (const p of room.players.values()) p.syncUntil = Date.now() + 2500; io.to(room.code).emit('ctl:launch', {}); return ''; }
-    if (action === 'heal') { for (const p of room.players.values()) if (p.alive !== false) { p.hp = 100; io.to(p.id).emit('playerHealed', { id: p.id, hp: 100, amount: 100, accepted: true }); } return ''; }
+    if (action === 'dance') { everyone('ctl:dance', { id: 'disco' }); return ''; }
+    if (action === 'launch') { for (const p of room.players.values()) if (!safe.includes(p.id)) p.syncUntil = Date.now() + 2500; everyone('ctl:launch', {}); return ''; }
+    if (action === 'heal') { for (const p of room.players.values()) if (p.alive !== false && !safe.includes(p.id)) { p.hp = 100; io.to(p.id).emit('playerHealed', { id: p.id, hp: 100, amount: 100, accepted: true }); } return ''; }
     if (action === 'message') { const m = text(value, 160); if (!m) return 'כתוב הודעה קודם.'; io.to(room.code).emit('ctl:say', { message: m }); return ''; }
     if (action === 'end') {
       for (const id of [...room.players.keys()]) {
@@ -269,7 +276,7 @@ module.exports = function createControl(ctx) {
     return {
       players: [...room.players.values()].map(p => {
         const s = io.sockets.sockets.get(p.id), u = s && users.get(s.data.userId);
-        return { uid: u ? u.id : 0, name: p.name, team: p.team, hp: Math.round(p.hp), alive: p.alive !== false, x: Math.round(p.x), z: Math.round(p.z), yaw: +(p.yaw || 0).toFixed(2), ...fx(p) };
+        return { uid: u ? u.id : 0, name: p.name, team: p.team, hp: Math.round(p.hp), alive: p.alive !== false, super: isSuper(s), x: Math.round(p.x), z: Math.round(p.z), yaw: +(p.yaw || 0).toFixed(2), ...fx(p) };
       }),
       bots: room.bots.map(b => ({ name: b.name, team: b.team, hp: Math.round(b.hp), alive: b.alive !== false, x: Math.round(Number.isFinite(b.liveX) ? b.liveX : b.x), z: Math.round(Number.isFinite(b.liveZ) ? b.liveZ : b.z) }))
     };
@@ -338,7 +345,7 @@ module.exports = function createControl(ctx) {
       }
       if (d.action === 'roster') return done({ ok: true, me: actor.id, ...rosterFor(at.room) });
       if (d.scope === 'room') {
-        const error = d.action === 'end' ? 'רק בעל המשחק יכול לסיים משחק.' : roomAction(at.room, String(d.action), d.value);
+        const error = d.action === 'end' ? 'רק בעל המשחק יכול לסיים משחק.' : roomAction(at.room, String(d.action), d.value, actor);
         if (!error) log(`${actor.name} (אדמין במשחק): ${ROOM_NAMES[d.action] || d.action}`);
         return done(error ? { error } : { ok: true });
       }
@@ -421,7 +428,7 @@ module.exports = function createControl(ctx) {
     note(u);
     const at = place(u), live = socketsOf(u), s = live.find(x => x.data.queueTicketId) || live[0];
     return {
-      id: u.id, name: u.name, online: !!s, seen: u.seen, admin: u.admin, bannedUntil: isBanned(u) ? u.bannedUntil : 0, gifts: u.gifts.length, profile: mergedProfile(u),
+      id: u.id, name: u.name, online: !!s, seen: u.seen, admin: u.admin, super: u.admin && u.super, bannedUntil: isBanned(u) ? u.bannedUntil : 0, gifts: u.gifts.length, profile: mergedProfile(u),
       devices: [...u.devices].map(([id, d]) => { const on = live.filter(x => x.data.device === id); return { kind: d.kind, seen: d.seen, online: !!on.length, playing: !!at && on.includes(at.socket), signed: d.signed, trusted: d.signed || u.trusted.has(id) }; }).sort((a, b) => b.online - a.online || b.seen - a.seen),
       room: at ? at.room.code : '', mode: at ? at.room.mode : null, hp: at ? Math.round(at.player.hp) : null, alive: at ? at.player.alive !== false : null,
       queue: s && s.data.queueTicketId ? s.data.queueMode : null, fx: at ? fx(at.player) : null
@@ -436,7 +443,7 @@ module.exports = function createControl(ctx) {
     parties: [...(ctx.parties || new Map()).values()].map(p => [...p.members.values()]).filter(list => list.length && !list.some(m => { const s = io.sockets.sockets.get(m.id); return s && (s.data.roomCode || s.data.queueTicketId); })).map(list => ({ names: list.map(m => m.name) }))
   });
   // Everything the owner set, so their browser can put it back after the server restarts.
-  const backup = () => ({ settings, kings: [...kings], users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, devices: [...u.trusted].slice(0, MAX_DEVICES), account: !!u.account, admin: u.admin, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
+  const backup = () => ({ settings, kings: [...kings], users: [...users.values()].filter(u => u.admin || isBanned(u) || u.gifts.length).map(u => ({ key: u.key, name: u.name, devices: [...u.trusted].slice(0, MAX_DEVICES), account: !!u.account, admin: u.admin, super: u.super, bannedUntil: u.bannedUntil, banText: u.banText, gifts: u.gifts })) });
   function restore(data) {
     if (touched || !data || typeof data !== 'object') return false;
     apply(data);
@@ -456,7 +463,7 @@ module.exports = function createControl(ctx) {
       if (!user) break;
       for (const d of devices) user.trusted.add(d);
       if (row.account === true && !user.account) user.account = {};
-      user.admin = user.admin || row.admin === true;
+      user.admin = user.admin || row.admin === true; user.super = user.super || row.admin === true && row.super === true;
       const until = num(row.bannedUntil, 0, 1e14, 0); if (until > user.bannedUntil) { user.bannedUntil = until; user.banText = text(row.banText, 120); }
       const had = new Set(user.gifts.map(g => g.id));
       for (const g of (Array.isArray(row.gifts) ? row.gifts : []).slice(0, 40)) { const c = cleanGift(g); if (!c) continue; if (/^[a-f0-9]{16}$/.test(g.id)) c.id = g.id; if (!had.has(c.id)) { had.add(c.id); user.gifts.push(c); } }
@@ -506,15 +513,23 @@ module.exports = function createControl(ctx) {
     },
     admin(d) {
       const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.';
-      user.admin = d.value === true; if (user.admin) trustNow(user); tellYou(user);
+      user.admin = d.value === true; if (user.admin) trustNow(user); else user.super = false; tellYou(user);
       const at = !user.admin && place(user);
       if (at) { Object.assign(at.player, { god: false, hidden: false, fly: false, size: 1 }); at.socket.emit('ctl:fx', fx(at.player)); }
       log(user.admin ? `${user.name} קיבל פאנל אדמין` : `פאנל האדמין נלקח מ-${user.name}`);
     },
+    super(d) {
+      const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.';
+      const on = d.value === true; if (on && !user.admin) return 'קודם צריך לתת לו פאנל אדמין.';
+      user.super = on; if (on) trustNow(user); tellYou(user);
+      const at = on && place(user);
+      if (at && isSuper(at.socket)) { at.player.frozen = false; at.socket.emit('ctl:fx', fx(at.player)); }
+      log(on ? `${user.name} קיבל סופר אדמין` : `הסופר אדמין נלקח מ-${user.name}`);
+    },
     ban(d) {
       const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.';
       const minutes = num(d.minutes, 1, 5256000, 60);
-      user.bannedUntil = Date.now() + minutes * 60000; user.banText = text(d.value, 120); user.admin = false;
+      user.bannedUntil = Date.now() + minutes * 60000; user.banText = text(d.value, 120); user.admin = user.super = false;
       tellYou(user); kick(user, user.banText); log(`${user.name} נחסם`);
     },
     unban(d) { const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.'; user.bannedUntil = 0; tellYou(user); log(`החסימה של ${user.name} בוטלה`); },
@@ -604,7 +619,7 @@ module.exports = function createControl(ctx) {
   const ticker = setInterval(() => { for (const u of users.values()) if (u.sockets.size) note(u); aim(); if (site.sockets.size) site.emit('state', state()); }, 1000);
   ticker.unref();
 
-  return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing, mayWear, mayOwn: named, renamed, reserved };
+  return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing, mayWear, mayOwn: named, renamed, reserved, isSuper };
 };
 
 const ACTION_NAMES = { kick: 'הוצאה מהמשחק', message: 'הודעה אישית', heal: 'ריפוי', kill: 'הדחה', freeze: 'הקפאה', god: 'חסינות', hide: 'היעלמות', fly: 'תעופה', size: 'שינוי גודל', launch: 'שיגור לשמיים', dance: 'ריקוד', gear: 'ציוד מלא', goto: 'קפיצה אל שחקן', bring: 'הבאת שחקן' };

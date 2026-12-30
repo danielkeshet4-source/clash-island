@@ -144,12 +144,14 @@ function emitLootDrop(room, source, ownerId, position, inventory) {
     source, ownerId, x, y, z, items
   });
 }
+// A super admin hurts players who are in god mode too.
+const breaksGod = id => !!(control && control.isSuper(io.sockets.sockets.get(id)));
 // Damage from cars, shared by crashes, explosions and being run over.
 const carRooms = require('./car-rooms')({
   io, roomFor,
   hurtPlayer(room, player, amount, from, by) {
     const damage = amount * rules().playerDamage;
-    if (player.god || player.alive === false || player.hp <= 0 || damage <= 0) return;
+    if (player.god && !breaksGod(by) || player.alive === false || player.hp <= 0 || damage <= 0) return;
     player.hp = Math.max(0, player.hp - damage);
     io.to(player.id).emit('playerDamaged', { id: player.id, hp: player.hp, damage, from });
     if (player.hp > 0) return;
@@ -956,7 +958,7 @@ io.on('connection', socket => {
     attacker.lastHit = t;
     const raw = Number(data.damage);
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(100, raw)) * rules().playerDamage : rules().playerDamage;
-    if (target.god || damage <= 0) return;
+    if (target.god && !breaksGod(attacker.id) || damage <= 0) return;
     target.hp = Math.max(0, target.hp - damage);
     io.to(target.id).emit('playerDamaged', { id: target.id, hp: target.hp, damage, from: attacker.name });
     if (target.hp <= 0) {

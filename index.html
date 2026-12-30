@@ -3383,7 +3383,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     if(!Array.isArray(p.snapshots))p.snapshots=[];
     const last=p.snapshots[p.snapshots.length-1];
     if(!last||receivedAt>last.time){p.snapshots.push(snap);if(p.snapshots.length>8)p.snapshots.shift()}
-    p.target=snap;p.lastSeen=Date.now();p.mesh.visible=!snap.hidden;
+    p.target=snap;p.lastSeen=Date.now();p.mesh.visible=!snap.hidden||!!window.icSeeHidden;if(window.icGhost)icGhost(p.mesh,snap.hidden);
   };
   const applyRemoteRoster=d=>{
     if(!started||!d||!Array.isArray(d.players))return;

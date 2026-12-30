@@ -7,7 +7,7 @@ function start(db, accounts = []) {
   const emitter = () => { const h = {}; return { h, on(n, f) { const was = h[n]; h[n] = was ? (...a) => { was(...a); f(...a); } : f; return this; } }; };
   let gate, connect; const sockets = new Map(), rooms = new Map(), sites = new Map();
   const site = { ...emitter(), use(f) { gate = f; }, emit() {}, sockets: sites };
-  const io = { of: () => site, on: (n, f) => { connect = f; }, emit() {}, sockets: { sockets } };
+  const io = { of: () => site, on: (n, f) => { connect = f; }, emit() {}, to: to => ({ emit: (n, d) => { for (const s of sockets.values()) if (s.id === to || s.data.roomCode === to) s.emit(n, d); } }), sockets: { sockets } };
   const control = createControl({ io, rooms, queues: new Map(), MODE_CONFIG: {}, ownerKey: createControl.keyOf(PASSWORD), safeName: n => String(n), cancelQueue() {}, leaveParty() {}, leaveRoom() {}, listAccounts: async () => ({ list: accounts }), loadState: async () => db.value, saveState: async v => { db.value = v; } });
   const player = (id, device, name, account, profile = {}) => {
     const got = [], s = { ...emitter(), id, data: {}, use() {}, handshake: { headers: { 'user-agent': device === PHONE ? 'iPhone' : 'Windows' } }, emit: (n, d) => got.push([n, d]), got, all: n => got.filter(e => e[0] === n).map(e => e[1]), last: n => got.filter(e => e[0] === n).pop()?.[1] };
@@ -70,4 +70,30 @@ test('a registered player who is not connected can be opened, and what they were
   const fake = two.player('s1', OTHER, 'Noa'); assert.equal(fake.last('ctl:you').admin, false); assert.equal(fake.all('ctl:gift').length, 0); assert.equal(two.control.mayWear(fake), false);
   const o2 = await two.owner(); await o2.ask('do', { do: 'gift', uid: o2.state.users[0].id, value: { kbucks: 1 } }); assert.equal(fake.all('ctl:gift').length, 0);
   const real = two.player('s2', PC, 'Noa', 'noa'); assert.equal(real.last('ctl:you').admin, true); assert.equal(real.last('ctl:gift').length, 2); assert.equal(two.control.mayWear(real), true);
+});
+
+test('super admin: only an admin can be one, other panels do nothing to them, and it is saved', async () => {
+  const db = { value: null }, one = start(db); await one.control.ready;
+  const boss = one.player('s1', PC, 'Boss', 'boss'), guy = one.player('s2', PHONE, 'Guy', 'guy'), kid = one.player('s3', OTHER, 'Kid', 'kid'), o = await one.owner();
+  const id = n => o.state.users.find(u => u.name === n).id, act = (s, d) => { let r; s.h['ctl:act'](d, a => { r = a; }); return r; };
+  assert.ok((await o.ask('do', { do: 'super', uid: id('Boss'), value: true })).error);
+  for (const n of ['Boss', 'Guy']) await o.ask('do', { do: 'admin', uid: id(n), value: true });
+  assert.equal(boss.last('ctl:you').super, false); into(one, boss, guy, kid);
+  const P = s => one.rooms.get('R').players.get(s.id);
+  assert.ok(act(guy, { action: 'freeze', uid: id('Boss') }).ok); assert.equal(P(boss).frozen, true);
+  assert.deepEqual(await o.ask('do', { do: 'super', uid: id('Boss'), value: true }), { ok: true });
+  assert.equal(boss.last('ctl:you').super, true); assert.equal(P(boss).frozen, false); assert.equal(one.control.isSuper(boss), true); assert.equal(one.control.isSuper(guy), false);
+  const before = boss.got.length;
+  for (const action of ['freeze', 'kill', 'kick', 'size', 'launch', 'dance', 'bring', 'hide', 'god', 'fly', 'gear', 'heal']) assert.ok(act(guy, { action, uid: id('Boss'), value: 2 }).error, action);
+  assert.equal(boss.got.length, before); assert.equal(P(boss).size, undefined);
+  for (const action of ['dance', 'launch', 'heal']) assert.ok(act(guy, { action, scope: 'room' }).ok); assert.equal(boss.got.length, before); assert.ok(kid.last('ctl:launch'));
+  assert.ok(act(guy, { action: 'roster' }).players.find(p => p.name && p.uid === id('Boss')).super);
+  // Their own panel works on everyone, themselves included, and so does the owner's site.
+  assert.ok(act(boss, { action: 'god' }).ok); assert.equal(P(boss).god, true); assert.ok(act(boss, { action: 'freeze', uid: id('Guy') }).ok); assert.equal(P(guy).frozen, true);
+  assert.deepEqual(await o.ask('do', { do: 'player', uid: id('Boss'), action: 'size', value: 2 }), { ok: true }); assert.equal(P(boss).size, 2);
+  await one.control.saved(); const two = start(db); await two.control.ready;
+  assert.equal(two.player('s1', PC, 'Boss', 'boss').last('ctl:you').super, true);
+  assert.equal(two.player('s9', OTHER, 'Boss').last('ctl:you').super, false); // only typed the name
+  await o.ask('do', { do: 'admin', uid: id('Boss'), value: false }); assert.equal(boss.last('ctl:you').super, false);
+  await o.ask('do', { do: 'admin', uid: id('Boss'), value: true }); assert.equal(boss.last('ctl:you').super, false);
 });

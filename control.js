@@ -6,7 +6,7 @@
   const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
   const rules = window.icRules = { gravity: 1, speed: 1, size: 1, kbucks: 1, xp: 1, storm: 1, ammo: false, flyAll: false, sky: 'day' };
   const mine = { frozen: false, god: false, hidden: false, fly: false, size: 1 };
-  let sock = null, admin = false, freeFly = false, flyAt = null, frozenAt = null, inMatch = false;
+  let sock = null, admin = false, superAdmin = false, freeFly = false, flyAt = null, frozenAt = null, inMatch = false;
 
   const css = el('style'); css.textContent = `
 #ctlSky{position:fixed;inset:0;pointer-events:none;display:none}
@@ -170,6 +170,13 @@
   };
 
   // ---- movement powers ----
+  // A super admin sees invisible players with a light ring round them, so it is clear that others do not.
+  let ringShape = null, ringPaint = null;
+  window.icGhost = (mesh, hidden) => {
+    let ring = mesh.userData.ghostRing; const on = !!hidden && superAdmin;
+    if (!ring) { if (!on) return; ringShape = ringShape || new THREE.TorusGeometry(.75, .05, 8, 36); ringPaint = ringPaint || new THREE.MeshBasicMaterial({ color: 0x5ff2ff, fog: false }); ring = mesh.userData.ghostRing = new THREE.Mesh(ringShape, ringPaint); ring.rotation.x = Math.PI / 2; ring.position.y = .12; ring.raycast = () => {}; mesh.add(ring); }
+    ring.visible = on;
+  };
   const flying = () => mode === 'play' && !mine.frozen && (mine.fly || (freeFly && rules.flyAll));
   // Like creative mode: press jump twice to start or stop flying.
   let lastJump = 0;
@@ -350,8 +357,13 @@
   }
   function playerCard(p) {
     const card = el('div', 'p'), top = el('div', 'row'), bar = el('div', 'hp'), fill = el('span');
-    top.append(el('b', '', p.name), el('span', '', p.alive ? p.hp + ' HP' : L('הודח', 'out'))); fill.style.width = (p.alive ? cl(p.hp, 0, 100) : 0) + '%'; bar.append(fill); card.append(top, bar);
-    const to = (a, value) => () => act(a, { uid: p.uid, value }), quick = grid(card, 'three');
+    top.append(el('b', '', p.name + (p.hidden && superAdmin ? L(' (בלתי נראה)', ' (invisible)') : '')), el('span', '', p.alive ? p.hp + ' HP' : L('הודח', 'out'))); fill.style.width = (p.alive ? cl(p.hp, 0, 100) : 0) + '%'; bar.append(fill); card.append(top, bar);
+    const to = (a, value) => () => act(a, { uid: p.uid, value });
+    if (p.super) {
+      const g = grid(card); button(g, L('קפוץ אליו', 'Go to'), to('goto')); card.append(el('p', '', L('סופר אדמין: כוחות לא משפיעים עליו', 'Super admin: powers do not work on them')));
+      giftRow(card, L('תן מתנה', 'Give gift'), { uid: p.uid }); return card;
+    }
+    const quick = grid(card, 'three');
     button(quick, L('קפוץ אליו', 'Go to'), to('goto')); button(quick, L('הבא אליי', 'Bring'), to('bring'));
     button(quick, open.has(p.uid) ? L('פחות', 'Less') : L('עוד', 'More'), () => { open.has(p.uid) ? open.delete(p.uid) : open.add(p.uid); listKey = ''; refresh(); });
     if (!open.has(p.uid)) return card;
@@ -365,7 +377,7 @@
   }
   function build() {
     panel.textContent = ''; panel.dir = he() ? 'rtl' : 'ltr'; painters = []; listBox = null;
-    const head = el('header'), name = el('div'); name.append(el('h2', '', L('פאנל אדמין', 'ADMIN PANEL')), el('small', '', L('מקש 6 או Esc לסגירה', 'Press 6 or Esc to close')));
+    const head = el('header'), name = el('div'); name.append(el('h2', '', superAdmin ? L('פאנל סופר אדמין', 'SUPER ADMIN PANEL') : L('פאנל אדמין', 'ADMIN PANEL')), el('small', '', L('מקש 6 או Esc לסגירה', 'Press 6 or Esc to close')));
     head.append(name); button(head, L('סגור', 'Close'), () => togglePanel(false));
     const nav = el('nav'), body = el('div', 'body'), err = el('p'); err.id = 'ctlErr'; err.setAttribute('role', 'alert');
     for (const [id, h, e] of [['me', 'אני', 'Me'], ['match', 'כל המשחק', 'Match'], ['players', 'שחקנים', 'Players']])
@@ -384,7 +396,7 @@
     sock.emit('ctl:act', { action: 'roster' }, r => {
       if (!r || !r.ok || panel.hidden || !listBox) return;
       const others = r.players.filter(p => p.uid && p.uid !== r.me), found = others.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()));
-      const key = JSON.stringify([others.length, found.map(p => [p.uid, p.name, p.hp, p.alive, p.frozen, open.has(p.uid)])]);
+      const key = JSON.stringify([others.length, found.map(p => [p.uid, p.name, p.hp, p.alive, p.frozen, p.super, p.hidden, open.has(p.uid)])]);
       if (listKey === key) return; listKey = key; listBox.textContent = '';
       if (!found.length) listBox.append(el('p', 'none', others.length ? L('לא נמצא שחקן בשם הזה', 'No player by that name') : L('אין כאן עוד שחקנים אמיתיים, רק בוטים', 'Only bots here right now')));
       for (const p of found) listBox.append(playerCard(p));
@@ -413,7 +425,9 @@
     s.on('connect', () => hello(true));
     s.on('build', id => { if (!pageBuild) pageBuild = id; else if (id !== pageBuild) stale = true; });
     s.on('ctl:settings', d => { for (const k of Object.keys(rules)) if (d && typeof d[k] === typeof rules[k]) rules[k] = d[k]; sky.className = rules.sky; if (!rules.flyAll) freeFly = false; paint(); });
-    s.on('ctl:you', d => { const was = admin; admin = !!(d && d.admin); if (admin && !was) say(L('קיבלת פאנל אדמין! במשחק לחץ 6. לתעופה לחץ פעמיים על רווח', 'You are an admin now! Press 6 in a match. Press Space twice to fly')); if (!admin) panel.hidden = true; paint(); });
+    s.on('ctl:you', d => { const was = admin, wasSuper = superAdmin; admin = !!(d && d.admin); superAdmin = admin && !!d.super; window.icSeeHidden = superAdmin;
+      if (superAdmin && !wasSuper) say(L('קיבלת סופר אדמין! כוחות של אחרים לא משפיעים עליך, היריות שלך עוברות חסינות, ואתה רואה שחקנים בלתי נראים', 'You are a super admin now! Other powers do not affect you, your shots go through god mode, and you see invisible players'));
+      else if (admin && !was) say(L('קיבלת פאנל אדמין! במשחק לחץ 6. לתעופה לחץ פעמיים על רווח', 'You are an admin now! Press 6 in a match. Press Space twice to fly')); if (!admin) panel.hidden = true; paint(); });
     s.on('ctl:fx', d => { for (const k of Object.keys(mine)) if (d && typeof d[k] === typeof mine[k]) mine[k] = d[k]; if (mine.frozen) toast(L('הוקפאת', 'FROZEN')); paint(); });
     s.on('ctl:say', d => say(String(d && d.message || '')));
     s.on('ctl:gift', list => { if (!acct || !users()[acct]) return; for (const g of Array.isArray(list) ? list : []) { if (applyGift(g)) waiting.push(g); s.emit('ctl:giftOk', g.id); } hello(); if (waiting.length && mode === 'play') say(L('קיבלת מתנה! היא מחכה לך בלובי', 'You got a gift! It is waiting in the lobby')); showGifts(); });
