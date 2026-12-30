@@ -101,7 +101,9 @@ test('playing as a player shows their own screen, works while their tab is in th
     const boss = s.pages.BossMan, guy = s.pages.GuyMan; for (const p of [boss, guy]) await s.play(p, 6); for (const p of [boss, guy]) await p.waitForFunction(() => mode === 'play'); await boss.waitForFunction(() => window.icSeeHidden && $('partyChat').classList.contains('cmd')); await boss.waitForTimeout(1000);
     const list = await s.act(boss, { action: 'roster' }), uid = list.players.find(p => p.name === 'GuyMan').uid; for (const b of list.bots) await s.act(boss, { action: 'freeze', bot: b.id }); await s.act(boss, { action: 'god', uid });
     await guy.evaluate(() => { mats = [7, 8, 9]; own = [1, 1, 0, 0, 0]; sid = [0, 6, -1, -1, -1]; rar = [0, 2, 0, 0, 0]; mag[1] = 5; res[1] = 21; wi = 0; });
-    const b1 = await boss.evaluate(() => ({ x: me.x, z: me.z }));
+    // Flying is on: the keys pressed for the other player must not fly the own body away, nor drop it.
+    await boss.evaluate(() => [...document.querySelectorAll('button')].find(b => /^FLY/.test(b.textContent)).click()); await boss.waitForTimeout(600); await boss.keyboard.down('Space'); await boss.waitForFunction(() => me.y > 4); await boss.keyboard.up('Space'); await boss.waitForTimeout(600);
+    const b1 = await boss.evaluate(() => ({ x: me.x, y: me.y, z: me.z }));
     // The other player's tab goes to the background: the browser stops drawing it.
     await guy.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true }); window.requestAnimationFrame = () => 0; });
     await s.command(boss, '/control guy'); await boss.waitForFunction(() => POSSESS.viewing);
@@ -112,6 +114,8 @@ test('playing as a player shows their own screen, works while their tab is in th
     // Forward or back, whichever is free. A slow test machine needs a while.
     for (const key of ['KeyS', 'KeyW', 'KeyA', 'KeyD']) { await boss.keyboard.down(key); for (let i = 0; i < 16 && far < 1; i++) { await boss.waitForTimeout(500); const g2 = await at(guy); far = Math.hypot(g1.x - g2.x, g1.z - g2.z); } if (SHOTS && far >= 1) await boss.screenshot({ path: SHOTS + '/screen.png' }); await boss.keyboard.up(key); if (far >= 1) break; }
     assert.ok(far >= 1, 'the player in the background did not walk');
+    // The touch stick sets the keys directly, past the keyboard.
+    await boss.evaluate(() => { K.w = 1; }); await boss.waitForTimeout(3000); await boss.evaluate(() => { K.w = 0; });
     // Nothing hurts the admin's own body meanwhile. Afterwards it can be hurt again.
     const hpOf = async () => (await s.act(boss, { action: 'roster' })).players.find(p => p.name === 'BossMan').hp;
     const whole = await hpOf(); await boss.evaluate(() => testSock.emit('botDamage', { damage: 9 })); await boss.waitForTimeout(500); assert.equal(await hpOf(), whole);
@@ -121,6 +125,7 @@ test('playing as a player shows their own screen, works while their tab is in th
     assert.equal(await boss.evaluate(() => { $('ctlFilm').style.pointerEvents = 'auto'; const top = document.elementsFromPoint(500, 200).map(n => n.id); $('ctlFilm').style.pointerEvents = ''; return top.indexOf('ctlFilm') >= 0 && top.indexOf('ctlFilm') < top.indexOf('gl'); }), true, 'the film lies over the own game');
     await boss.waitForFunction(() => document.querySelector('.feelName.own')); const b2 = await at(boss); assert.ok(Math.hypot(b1.x - b2.x, b1.z - b2.z) < .1, 'the own body moved');
     await boss.keyboard.press('Backspace'); await boss.waitForFunction(() => $('ctlFilm').hidden && mats[0] !== 7 && $('wd').textContent === String(mats[0])); await guy.waitForFunction(() => $('ctlEye').hidden, null, { polling: 100 });
+    await boss.waitForTimeout(1500); const home = await boss.evaluate(() => ({ x: me.x, y: me.y, z: me.z })); assert.ok(Math.hypot(home.x - b1.x, home.y - b1.y, home.z - b1.z) < .2, 'came back to another place ' + JSON.stringify([b1, home]));
     assert.deepEqual(s.errors, []);
   } finally { await s.end(); }
 });

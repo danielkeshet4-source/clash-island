@@ -221,18 +221,21 @@
     if (!ring) { if (!on) return; ringShape = ringShape || new THREE.TorusGeometry(.75, .05, 8, 36); ringPaint = ringPaint || new THREE.MeshBasicMaterial({ color: 0x5ff2ff, fog: false }); ring = mesh.userData.ghostRing = new THREE.Mesh(ringShape, ringPaint); ring.rotation.x = Math.PI / 2; ring.position.y = .12; ring.raycast = () => {}; mesh.add(ring); }
     ring.visible = on;
   };
-  const flying = () => mode === 'play' && !mine.frozen && (mine.fly || (freeFly && rules.flyAll));
+  // Flying belongs to a body: as a bot it starts off, and the own body keeps its own.
+  let botFly = false;
+  const flying = () => mode === 'play' && !mine.frozen && (window.icDrive ? botFly : mine.fly || (freeFly && rules.flyAll));
   // Like creative mode: press jump twice to start or stop flying.
   let lastJump = 0;
   const canFly = () => admin || rules.flyAll;
   function setFly(on) {
+    if (window.icDrive) { botFly = on; paint(); return; }
     if (admin) { mine.fly = on; if (!on) freeFly = false; act('fly', { value: on }); }
     else if (rules.flyAll) freeFly = on;
     paint();
   }
   // Counted on the press itself, not per frame, so a slow phone cannot miss the second press.
   function jumpTap(e) {
-    if (mode !== 'play' || !canFly() || ph === 'bus' || (window.DRIVE && DRIVE.mine)) return;
+    if (mode !== 'play' || !canFly() || ph === 'bus' || (window.POSSESS && POSSESS.remote) || (window.DRIVE && DRIVE.mine)) return;
     const now = e.timeStamp;
     if (now - lastJump < 400) { lastJump = 0; setFly(!flying()); } else lastJump = now;
   }
@@ -257,7 +260,8 @@
   window.icSize = () => (mode === 'play' ? mine.size * rules.size : 1);
   const baseCamera = camera;
   camera = dt => {
-    if (mode === 'play') {
+    // While playing as another player the keys are theirs: they must not fly the own body away.
+    if (mode === 'play' && !(window.POSSESS && POSSESS.remote)) {
       if (mine.frozen) { if (!frozenAt) frozenAt = me.clone(); me.copy(frozenAt); vy = 0; moveVel.x = moveVel.z = 0; } else frozenAt = null;
       if (flying()) {
         if (!flyAt) { flyAt = me.clone(); flyAt.y += .6; if (ph !== 'ground') { ph = 'ground'; glider.visible = false; bus.visible = false; } }
@@ -366,7 +370,8 @@
     button(places, L('חוף הים', 'Beach'), () => { const p = BIG.beaches[Math.floor(Math.random() * BIG.beaches.length)]; warp(p.x, p.z); });
     for (const v of BIG.villages) button(places, he() ? v.name : v.en, () => warp(v.x, v.z));
   }
-  if (window.POSSESS) POSSESS.warp = warp;
+  // Going into another body and back: flying and freezing go on from the new place, not from the old one.
+  if (window.POSSESS) { POSSESS.warp = warp; POSSESS.moved = () => { botFly = false; frozenAt = null; flyAt = flying() ? me.clone() : null; paint(); }; }
   function matchTab(box) {
     const room = (id, value) => act(id, { scope: 'room', value });
     title(box, 'כיף לכולם', 'FUN FOR EVERYONE');

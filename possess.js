@@ -41,19 +41,20 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
     const id = Number(info.weaponId) || 1, tier = Number(info.weaponTier) || 0;
     write({ own: [1, 1, 0, 0, 0], sid: [0, id, -1, -1, -1], rar: [0, tier, 0, 0, 0], mag: [0, WP[id].ms, 0, 0, 0], res: [0, WP[id].ms * 6, 0, 0, 0], ammoStock: Array(8).fill(0), backpack: Array(15).fill(null), mats: [0, 0, 0] });
     wi = 1; window.icDrive = b.id; yaw = b.m.rotation.y; pitch = 0; hp = cl(Number(b.hp) || 100, 1, 100);
-    move(b.m.position.x, b.m.position.y, b.m.position.z); setAvatarSkin(meG, b.m.userData.skinId);
+    move(b.m.position.x, b.m.position.y, b.m.position.z); setAvatarSkin(meG, b.m.userData.skinId); if (POSSESS.moved) POSSESS.moved();
     show(b.name || 'BOT');
   }
   // tell: false when the server already knows (the bot is out, or the match ended).
   function exit(tell = true) {
     if (!body) return;
+    if (window.DRIVE && DRIVE.mine) { DRIVE.exit(); DRIVE.quit(); } // otherwise the car would keep the own body in its seat
     const { b, keep } = body; body = null; window.icDrive = null; takeBody();
     if (tell) send('release', {});
     b.m.visible = true; b.last = null; b.drv = null; hide();
     if (mode !== 'play') return;
     still(); setAvatarSkin(meG, skin);
     if (!b.dead && !bots.includes(b)) return; // a new round began: everyone already has a new place and new weapons
-    write(keep.lists); wi = keep.wi; hp = keep.hp; yaw = keep.yaw; pitch = keep.pitch; move(keep.x, keep.y, keep.z);
+    write(keep.lists); wi = keep.wi; hp = keep.hp; yaw = keep.yaw; pitch = keep.pitch; move(keep.x, keep.y, keep.z); if (POSSESS.moved) POSSESS.moved();
   }
 
   // ---------- being another player: their picture comes here, the keys go there ----------
@@ -83,7 +84,7 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
   function leave(tell = true) {
     if (!far) return; yaw = last.yaw; pitch = last.pitch; hp = far.hp; bm = far.bm; wi = far.wi; me.copy(far.spot); meG.position.copy(me); vy = 0; far = null; document.body.classList.remove('ctlBars'); closeDec(); mapRefresh = 0;
     $('el').textContent = elims; $('al').textContent = String((window.icNetAliveHumanCount || 1) + bots.length); $('dmg').style.opacity = 0; $('vig').style.opacity = 0;
-    held.clear(); still(); film.hidden = true; document.body.classList.remove('ctlFilm'); hide(); if (tell) send('release', {}); }
+    held.clear(); still(); film.hidden = true; document.body.classList.remove('ctlFilm'); hide(); if (tell) send('release', {}); if (POSSESS.moved) POSSESS.moved(); }
   addEventListener('keydown', e => {
     if (mode !== 'play' || !body && !far || window.icChatOpen || e.target && e.target.tagName === 'INPUT') return;
     if (e.code === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); release(); return; }
@@ -125,7 +126,7 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
     if (map) { const x = me.x, z = me.z, turned = yaw, own = marker; me.x = h.x; me.z = h.z; yaw = h.yaw; marker = null; try { mini(); } finally { me.x = x; me.z = z; yaw = turned; marker = own; } }
   }
   // The own body waits exactly where it was left. Only a real move (a new round, a teleport) gives it a new place.
-  function hold() { if (me.distanceTo(far.spot) > 3) far.spot.copy(me); else me.copy(far.spot); moveVel.x = moveVel.z = 0; meG.position.copy(me); }
+  function hold() { if (me.distanceTo(far.spot) > 12) far.spot.copy(me); else me.copy(far.spot); moveVel.x = moveVel.z = vy = 0; /* a body left in the air stays there */ meG.position.copy(me); }
   // This page's camera goes to the other player's eyes, so what is written over the picture sits in the right place.
   function aim() {
     const c = far && far.view && far.view.hud && far.view.hud.cam; if (!c) return;
@@ -259,5 +260,5 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
     crowd(false); const q = bits[bits.length - 1], lead = '/' + [k, ...bits.slice(1, -1)].join(' '); if (k === 'size' && bits.length === 2) return [.4, 1, 2, 4].map(n => ({ label: String(n), text: '/size ' + n, run: false }));
     return (q ? find(q) : people).slice(0, 12).map(p => ({ label: p.name + (p.bot ? L(' (בוט)', ' (bot)') : ''), text: lead + ' ' + p.name, run: true }));
   }
-  return { attach, control, release, step, run, hints, isCommand, crowd, setup(r, s) { rights = r; send = s; }, aim, get bodyAt() { return stand ? stand.position : far && far.at ? far.spot : null; }, get from() { const h = far && far.view && far.view.hud; return h && h.cam ? { x: h.cam[0], y: h.cam[1] - 1.6, z: h.cam[2] } : null; }, get active() { return !!(body || far); }, get viewing() { return !!(far && far.at); }, warp: null };
+  return { attach, control, release, step, run, hints, isCommand, crowd, setup(r, s) { rights = r; send = s; }, aim, get bodyAt() { return stand ? stand.position : far && far.at ? far.spot : null; }, get from() { const h = far && far.view && far.view.hud; return h && h.cam ? { x: h.cam[0], y: h.cam[1] - 1.6, z: h.cam[2] } : null; }, get active() { return !!(body || far); }, get viewing() { return !!(far && far.at); }, warp: null, moved: null, get remote() { return !!far; } };
 })();
