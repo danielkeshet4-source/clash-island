@@ -77,7 +77,7 @@
     document.exitPointerLock?.();
   }
   function watched(d) {
-    const was = seen.control; seen.on = !!(d && d.on); seen.control = seen.on && !!d.control; seen.by = d && d.by ? String(d.by).slice(0, 20) : ''; frameBusy = 0; if (seen.on) lastInput = performance.now();
+    const was = seen.control; seen.on = !!(d && d.on); seen.control = seen.on && !!d.control; seen.by = d && d.by ? String(d.by).slice(0, 20) : ''; seen.codecs = seen.control && Array.isArray(d.codecs) ? d.codecs : []; endFilm(); frameBusy = 0; if (seen.on) lastInput = performance.now();
     if (seen.control !== was) { letGo(); if (seen.control) clearWay(); }
     eye.hidden = !seen.on; eye.dir = he() ? 'rtl' : 'ltr'; eyeBack.hidden = !seen.control; eyeBack.textContent = L('להחזיר לי את השליטה', 'Give me back control');
     eyeText.textContent = seen.control ? seen.by ? L('סופר אדמין משחק עכשיו במקומך: ', 'A super admin is playing for you: ') + seen.by : L('מנהל המשחק משחק עכשיו במקומך', 'The game owner is playing for you') : L('מנהל המשחק צופה במשחק שלך', 'The game owner is watching your game');
@@ -92,6 +92,7 @@
   for (const type of ['mousedown', 'pointerdown', 'touchstart', 'click']) eye.addEventListener(type, e => e.stopPropagation());
   function input(d) {
     if (!seen.control || !d) return; lastInput = performance.now();
+    if (d.fresh) film.fresh = true; if (d.plain) { seen.codecs = []; endFilm(); }
     if (mode !== 'play' || quickSettingsOpen || inventoryOpen || !panel.hidden) { if (held.size) letGo(); return; }
     const next = new Set(Array.isArray(d.keys) ? d.keys : []);
     for (const code of held) if (!next.has(code)) press('keyup', code);
@@ -100,18 +101,61 @@
     const s = .0025 * (ads && fpv() ? cam.fov / 75 : 1);
     yaw -= (Number(d.dx) || 0) * s; pitch = cl(pitch - (Number(d.dy) || 0) * s, -1.48, 1.38);
   }
+  // The browser stops drawing a tab that is not in front, so the admin's messages move the game there.
+  // One step at a time, with a rest as long as the step took: a slow computer must still answer the server.
+  const quiet = (() => {
+    const line = new MessageChannel(); let waiting = false, restUntil = 0;
+    line.port1.onmessage = () => { waiting = false; if (!seen.control || !document.hidden || mode !== 'play') return; const at = performance.now(); try { gameFrame(at); } finally { const now = performance.now(); restUntil = now + (now - at); } };
+    return { ask() { if (waiting || performance.now() < restUntil) return; waiting = true; line.port2.postMessage(0); } };
+  })();
   // The owner's line dropped: nothing stays pressed.
   setInterval(() => { if (seen.control && performance.now() - lastInput > 1500 && (held.size || down || ads)) letGo(); if (seen.on && document.hidden && sock) sock.emit('ctl:frame', { view: { ...view(), away: true } }); }, 700);
   const view = () => ({ play: mode === 'play', busy: quickSettingsOpen || inventoryOpen || $('mapScreen').classList.contains('show'), hp: Math.max(0, hp), elims, slot: wi, ammo: mag[wi] || 0, spare: res[wi] || 0, guns: own.map((o, i) => (o ? (sid[i] === 8 ? 'MEDKIT' : (WP[sid[i]] || {}).n || '') : '')) });
+  // The numbers around the picture, for an admin who plays from inside the match.
+  const off = id => $(id).style.display === 'block';
+  const hud = () => ({ text: Object.fromEntries(['al', 'el', 'wd', 'sd', 'mt', 'amt', 'tc', 'hint', 'sprintLabel'].map(k => [k, $(k).textContent])), rar: rar.slice(0, 5), build: bm, piece: ['wall', 'floor', 'stairs', 'roof'].indexOf(bk), mat: mi, sprint: sprintEnergy / 13 * 100, open: off('cbar') ? parseFloat($('cbar').firstChild.style.width) || 0 : 0, hurt: Math.min(1, dmgT * 1.6), wet: Number($('vig').style.opacity) > 0, scope: off('scope') ? 1 : off('scope2') ? 2 : 0, x: ph === 'bus' ? bus.position.x : me.x, z: ph === 'bus' ? bus.position.z : me.z, yaw });
+  // A real film instead of single pictures: sharp and smooth, and no heavier on the line. Browsers without it keep sending pictures.
+  const film = { enc: null, codec: '', w: 0, h: 0, fresh: true, flying: 0, at: 0, keyAt: 0, busy: false, sentAt: 0 };
+  function endFilm() { if (film.enc) try { film.enc.close(); } catch (e) { /* already closed */ } film.enc = null; film.flying = 0; film.fresh = true; film.busy = false; }
+  async function startFilm(w, h) {
+    film.busy = true; const wanted = seen.codecs;
+    for (const codec of wanted) for (const hardwareAcceleration of codec === 'vp8' ? ['no-preference'] : ['prefer-hardware']) {
+      const setup = { codec, width: w, height: h, bitrate: 3500000, framerate: 30, latencyMode: 'realtime', hardwareAcceleration, ...(codec === 'vp8' ? {} : { avc: { format: 'annexb' } }) };
+      try { if (!(await VideoEncoder.isConfigSupported(setup)).supported) continue; } catch (e) { continue; }
+      if (seen.codecs !== wanted || !seen.control) { film.busy = false; return; }
+      const enc = new VideoEncoder({
+        output(chunk) {
+          const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data); if (film.enc !== enc || !sock) return; film.flying++; film.sentAt = performance.now();
+          sock.emit('ctl:frame', { video: data, codec, key: chunk.type === 'key', t: chunk.timestamp, view: { ...view(), hud: hud() } }, () => { if (film.enc === enc) film.flying = Math.max(0, film.flying - 1); });
+        },
+        error() { if (film.enc === enc) { seen.codecs = seen.codecs.filter(c => c !== codec); endFilm(); } }
+      });
+      enc.configure(setup); Object.assign(film, { enc, codec, w, h, fresh: true, flying: 0, busy: false }); return;
+    }
+    if (seen.codecs === wanted) seen.codecs = []; film.busy = false;
+  }
+  function shootFilm(gl) {
+    const at = performance.now(); if (at - film.at < 31 || film.busy) return true;
+    const k = Math.min(1, 1280 / gl.width, 960 / gl.height), w = Math.max(16, Math.round(gl.width * k / 2) * 2), h = Math.max(16, Math.round(gl.height * k / 2) * 2);
+    if (film.enc && (film.w !== w || film.h !== h)) endFilm();
+    if (!film.enc) { startFilm(w, h); return true; }
+    if (film.flying > 0 && at - film.sentAt > 2500) { film.flying = 0; film.fresh = true; }
+    if (film.flying > 8 || film.enc.encodeQueueSize > 2) return true; // a slow line gets fewer pictures, not late ones
+    film.at = at; if (shot.width !== w || shot.height !== h) { shot.width = w; shot.height = h; }
+    pen.fillStyle = '#7cc4e8'; pen.fillRect(0, 0, w, h); pen.drawImage(gl, 0, 0, w, h);
+    const key = film.fresh || at - film.keyAt > 4000; if (key) { film.fresh = false; film.keyAt = at; }
+    const one = new VideoFrame(shot, { timestamp: Math.round(at * 1000) }); try { film.enc.encode(one, { keyFrame: key }); } finally { one.close(); } return true;
+  }
   // Only the picture of the game world is sent, never the menus, the chat or anything outside the game.
   function snap() {
     if (!seen.on || !sock || !sock.connected || mode !== 'play' && mode !== 'lobby') return;
+    if (seen.control && mode === 'play' && seen.codecs.length && window.VideoEncoder && window.VideoFrame && $('gl').width) { try { shootFilm($('gl')); return; } catch (e) { seen.codecs = []; endFilm(); } }
     const at = performance.now(), gl = $('gl'); if (at - frameAt < (seen.control ? 70 : 120) || frameBusy && at - frameBusy < 2500 || !gl.width) return;
     frameAt = frameBusy = at; const w = 640, h = Math.max(2, Math.round(w * gl.height / gl.width)); if (shot.width !== w || shot.height !== h) { shot.width = w; shot.height = Math.min(h, 1300); }
     pen.fillStyle = '#7cc4e8'; pen.fillRect(0, 0, w, shot.height); pen.drawImage(gl, 0, 0, w, shot.height);
-    shot.toBlob(async b => { if (!b || !seen.on) { frameBusy = 0; return; } sock.emit('ctl:frame', { image: await b.arrayBuffer(), view: view() }, () => { frameBusy = 0; }); }, 'image/jpeg', .5);
+    shot.toBlob(async b => { if (!b || !seen.on) { frameBusy = 0; return; } sock.emit('ctl:frame', { image: await b.arrayBuffer(), view: { ...view(), ...(seen.by ? { hud: hud() } : {}) } }, () => { frameBusy = 0; }); }, 'image/jpeg', .5);
   }
-  { const baseFrame = GFX.frame; GFX.frame = (...a) => { const out = baseFrame(...a); if (seen.on) try { snap(); } catch (e) { frameBusy = 0; } return out; }; }
+  { const baseFrame = GFX.frame; GFX.frame = (...a) => { if (window.POSSESS && POSSESS.viewing && !seen.on) return; const out = baseFrame(...a); if (seen.on) try { snap(); } catch (e) { frameBusy = 0; } return out; }; }
 
   // ---- messages ----
   let sayTimer = 0;
@@ -440,7 +484,7 @@
     s.on('ctl:gift', list => { if (!acct || !users()[acct]) return; for (const g of Array.isArray(list) ? list : []) { if (applyGift(g)) waiting.push(g); s.emit('ctl:giftOk', g.id); } hello(); if (waiting.length && mode === 'play') say(L('קיבלת מתנה! היא מחכה לך בלובי', 'You got a gift! It is waiting in the lobby')); showGifts(); });
     s.on('ctl:kick', d => { $('matchWaitScreen').classList.remove('show'); if (mode !== 'lobby') $('quickExit').onclick(); togglePanel(false); cover(d && d.soft ? L('המשחק הסתיים', 'MATCH ENDED') : L('הוצאת מהמשחק', 'YOU WERE REMOVED'), String(d && d.message || ''), L('חזרה ללובי', 'BACK TO LOBBY')); });
     if (window.POSSESS) POSSESS.attach(s);
-    s.on('ctl:watch', watched); s.on('ctl:input', input); s.on('disconnect', () => watched(null));
+    s.on('ctl:watch', watched); s.on('ctl:input', d => { input(d); if (seen.control && document.hidden && mode === 'play') quiet.ask(); }); s.on('disconnect', () => watched(null));
     s.on('ctl:launch', launch); s.on('ctl:teleport', teleport); s.on('ctl:fireworks', fireworks); s.on('ctl:gear', gear);
     s.on('ctl:dance', d => { if (mode === 'play') { activeDance = d.id; danceUntil = ck() + 7; } });
     s.on('matchStarted', () => { Object.assign(mine, { frozen: false, god: false, hidden: false, fly: false, size: 1 }); freeFly = false; flyAt = frozenAt = null; boost.speed = 1; boost.jump = false; for (const m of MD) m.fs = Math.max(.0001, rules.storm); paint(); });

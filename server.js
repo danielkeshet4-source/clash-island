@@ -154,6 +154,8 @@ function drivenBot(room, player) {
   player.drive = ''; player.syncUntil = now() + 2500;
   return null;
 }
+// A super admin who is playing as another player: their own body cannot be hurt meanwhile.
+const isAway = player => !!(control && control.away(io.sockets.sockets.get(player.id)));
 const driverOf = (room, bot) => { const p = bot.driver && room.players.get(bot.driver); return p && p.alive !== false && p.drive === bot.id ? p : null; };
 const standsAt = bot => ({ x: Number.isFinite(bot.liveX) ? bot.liveX : bot.x, y: Number.isFinite(bot.liveY) ? bot.liveY : bot.y || 0, z: Number.isFinite(bot.liveZ) ? bot.liveZ : bot.z });
 // Damage to a bot that somebody plays as: same path as any other hit, round end included.
@@ -177,7 +179,7 @@ const carRooms = require('./car-rooms')({
   io, roomFor,
   hurtPlayer(room, player, amount, from, by) {
     const damage = amount * rules().playerDamage;
-    if ((player.god || drivenBot(room, player)) && !breaksGod(by) || player.alive === false || player.hp <= 0 || damage <= 0) return;
+    if ((player.god || drivenBot(room, player) || isAway(player)) && !breaksGod(by) || player.alive === false || player.hp <= 0 || damage <= 0) return;
     player.hp = Math.max(0, player.hp - damage);
     io.to(player.id).emit('playerDamaged', { id: player.id, hp: player.hp, damage, from });
     if (player.hp > 0) return;
@@ -987,7 +989,7 @@ io.on('connection', socket => {
     attacker.lastHit = t;
     const raw = Number(data.damage);
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(100, raw)) * rules().playerDamage : rules().playerDamage;
-    if ((target.god || drivenBot(room, target)) && !breaksGod(attacker.id) || damage <= 0) return;
+    if ((target.god || drivenBot(room, target) || isAway(target)) && !breaksGod(attacker.id) || damage <= 0) return;
     target.hp = Math.max(0, target.hp - damage);
     io.to(target.id).emit('playerDamaged', { id: target.id, hp: target.hp, damage, from: attacker.name });
     if (target.hp <= 0) {
@@ -1031,7 +1033,7 @@ io.on('connection', socket => {
     const damage = Number.isFinite(raw) ? Math.max(1, Math.min(7, Math.round(raw))) * rules().botDamage : rules().botDamage;
     const bot = drivenBot(room, player);
     if (bot) return hurtDriven(room, bot, damage, 'BOT');
-    if (player.god || damage <= 0) return;
+    if (player.god || isAway(player) || damage <= 0) return;
     player.hp = Math.max(0, player.hp - damage);
     socket.emit('playerDamaged', { id: player.id, hp: player.hp, damage, from: 'BOT / ENVIRONMENT' });
     if (player.hp <= 0) {
@@ -1116,7 +1118,7 @@ io.on('connection', socket => {
     if (!wave || at.y > wave.top + 1.5 || t - (player.lastWave || 0) < 900) return;
     player.lastWave = t;
     if (bot) return hurtDriven(room, bot, wave.damage, 'WAVE');
-    if (player.god) return;
+    if (player.god || isAway(player)) return;
     player.hp = Math.max(0, player.hp - wave.damage);
     socket.emit('playerDamaged', { id: player.id, hp: player.hp, damage: wave.damage, from: 'WAVE' });
     if (player.hp <= 0) {

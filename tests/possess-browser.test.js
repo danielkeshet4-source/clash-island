@@ -81,7 +81,7 @@ test('a super admin plays as another player, who sees it and can stop it; everyo
     const boss = s.pages.BossMan, guy = s.pages.GuyMan; for (const p of [boss, guy]) await s.play(p, 6); for (const p of [boss, guy]) await p.waitForFunction(() => mode === 'play'); await boss.waitForFunction(() => window.icSeeHidden && $('partyChat').classList.contains('cmd')); await boss.waitForTimeout(1000);
     for (const b of (await s.act(boss, { action: 'roster' })).bots) await s.act(boss, { action: 'freeze', bot: b.id }); await s.act(boss, { action: 'god' }); const uid = (await s.act(boss, { action: 'roster' })).players.find(p => p.name === 'GuyMan').uid; await s.act(boss, { action: 'god', uid });
     assert.ok((await s.act(guy, { action: 'control', uid: 1 })).error);
-    await s.command(boss, '/control guy'); await guy.waitForFunction(() => $('ctlEye').innerText.includes('BossMan')); await boss.waitForFunction(() => $('ctlFilm').width === 640 && !$('ctlFilm').hidden);
+    await s.command(boss, '/control guy'); await guy.waitForFunction(() => $('ctlEye').innerText.includes('BossMan')); await boss.waitForFunction(() => $('ctlFilm').width === 1000 && !$('ctlFilm').hidden && POSSESS.viewing);
     const at = p => p.evaluate(() => ({ x: me.x, z: me.z })), g1 = await at(guy), b1 = await at(boss); await boss.keyboard.down('KeyS'); await boss.waitForTimeout(3500); if (SHOTS) await boss.screenshot({ path: SHOTS + '/asplayer.png' }); await boss.keyboard.up('KeyS');
     const g2 = await at(guy), b2 = await at(boss); assert.ok(Math.hypot(g1.x - g2.x, g1.z - g2.z) > 1, 'the other player did not walk'); assert.ok(Math.hypot(b1.x - b2.x, b1.z - b2.z) < .5, 'the super admin walked too');
     await guy.locator('#ctlEye button').click(); await boss.waitForFunction(() => $('ctlFilm').hidden && $('ctlBody').hidden); assert.match((await s.act(boss, { action: 'control', uid })).error, /בחזרה/);
@@ -90,5 +90,29 @@ test('a super admin plays as another player, who sees it and can stop it; everyo
     const seen = () => guy.evaluate(id => { const b = bots.find(b => b.id === id); return { x: b.m.position.x, z: b.m.position.z }; }, bot.id), s1 = await seen(); await walk(boss); await boss.waitForTimeout(1500);
     const s2 = await seen(), me2 = await at(boss); assert.ok(Math.hypot(s1.x - s2.x, s1.z - s2.z) > 1, 'the other page did not see the bot move'); assert.ok(Math.hypot(s2.x - me2.x, s2.z - me2.z) < 2);
     await s.command(boss, '/release'); await boss.waitForFunction(() => !window.icDrive); assert.deepEqual(s.errors, []);
+  } finally { await s.end(); }
+});
+
+test('playing as a player shows their own screen, works while their tab is in the background, and keeps the admin safe', async () => {
+  const s = await setup(3199, ['BossMan', 'GuyMan']);
+  try {
+    const boss = s.pages.BossMan, guy = s.pages.GuyMan; for (const p of [boss, guy]) await s.play(p, 6); for (const p of [boss, guy]) await p.waitForFunction(() => mode === 'play'); await boss.waitForFunction(() => window.icSeeHidden && $('partyChat').classList.contains('cmd')); await boss.waitForTimeout(1000);
+    const list = await s.act(boss, { action: 'roster' }), uid = list.players.find(p => p.name === 'GuyMan').uid; for (const b of list.bots) await s.act(boss, { action: 'freeze', bot: b.id }); await s.act(boss, { action: 'god', uid });
+    await guy.evaluate(() => { mats = [7, 8, 9]; own = [1, 1, 0, 0, 0]; sid = [0, 6, -1, -1, -1]; rar = [0, 2, 0, 0, 0]; mag[1] = 5; res[1] = 21; wi = 0; });
+    // The other player's tab goes to the background: the browser stops drawing it.
+    await guy.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true }); window.requestAnimationFrame = () => 0; });
+    await s.command(boss, '/control guy'); await boss.waitForFunction(() => POSSESS.viewing);
+    await boss.waitForFunction(() => $('wd').textContent === '7' && $('mt').textContent === '9' && $('slots').children[1].style.opacity === '1');
+    const weapon = await guy.evaluate(() => WP[6].n); assert.ok((await boss.locator('#slots').textContent()).includes(weapon));
+    await boss.keyboard.press('Digit2'); await guy.waitForFunction(() => wi === 1, null, { polling: 100 }); await boss.waitForFunction(() => $('slots').children[1].classList.contains('on'));
+    const at = p => p.evaluate(() => ({ x: me.x, z: me.z })), g1 = await at(guy); let far = 0;
+    // Forward or back, whichever is free. A slow test machine needs a while.
+    for (const key of ['KeyS', 'KeyW', 'KeyA', 'KeyD']) { await boss.keyboard.down(key); for (let i = 0; i < 16 && far < 1; i++) { await boss.waitForTimeout(500); const g2 = await at(guy); far = Math.hypot(g1.x - g2.x, g1.z - g2.z); } if (SHOTS && far >= 1) await boss.screenshot({ path: SHOTS + '/screen.png' }); await boss.keyboard.up(key); if (far >= 1) break; }
+    assert.ok(far >= 1, 'the player in the background did not walk');
+    // Nothing hurts the admin's own body meanwhile. Afterwards it can be hurt again.
+    const hpOf = async () => (await s.act(boss, { action: 'roster' })).players.find(p => p.name === 'BossMan').hp;
+    const whole = await hpOf(); await boss.evaluate(() => testSock.emit('botDamage', { damage: 9 })); await boss.waitForTimeout(500); assert.equal(await hpOf(), whole);
+    await boss.keyboard.press('Backspace'); await boss.waitForFunction(() => $('ctlFilm').hidden && mats[0] !== 7 && $('wd').textContent === String(mats[0])); await guy.waitForFunction(() => $('ctlEye').hidden, null, { polling: 100 });
+    assert.deepEqual(s.errors, []);
   } finally { await s.end(); }
 });

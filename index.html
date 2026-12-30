@@ -3209,7 +3209,9 @@ function setLobbySceneVisibility(active){
 }
 let last=performance.now(),lastRender=0;const FRAME_MS=1000/60;
 // Screen refreshes arrive a hair early or late, so allow some slack or every other frame gets dropped.
-function loop(n){requestAnimationFrame(loop);if(n<lastRender+FRAME_MS-3)return;const dt=Math.min((n-last)/1000,.05);pace(n-last);last=n;lastRender=Math.max(lastRender+FRAME_MS,n-3);if(mode==='play'&&!quickSettingsOpen)update(dt);worldTick(dt);setLobbySceneVisibility(mode==='lobby');if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
+function loop(n){requestAnimationFrame(loop);gameFrame(n)}
+// Also called without the screen: a player whose tab is in the background can still be played by an admin (control.js).
+function gameFrame(n){if(n<lastRender+FRAME_MS-3)return;const dt=Math.min((n-last)/1000,.05);pace(n-last);last=n;lastRender=Math.max(lastRender+FRAME_MS,n-3);if(mode==='play'&&!quickSettingsOpen)update(dt);worldTick(dt);setLobbySceneVisibility(mode==='lobby');if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
   // The old 3D lobby dome/platform was covering the CSS space background.
   // Keep it hidden in the lobby; the player avatar remains visible at LB.
   lob.visible=false;

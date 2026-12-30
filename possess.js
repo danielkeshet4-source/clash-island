@@ -7,7 +7,7 @@ window.POSSESS = (() => {
   const el = (tag, id) => { const n = document.createElement(tag); if (id) n.id = id; return n; };
   const css = el('style'); css.textContent = `
 #ctlFilm{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#050a1c;pointer-events:none}#ctlFilm[hidden]{display:none}
-body.ctlFilm .game-ui,body.ctlFilm #slots{visibility:hidden}
+body.ctlFilm .feelName,body.ctlFilm .feelMark{visibility:hidden}body.ctlFilm #slots *{transition:none!important}
 #ctlBody{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483014;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:max-content;max-width:92vw;background:#0b3447;color:#fff;font:700 15px Rubik,sans-serif;padding:8px 14px;border-radius:12px;border:2px solid #5ff2ff}#ctlBody[hidden]{display:none}
 #ctlBody button{font:800 14px Rubik,sans-serif;background:#ffd23f;color:#132238;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
 @media(max-height:500px){#ctlBody{font-size:13px;padding:5px 10px}}
@@ -52,22 +52,45 @@ body.ctlFilm .game-ui,body.ctlFilm #slots{visibility:hidden}
   let far = null; // { uid, name, view }
   const PLAY = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'KeyQ', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyG', 'KeyT', 'Space', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
   const CODE = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', r: 'KeyR', ' ': 'Space' }, held = new Set(), taps = new Map();
+  // The film from the player's page.
+  const known = window.VideoDecoder ? Promise.all(['avc1.42E01F', 'vp8'].map(codec => VideoDecoder.isConfigSupported({ codec, optimizeForLatency: true }).then(r => (r.supported ? codec : ''), () => ''))).then(l => l.filter(Boolean)) : Promise.resolve([]);
+  let dec = null, waitKey = true, ask = '', fails = 0;
+  function closeDec() { if (dec) try { dec.d.close(); } catch (e) { /* already closed */ } dec = null; waitKey = true; }
+  function draw(p, w, h) { if (film.width !== w || film.height !== h) { film.width = w; film.height = h; } pen.drawImage(p, 0, 0, w, h); far.at = performance.now(); }
+  function broken() { closeDec(); ask = ++fails > 4 ? 'plain' : 'fresh'; }
+  function play(d) {
+    if (waitKey && !d.key) { if (!ask) ask = 'fresh'; return; }
+    if (!dec || dec.codec !== d.codec) {
+      closeDec(); const one = { codec: d.codec };
+      one.d = new VideoDecoder({ output(p) { if (far && dec === one) draw(p, p.displayWidth, p.displayHeight); p.close(); }, error() { if (dec === one) { dec = null; broken(); } } });
+      one.d.configure({ codec: d.codec, optimizeForLatency: true }); dec = one;
+    }
+    waitKey = false; dec.d.decode(new EncodedVideoChunk({ type: d.key ? 'key' : 'delta', timestamp: d.t, data: d.video }));
+  }
   let last = { yaw: 0, pitch: 0 }, turnX = 0, turnY = 0, sentAt = 0, busy = false;
   function look(uid, name) {
-    still(); held.clear(); taps.clear(); far = { uid, name, view: null }; last = { yaw, pitch }; turnX = turnY = 0;
+    still(); held.clear(); taps.clear(); closeDec(); ask = ''; fails = 0; far = { uid, name, view: null, at: 0, since: performance.now(), hp, bm, wi }; last = { yaw, pitch }; turnX = turnY = 0;
     pen.clearRect(0, 0, film.width, film.height); film.hidden = false; document.body.classList.add('ctlFilm'); show(name);
   }
-  function leave(tell = true) { if (!far) return; yaw = last.yaw; pitch = last.pitch; far = null; held.clear(); still(); film.hidden = true; document.body.classList.remove('ctlFilm'); hide(); if (tell) send('release', {}); }
+  function leave(tell = true) {
+    if (!far) return; yaw = last.yaw; pitch = last.pitch; hp = far.hp; bm = far.bm; wi = far.wi; far = null; closeDec(); mapRefresh = 0;
+    $('el').textContent = elims; $('al').textContent = String((window.icNetAliveHumanCount || 1) + bots.length); $('dmg').style.opacity = 0; $('vig').style.opacity = 0;
+    held.clear(); still(); film.hidden = true; document.body.classList.remove('ctlFilm'); hide(); if (tell) send('release', {}); }
   addEventListener('keydown', e => {
     if (mode !== 'play' || !body && !far || window.icChatOpen || e.target && e.target.tagName === 'INPUT') return;
     if (e.code === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); release(); return; }
     if (far && PLAY.has(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { held.add(e.code); taps.set(e.code, performance.now() + 120); } }
   }, true);
+  // The weapon keys on the screen, and the mouse wheel, choose among the other player's weapons.
+  const tap = code => taps.set(code, performance.now() + 130);
+  $('slots').addEventListener('pointerdown', e => { if (!far) return; e.preventDefault(); e.stopImmediatePropagation(); const i = [...$('slots').children].findIndex(d => d.contains(e.target)); if (i >= 0) tap('Digit' + (i + 1)); }, true);
+  addEventListener('wheel', e => { if (!far || mode !== 'play' || !document.pointerLockElement) return; e.stopImmediatePropagation(); const g = far.view && far.view.guns || []; for (let i = 1, n = far.view ? far.view.slot : 0; i < 5; i++) { n = (n + (e.deltaY > 0 ? 1 : 4)) % 5; if (g[n]) { tap('Digit' + (n + 1)); break; } } }, { capture: true, passive: true });
   addEventListener('keyup', e => { held.delete(e.code); }, true);
   addEventListener('blur', () => held.clear());
   async function frame(d) {
     if (!far || !d || d.uid !== far.uid) return; far.view = d.view || far.view;
-    if (d.image && !busy) { busy = true; try { const p = await createImageBitmap(new Blob([d.image], { type: 'image/jpeg' })); if (far) { if (film.width !== p.width || film.height !== p.height) { film.width = p.width; film.height = p.height; } pen.drawImage(p, 0, 0); } p.close(); } catch (e) { /* a broken picture is skipped */ } busy = false; }
+    if (d.video) { try { play(d); } catch (e) { broken(); } return; }
+    if (d.image && !busy) { busy = true; try { const p = await createImageBitmap(new Blob([d.image], { type: 'image/jpeg' })); if (far) draw(p, p.width, p.height); p.close(); } catch (e) { /* a broken picture is skipped */ } busy = false; }
   }
   // Runs before the game's own step. Whatever was pressed is taken away from this page's character and sent on.
   function before() {
@@ -77,14 +100,30 @@ body.ctlFilm .game-ui,body.ctlFilm #slots{visibility:hidden}
     turnX += (last.yaw - yaw) / .0025; turnY += (last.pitch - pitch) / .0025; yaw = last.yaw; pitch = last.pitch;
     const now = performance.now(), keys = new Set(held); for (const [k, until] of taps) if (until > now) keys.add(k); else taps.delete(k);
     for (const k in CODE) if (K[k]) keys.add(CODE[k]);
-    if (now - sentAt > 33 && sock) { sentAt = now; sock.emit('ctl:drive', { keys: [...keys], fire: down, aim: ads, run: sprintActive, dx: Math.round(turnX), dy: Math.round(turnY) }); turnX = turnY = 0; }
+    if (bm !== far.bm) { bm = far.bm; tap('KeyQ'); }
+    if (now - sentAt > 33 && sock) { sentAt = now; sock.emit('ctl:drive', { keys: [...keys], fire: down, aim: ads, run: sprintActive, dx: Math.round(turnX), dy: Math.round(turnY), ...(ask ? { [ask]: true } : {}) }); turnX = turnY = 0; ask = ''; }
     return { K, down, ads, sprintActive };
   }
   function after(was) { if (was && far) { K = was.K; down = was.down; ads = was.ads; sprintActive = was.sprintActive; } }
+  // What is around the picture is the other player's too: health, weapons, ammunition, materials and the map.
+  function mirror(map) {
+    const v = far.view, h = v && v.hud; if (!h) return;
+    for (const k in h.text) if ($(k).textContent !== h.text[k]) $(k).textContent = h.text[k];
+    $('hpb').style.width = v.hp + '%'; $('hpb').style.background = v.hp < 30 ? '#ff4d4d' : v.hp < 60 ? '#ffd23f' : ''; $('hpt').textContent = v.hp;
+    [...$('slots').children].forEach((d, i) => { const g = v.guns[i]; d.classList.toggle('on', !h.build && v.slot === i); d.style.opacity = g ? 1 : .3; d.childNodes[1].textContent = g || 'EMPTY'; d.style.setProperty('--rc', g && i && RC[h.rar[i]] !== undefined ? '#' + RC[h.rar[i]].toString(16).padStart(6, '0') : '#888'); });
+    [...$('bp').children].forEach((d, i) => d.classList.toggle('on', h.build && h.piece === i)); [0, 1, 2].forEach(i => $('m' + i).classList.toggle('on', h.mat === i));
+    $('sprintFill').style.width = h.sprint + '%'; $('cbar').style.display = h.open > 0 ? 'block' : 'none'; $('cbar').firstChild.style.width = h.open + '%';
+    $('dmg').style.opacity = h.hurt; $('vig').style.opacity = h.wet ? 1 : 0; $('scope').style.display = h.scope === 1 ? 'block' : 'none'; $('scope2').style.display = h.scope === 2 ? 'block' : 'none'; $('cross').classList.toggle('off', h.scope > 0);
+    if (map) { const x = me.x, z = me.z, turned = yaw, own = marker; me.x = h.x; me.z = h.z; yaw = h.yaw; marker = null; try { mini(); } finally { me.x = x; me.z = z; yaw = turned; marker = own; } }
+  }
   function step(base, dt) {
-    const was = before(); if (was) { K = {}; jp = {}; down = false; ads = false; }
-    base(dt); after(was);
-    if (far && far.view) barText.textContent = L('אתה משחק בתור ', 'Playing as ') + far.name + `  ${far.view.hp} HP` + (far.view.slot ? `  ${far.view.ammo}/${far.view.spare}` : '');
+    const was = before(), map = mapRefresh; if (was) { K = {}; jp = {}; down = false; ads = false; }
+    base(dt); after(was); if (far) { hp = far.hp; mirror(mapRefresh > map); }
+    if (far) {
+      const quiet = performance.now() - Math.max(far.at, far.since) > 3000;
+      const says = quiet ? L('לא מגיעה תמונה מ', 'No picture from ') + far.name + L('. הוא צריך לרענן את המשחק', '. They need to refresh the game') : far.at ? L('אתה משחק בתור ', 'Playing as ') + far.name : L('מתחבר למסך של ', 'Connecting to ') + far.name;
+      if (barText.textContent !== says) barText.textContent = says;
+    }
     for (const b of bots) if (b.fx && b.fx.hidden && !(body && body.b === b)) { b.m.visible = !!window.icSeeHidden; if (window.icGhost) icGhost(b.m, true); }
   }
   function show(name) { barText.textContent = L('אתה משחק בתור ', 'Playing as ') + name; barBack.textContent = L('לחזור לגוף שלי', 'Back to my body') + (TOUCH ? '' : ' (Backspace)'); bar.dir = he() ? 'rtl' : 'ltr'; bar.hidden = false; }
@@ -125,7 +164,7 @@ body.ctlFilm .game-ui,body.ctlFilm #slots{visibility:hidden}
       else { b.m.position.set(d.x, d.y, d.z); b.air = { state: 'glide', to: null }; b.kite.visible = true; }
       b.last = null; b.goal = null; b.net = null;
     });
-    s.on('frame', frame);
+    s.on('frame', (d, got) => { if (typeof got === 'function') got(); frame(d); }); // "got it" lets the other page send the next pictures
     s.on('watch', d => { if (far && d && !d.control) { leave(false); if (d.why) toast(d.why); } });
     s.on('disconnect', () => { if (body) exit(false); if (far) leave(false); });
   }
@@ -139,7 +178,7 @@ body.ctlFilm .game-ui,body.ctlFilm #slots{visibility:hidden}
     if (window.DRIVE && DRIVE.mine) return L('צא קודם מהרכב.', 'Leave the car first.');
     if (ph !== 'ground') return L('אפשר לקחת שליטה רק אחרי שנוחתים.', 'Land first.');
     if (body || far) { release(); await new Promise(r => setTimeout(r, 150)); }
-    const r = await send('control', t.bot ? { bot: t.bot } : { uid: t.uid }); if (!r || !r.ok) return (r && r.error) || L('אין תשובה מהשרת.', 'No answer from the server.');
+    const r = await send('control', t.bot ? { bot: t.bot } : { uid: t.uid, codecs: await known }); if (!r || !r.ok) return (r && r.error) || L('אין תשובה מהשרת.', 'No answer from the server.');
     if (t.bot) { const b = bot(t.bot); if (!b || b.dead) { send('release', {}); return L('הבוט כבר לא במשחק.', 'That bot is out.'); } enter(b, r.bot || {}); } else look(t.uid, t.name);
     return '';
   }
@@ -202,5 +241,5 @@ body.ctlFilm .game-ui,body.ctlFilm #slots{visibility:hidden}
     crowd(false); const q = bits[bits.length - 1], lead = '/' + [k, ...bits.slice(1, -1)].join(' '); if (k === 'size' && bits.length === 2) return [.4, 1, 2, 4].map(n => ({ label: String(n), text: '/size ' + n, run: false }));
     return (q ? find(q) : people).slice(0, 12).map(p => ({ label: p.name + (p.bot ? L(' (בוט)', ' (bot)') : ''), text: lead + ' ' + p.name, run: true }));
   }
-  return { attach, control, release, step, run, hints, isCommand, crowd, setup(r, s) { rights = r; send = s; }, get active() { return !!(body || far); }, warp: null };
+  return { attach, control, release, step, run, hints, isCommand, crowd, setup(r, s) { rights = r; send = s; }, get active() { return !!(body || far); }, get viewing() { return !!(far && far.at); }, warp: null };
 })();
