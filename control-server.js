@@ -92,6 +92,14 @@ module.exports = function createControl(ctx) {
   const isSuper = socket => { const u = socket && users.get(socket.data.userId); return !!u && u.admin && u.super && !isBanned(u) && trusts(u, socket); };
   const publicSettings = () => settings;
   const you = (user, socket) => ({ admin: !!user.admin && trusts(user, socket), super: isSuper(socket), banned: isBanned(user), bannedUntil: user.bannedUntil, banText: user.banText });
+  // Who has a check next to the name: 1 admin, 2 super admin. By connection, so somebody who only typed the name gets none.
+  // The names are for the friends list, where every name is a real account.
+  const badges = { now: { ids: {}, names: {} }, key: '' };
+  function showBadges() {
+    const now = { ids: {}, names: {} };
+    for (const u of users.values()) if (u.admin && !isBanned(u)) { const v = u.super ? 2 : 1; now.names[u.key] = v; for (const s of socketsOf(u)) if (trusts(u, s)) now.ids[s.id] = v; }
+    const key = JSON.stringify(now); if (key === badges.key) return; badges.key = key; badges.now = now; io.emit('ctl:badges', now);
+  }
   const tellYou = user => socketsOf(user).forEach(s => s.emit('ctl:you', you(user, s)));
 
   // ---- one player, many devices ----
@@ -195,6 +203,7 @@ module.exports = function createControl(ctx) {
     else if (action === 'hide') { player.hidden = !player.hidden; }
     else if (action === 'fly') { player.fly = typeof value === 'boolean' ? value : !player.fly; }
     else if (action === 'size') { player.size = num(value, 0.3, 4, 1); }
+    else if (action === 'strength') { if (typeof value !== 'number' || !Number.isFinite(value)) return 'כתוב מספר בין 0.1 ל-20.'; player.power = num(value, 0.1, 20, 1); }
     else if (action === 'warp') { if (actor !== user) return 'פעולה לא מוכרת.'; player.syncUntil = Date.now() + 2500; return ''; }
     else if (action === 'launch') { player.syncUntil = Date.now() + 2500; socket.emit('ctl:launch', {}); return ''; }
     else if (action === 'dance') { socket.emit('ctl:dance', { id: ['groove', ...DANCE_IDS].includes(value) ? value : 'disco' }); return ''; }
@@ -228,7 +237,7 @@ module.exports = function createControl(ctx) {
     else if (action === 'size') bot.size = num(value, 0.3, 4, 1); else return 'את זה אי אפשר לעשות לבוט.';
     all('ctl:bot', { id: bot.id, ...botFx(bot) }); return '';
   }
-  const fx = p => ({ frozen: !!p.frozen, god: !!p.god, hidden: !!p.hidden, fly: !!p.fly, size: p.size || 1 });
+  const fx = p => ({ frozen: !!p.frozen, god: !!p.god, hidden: !!p.hidden, fly: !!p.fly, size: p.size || 1, power: p.power || 1 });
 
   function roomAction(room, action, value, actor) {
     const safe = actor ? [...room.players.keys()].filter(id => { const s = io.sockets.sockets.get(id); return s && s.data.userId !== actor.id && isSuper(s); }) : [];
@@ -303,7 +312,7 @@ module.exports = function createControl(ctx) {
   // ---- players ----
   io.on('connection', socket => {
     socket.data.userId = null;
-    socket.emit('ctl:settings', publicSettings());
+    socket.emit('ctl:settings', publicSettings()); socket.emit('ctl:badges', badges.now);
     socket.use((packet, next) => {
       const name = packet[0];
       if (['quickMatch', 'createRoom', 'joinRoom', 'startMatch', 'createParty', 'joinParty'].includes(name)) {
@@ -586,7 +595,7 @@ module.exports = function createControl(ctx) {
       const user = users.get(Number(d.uid)); if (!user) return 'השחקן לא נמצא.';
       user.admin = d.value === true; if (user.admin) trustNow(user); else user.super = false; tellYou(user);
       const at = !user.admin && place(user);
-      if (at) { Object.assign(at.player, { god: false, hidden: false, fly: false, size: 1 }); at.socket.emit('ctl:fx', fx(at.player)); }
+      if (at) { Object.assign(at.player, { god: false, hidden: false, fly: false, size: 1, power: 1 }); at.socket.emit('ctl:fx', fx(at.player)); }
       log(user.admin ? `${user.name} קיבל פאנל אדמין` : `פאנל האדמין נלקח מ-${user.name}`);
     },
     super(d) {
@@ -687,13 +696,13 @@ module.exports = function createControl(ctx) {
     socket.on('disconnect', () => stopWatch(socket));
     socket.on('logout', () => { tokens.delete(socket.data.token); socket.disconnect(true); });
   });
-  const ticker = setInterval(() => { for (const u of users.values()) if (u.sockets.size) note(u); aim(); if (site.sockets.size) site.emit('state', state()); }, 1000);
+  const ticker = setInterval(() => { for (const u of users.values()) if (u.sockets.size) note(u); showBadges(); aim(); if (site.sockets.size) site.emit('state', state()); }, 1000);
   ticker.unref();
 
   return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing, mayWear, mayOwn: named, renamed, reserved, isSuper, away };
 };
 
-const ACTION_NAMES = { kick: 'הוצאה מהמשחק', message: 'הודעה אישית', heal: 'ריפוי', kill: 'הדחה', freeze: 'הקפאה', god: 'חסינות', hide: 'היעלמות', fly: 'תעופה', size: 'שינוי גודל', launch: 'שיגור לשמיים', dance: 'ריקוד', gear: 'ציוד מלא', goto: 'קפיצה אל שחקן', bring: 'הבאת שחקן' };
+const ACTION_NAMES = { kick: 'הוצאה מהמשחק', message: 'הודעה אישית', heal: 'ריפוי', kill: 'הדחה', freeze: 'הקפאה', god: 'חסינות', hide: 'היעלמות', fly: 'תעופה', size: 'שינוי גודל', strength: 'שינוי כוח', launch: 'שיגור לשמיים', dance: 'ריקוד', gear: 'ציוד מלא', goto: 'קפיצה אל שחקן', bring: 'הבאת שחקן' };
 const ROOM_NAMES = { loot: 'מטר ציוד', bots: 'חיסול הבוטים', fireworks: 'זיקוקים', dance: 'כולם רוקדים', launch: 'שיגור כולם', heal: 'ריפוי כולם', message: 'הודעה למשחק', end: 'סיום משחק' };
 module.exports.keyOf = keyOf;
 module.exports.cleanSettings = cleanSettings;

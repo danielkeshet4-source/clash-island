@@ -36,9 +36,9 @@ body.play #partyChatOpen{display:block}
   const friends = new Map();
   let sock = null;
 
-  function line(name, text) {
+  function line(name, text, id) {
     const p = document.createElement('p'), b = document.createElement('b');
-    b.textContent = name; p.append(b, document.createTextNode(text)); p.className = 'fresh';
+    b.textContent = name; if (id) BADGE.put(b, id); p.append(b, document.createTextNode(text)); p.className = 'fresh';
     log.append(p);
     while (log.children.length > 6) log.firstChild.remove();
     setTimeout(() => p.classList.remove('fresh'), 7000);
@@ -101,8 +101,8 @@ body.play #partyChatOpen{display:block}
       if (!f) {
         f = { mesh: bunnyPlayer(), dance: '', until: 0, name: m.name };
         f.mesh.userData.lobbyGuest = true;
-        friends.set(m.id, f); scene.add(f.mesh);
-        if (!before.has(m.name)) line(m.name, 'joined the group');
+        friends.set(m.id, f); scene.add(f.mesh); BADGE.body(f.mesh, m.id);
+        if (!before.has(m.name)) line(m.name, 'joined the group', m.id);
       }
       f.name = m.name;
       const look = JSON.stringify([m.appearance, m.name]);
@@ -114,7 +114,7 @@ body.play #partyChatOpen{display:block}
   window.icParty = {
     attach(socket) {
       sock = socket;
-      sock.on('partyChat', d => line(d.name, d.text));
+      sock.on('partyChat', d => line(d.name, d.text, d.id));
       sock.on('partyEmote', d => {
         const f = friends.get(d.id);
         if (f) { f.dance = d.dance; f.until = performance.now() + 14000; f.mesh.userData.danceId = ''; }

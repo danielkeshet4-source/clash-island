@@ -129,3 +129,36 @@ test('playing as a player shows their own screen, works while their tab is in th
     assert.deepEqual(s.errors, []);
   } finally { await s.end(); }
 });
+
+test('/strength changes how hard an admin hits, for themselves or for another player', async () => {
+  const s = await setup(3201, ['BossMan', 'GuyMan']);
+  try {
+    const boss = s.pages.BossMan, guy = s.pages.GuyMan; for (const p of [boss, guy]) await s.play(p, 6); for (const p of [boss, guy]) await p.waitForFunction(() => mode === 'play'); await boss.waitForFunction(() => $('partyChat').classList.contains('cmd')); await boss.waitForTimeout(1500);
+    await boss.evaluate(() => { window.took = []; testSock.on('botHealthUpdate', d => took.push(d)); window.shown = []; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => n.classList && n.classList.contains('dn') && shown.push(n.textContent)))).observe(document.body, { childList: true, subtree: true }); });
+    const list = await s.act(boss, { action: 'roster' }); for (const b of list.bots) await s.act(boss, { action: 'freeze', bot: b.id }); const uid = list.players.find(p => p.name === 'GuyMan').uid;
+    // The game's own hit, on a bot of the other team: the server's number and the number on the screen are both stronger.
+    const hit = async () => { await boss.waitForTimeout(500); return boss.evaluate(async () => { const b = bots.find(b => !b.dead && Number(b.team) !== Number(window.icNetTeam)); testSock.emit('ctl:act', { action: 'heal', bot: b.id }, () => {}); await new Promise(r => setTimeout(r, 400)); took.length = shown.length = 0; wi = 1; sid[1] = 1; own[1] = 1; hitObj(b, b.m.position.clone(), 10, false); await new Promise(r => setTimeout(r, 700)); const mine = took.find(d => d.by === testSock.id); return [mine && mine.damage, shown[0]]; }); };
+    assert.deepEqual(await hit(), [10, '10']);
+    await s.command(boss, '/strength 5'); await boss.waitForTimeout(700); assert.deepEqual(await hit(), [50, '50']);
+    await s.command(boss, '/power 1'); await boss.waitForTimeout(700); assert.deepEqual(await hit(), [10, '10']);
+    // Out of range is held to the limit, and nonsense is refused.
+    assert.equal((await s.act(boss, { action: 'strength', value: 999 })).fx.power, 20); assert.ok((await s.act(boss, { action: 'strength', value: 'x' })).error); await s.act(boss, { action: 'strength', value: 1 });
+    await s.command(boss, '/strength 3 guy'); await boss.waitForTimeout(700); assert.equal((await s.act(boss, { action: 'strength', uid, value: 3 })).fx.power, 3); assert.deepEqual(await hit(), [10, '10']);
+    // A player without the admin panel cannot do it.
+    assert.ok((await s.act(guy, { action: 'strength', value: 9 })).error);
+    assert.deepEqual(s.errors, []);
+  } finally { await s.end(); }
+});
+
+test('a gold check stands by the name of a super admin everywhere, and nowhere by an ordinary player', async () => {
+  const s = await setup(3203, ['BossMan', 'GuyMan']);
+  try {
+    const boss = s.pages.BossMan, guy = s.pages.GuyMan;
+    await boss.waitForFunction(() => document.querySelector('#pname .icCheck')?.dataset.v === '2'); assert.equal(await guy.locator('#pname .icCheck').count(), 0); await boss.waitForFunction(() => meG.userData.nameBadge === 2);
+    if (SHOTS) await boss.screenshot({ path: SHOTS + '/badge-lobby.png' });
+    for (const p of [boss, guy]) await s.play(p, 6); for (const p of [boss, guy]) await p.waitForFunction(() => mode === 'play' && icNetOthers.size);
+    await guy.waitForFunction(() => [...icNetOthers.values()][0].mesh.userData.nameBadge === 2); assert.equal(await boss.evaluate(() => [...icNetOthers.values()][0].mesh.userData.nameBadge || 0), 0);
+    if (SHOTS) { await guy.evaluate(() => { const q = [...icNetOthers.values()][0].mesh.position; me.set(q.x + 2.5, q.y, q.z + (q.z < 0 ? 3 : -3)); yaw = Math.atan2(-(q.x - me.x), -(q.z - me.z)); pitch = .1; }); await guy.waitForTimeout(1500); await guy.screenshot({ path: SHOTS + '/badge-tag.png' }); await guy.evaluate(() => { const id = [...icNetOthers.keys()][0]; BADGE.set({ ids: { [id]: 1 }, names: {} }); }); await guy.waitForTimeout(1200); await guy.screenshot({ path: SHOTS + '/badge-blue.png' }); }
+    assert.deepEqual(s.errors, []);
+  } finally { await s.end(); }
+});

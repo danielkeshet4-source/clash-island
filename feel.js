@@ -106,17 +106,17 @@
     const known = names.get(id) || bots.find(b => b.id === id);
     return (known && known.name) || (id === 'WAVE' ? T('הגל', 'The wave') : id === 'ADMIN' ? T('אדמין', 'Admin') : T('בוט', 'Bot'));
   };
-  function report(by, victim, mine) {
+  function report(by, victim, mine, byId, id) {
     const p = el('p', mine ? 'me' : ''); p.dir = he() ? 'rtl' : 'ltr';
-    if (by) p.append(el('b', '', by), document.createTextNode(T(' הדיח את ', ' eliminated '))); else p.append(document.createTextNode(T('הודח: ', 'Out: ')));
-    p.append(el('u', '', victim)); feed.append(p);
+    if (by) p.append(BADGE.put(el('b', '', by), byId), document.createTextNode(T(' הדיח את ', ' eliminated '))); else p.append(document.createTextNode(T('הודח: ', 'Out: ')));
+    p.append(BADGE.put(el('u', '', victim), id)); feed.append(p);
     while (feed.children.length > 5) feed.firstChild.remove();
     setTimeout(() => p.remove(), 6000);
   }
   function announce(text) { big.textContent = text; big.classList.remove('on'); void big.offsetWidth; big.classList.add('on'); }
   function eliminated(d) {
     const self = window.icNetId ? icNetId() : '', victim = nameOf(d.id);
-    report(nameOf(d.by), victim, d.by === self || d.id === self);
+    report(nameOf(d.by), victim, d.by === self || d.id === self, d.by, d.id);
     if (d.by === self && d.id !== self) { SOUND.out(); announce(T('הדחת את ', 'ELIMINATED ') + victim); }
     const gone = names.get(d.id); if (gone) gone.hp = 0;
   }
@@ -156,7 +156,7 @@
     let n = plates.get(id);
     if (!n) { n = el('div', 'feelName'); n.words = el('span'); n.far = el('small'); n.arrow = el('i'); n.append(n.words, n.arrow); plates.set(id, n); marks.append(n); }
     const far = Math.round(Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z)) + 'm', text = name + '|' + far + (foe || '');
-    if (n.text !== text) { n.text = text; n.words.textContent = name; n.far.textContent = far; n.words.append(n.far); n.className = 'feelName' + (foe ? ' ' + foe : ''); }
+    if (n.text !== text) { n.text = text; n.words.textContent = name; n.far.textContent = far; BADGE.put(n.words, id === 'ME' ? 'me' : id); n.words.append(n.far); n.className = 'feelName' + (foe ? ' ' + foe : ''); }
     point.set(at.x, at.y + 3.4, at.z); eye.copy(point).applyMatrix4(cam.matrixWorldInverse); const behind = eye.z > -.1;
     point.project(cam); let x = behind ? -point.x : point.x, y = behind ? -point.y : point.y;
     const wide = Math.min(.9, (n.offsetWidth / 2 + 10) / (innerWidth / 2)), top = 1 - 170 / innerHeight, low = -1 + 230 / innerHeight, out = behind || Math.abs(x) > 1 - wide || y > top || y < low;

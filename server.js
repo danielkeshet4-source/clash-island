@@ -988,7 +988,7 @@ io.on('connection', socket => {
     shot.hitTargets.add(target.id);
     attacker.lastHit = t;
     const raw = Number(data.damage);
-    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(100, raw)) * rules().playerDamage : rules().playerDamage;
+    const damage = (Number.isFinite(raw) ? Math.max(1, Math.min(100, raw)) : 1) * rules().playerDamage * (attacker.power || 1);
     if ((target.god || drivenBot(room, target) || isAway(target)) && !breaksGod(attacker.id) || damage <= 0) return;
     target.hp = Math.max(0, target.hp - damage);
     io.to(target.id).emit('playerDamaged', { id: target.id, hp: target.hp, damage, from: attacker.name });
@@ -1077,7 +1077,7 @@ io.on('connection', socket => {
     const caps = { 1: 34, 2: 24, 3: 20, 4: 90, 5: 22, 6: 62, 7: 14 };
     const raw = Number(data && data.damage);
     const cap = melee ? 35 : caps[weaponId];
-    const damage = Number.isFinite(raw) ? Math.max(1, Math.min(cap, raw)) : (melee ? 25 : 1);
+    const damage = (Number.isFinite(raw) ? Math.max(1, Math.min(cap, raw)) : (melee ? 25 : 1)) * (player.power || 1); // power: /strength
     // Bot movement is simulated on clients, so use the confirmed hit location for its loot drop.
     const mapBound = room.duel ? 36 : 2250;
     const hitX = Number(data && data.x), hitY = Number(data && data.y), hitZ = Number(data && data.z);

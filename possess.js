@@ -31,7 +31,7 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
   // Your own body stays in the world while you are a bot. For another player it stands there anyway: their page draws you.
   let stand = null;
   function leaveBody(at) {
-    stand = bunnyPlayer(); setAvatarSkin(stand, skin); setAvatarNameTag(stand, (users()[acct] || {}).name || 'PLAYER'); stand.position.set(at.x, at.y, at.z); stand.rotation.y = at.yaw; stand.visible = true;
+    stand = bunnyPlayer(); setAvatarSkin(stand, skin); setAvatarNameTag(stand, (users()[acct] || {}).name || 'PLAYER'); stand.position.set(at.x, at.y, at.z); stand.rotation.y = at.yaw; stand.visible = true; BADGE.body(stand, 'me');
     stand.userData.weapon = Number(sid[wi]); scene.add(stand); T.push(stand);
   }
   function takeBody() { if (!stand) return; scene.remove(stand); AVATARS.delete(stand); const i = T.indexOf(stand); if (i >= 0) T.splice(i, 1); stand = null; }
@@ -207,9 +207,9 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
   const CMD = {
     help: ['', 0, 'כל הפקודות', 'All commands'], tp: ['n', 0, 'להשתגר למישהו', 'Teleport to somebody'], bring: ['n', 0, 'להביא אליך', 'Bring to you'], control: ['n', 1, 'לשלוט במישהו', 'Play as somebody'], release: ['', 0, 'לחזור לגוף שלך', 'Back to your body'],
     kill: ['n', 0, 'להדיח', 'Eliminate'], heal: ['o', 0, 'לרפא', 'Heal'], freeze: ['n', 0, 'להקפיא או להפשיר', 'Freeze or unfreeze'], god: ['o', 0, 'חסינות', 'God mode'], hide: ['o', 0, 'בלתי נראה', 'Invisible'], fly: ['o', 0, 'תעופה', 'Fly'],
-    launch: ['n', 0, 'לשגר לשמיים', 'Launch'], dance: ['n', 0, 'להרקיד', 'Make dance'], size: ['o', 0, 'גודל, למשל /size 2', 'Size, like /size 2'], gear: ['o', 0, 'ציוד מלא', 'Full gear'], kick: ['n', 0, 'להוציא מהמשחק', 'Kick'], say: ['', 0, 'הודעה לכל המשחק', 'Message to everyone']
+    launch: ['n', 0, 'לשגר לשמיים', 'Launch'], dance: ['n', 0, 'להרקיד', 'Make dance'], size: ['o', 0, 'גודל, למשל /size 2', 'Size, like /size 2'], strength: ['o', 0, 'כמה חזק פוגעים, למשל /strength 5', 'How hard you hit, like /strength 5'], gear: ['o', 0, 'ציוד מלא', 'Full gear'], kick: ['n', 0, 'להוציא מהמשחק', 'Kick'], say: ['', 0, 'הודעה לכל המשחק', 'Message to everyone']
   };
-  const ALSO = { take: 'control', play: 'control', back: 'release', teleport: 'tp', goto: 'tp', invisible: 'hide', vanish: 'hide' };
+  const ALSO = { take: 'control', play: 'control', back: 'release', teleport: 'tp', goto: 'tp', invisible: 'hide', vanish: 'hide', power: 'strength', str: 'strength', damage: 'strength', 'כוח': 'strength', 'חוזק': 'strength' };
   // Typed with a Hebrew keyboard: the same keys, as English letters.
   const HEB = Object.fromEntries([...'שנבגקכעיןחלךצמםפ/רדאוה\'סטז'].map((c, i) => [c, 'abcdefghijklmnopqrstuvwxyz'[i]]));
   const plain = s => [...s].map(c => HEB[c] || c).join('').toLowerCase();
@@ -232,10 +232,10 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
     if (!CMD[k]) return out(L('אין פקודה כזאת. כתוב /help', 'No such command. Try /help'));
     if (!mayUse(k)) return out(L('הפקודה הזאת רק לסופר אדמין.', 'That command is for super admins.'));
     if (k === 'release') { if (body || far) release(); else out(L('אתה כבר בגוף שלך.', 'You are already in your own body.')); return; }
-    const say = r => out(r && r.ok ? '✓ /' + k : (r && r.error) || L('אין תשובה מהשרת.', 'No answer from the server.'));
+    const say = r => out(r && r.ok ? '✓ /' + k + (k === 'strength' && r.fx ? L(': הפגיעות חזקות פי ', ': hits are times ') + r.fx.power : '') : (r && r.error) || L('אין תשובה מהשרת.', 'No answer from the server.'));
     if (k === 'say') return words.length ? say(await send('message', { scope: 'room', value: words.join(' ') })) : out(L('כתוב מה להגיד.', 'Write what to say.'));
     if (k === 'tp' && words.length === 2 && words.every(w => Number.isFinite(Number(w)))) { const warp = POSSESS.warp; if (warp) warp(cl(Number(words[0]), -2000, 2000), cl(Number(words[1]), -2000, 2000)); return out('✓ /tp'); }
-    let value; if (k === 'size') { const i = words.findIndex(w => Number.isFinite(Number(w))); if (i < 0) return out(L('כתוב גודל, למשל /size 2', 'Write a size, like /size 2')); value = Number(words.splice(i, 1)[0]); }
+    let value; if (k === 'size' || k === 'strength') { const i = words.findIndex(w => Number.isFinite(Number(w))); if (i < 0) return out(k === 'size' ? L('כתוב גודל, למשל /size 2', 'Write a size, like /size 2') : L('כתוב כמה חזק, מ-0.1 עד 20. למשל /strength 5. רגיל זה 1.', 'Write how strong, 0.1 to 20, like /strength 5. Normal is 1.')); value = Number(words.splice(i, 1)[0]); }
     // "/tp Dana me" brings Dana here.
     let action = { tp: 'goto' }[k] || k; if (k === 'tp' && words.length > 1 && ['me', 'אני'].includes(words[words.length - 1].toLowerCase())) { words.pop(); action = 'bring'; }
     const who = words.join(' '), whole = plain(who);
@@ -250,6 +250,7 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
     if (!list.length) return out(L('לא מצאתי במשחק את ', 'Nobody here is called ') + who);
     if (list.length > 1 && list[0].name.toLowerCase() !== who.toLowerCase()) return out(L('יש כמה כאלה: ', 'More than one: ') + list.slice(0, 5).map(p => p.name).join(', '));
     const t = list[0]; if (k === 'control') { const bad = await control(t); return out(bad || '✓ ' + t.name); }
+    if (t.bot && k === 'strength') return out(L('את זה אפשר רק על שחקנים.', 'That works on players only.'));
     say(await send(action, { ...(t.bot ? { bot: t.bot } : { uid: t.uid }), value }));
   }
   // What can come next, to press or to finish with Tab.
@@ -258,6 +259,7 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
     if (bits.length < 2) { const q = bits[0].toLowerCase(), p = plain(bits[0]); return Object.keys(CMD).filter(k => mayUse(k) && (k.startsWith(q) || k.startsWith(p))).map(k => ({ label: '/' + k + ' · ' + (he() ? CMD[k][2] : CMD[k][3]), text: '/' + k + (CMD[k][0] || k === 'say' ? ' ' : ''), run: !CMD[k][0] && k !== 'say' })); }
     const k = nameOf(bits[0]); if (!CMD[k] || !CMD[k][0]) return [];
     crowd(false); const q = bits[bits.length - 1], lead = '/' + [k, ...bits.slice(1, -1)].join(' '); if (k === 'size' && bits.length === 2) return [.4, 1, 2, 4].map(n => ({ label: String(n), text: '/size ' + n, run: false }));
+    if (k === 'strength' && bits.length === 2) return [1, 2, 5, 10, 20].map(n => ({ label: '×' + n, text: '/strength ' + n, run: false }));
     return (q ? find(q) : people).slice(0, 12).map(p => ({ label: p.name + (p.bot ? L(' (בוט)', ' (bot)') : ''), text: lead + ' ' + p.name, run: true }));
   }
   return { attach, control, release, step, run, hints, isCommand, crowd, setup(r, s) { rights = r; send = s; }, aim, get bodyAt() { return stand ? stand.position : far && far.at ? far.spot : null; }, get from() { const h = far && far.view && far.view.hud; return h && h.cam ? { x: h.cam[0], y: h.cam[1] - 1.6, z: h.cam[2] } : null; }, get active() { return !!(body || far); }, get viewing() { return !!(far && far.at); }, warp: null, moved: null, get remote() { return !!far; } };
