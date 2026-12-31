@@ -652,7 +652,7 @@ body{color:#fff}
  <p id="shopHow">Earn Pearls by playing: 100 per win, 25 per elimination, plus Island Pass rewards. Pearls cannot be bought with real money.</p><div class="locker-section"><div class="locker-section-title"><div><b>DANCES</b><small>Buy once, keep forever</small></div></div><div class="row" id="shopDances"></div></div>
  <p id="shopMessage" style="color:#ffd23f;font-weight:800"></p>
 </aside>
-<div class="me"><span><span id="pname">PLAYER</span><button type="button" id="acOpen" aria-haspopup="dialog"></button><br><small id="pstat">Solo</small></span><button id="emo">EMOTE</button><button id="lgo" class="me2">LOG OUT</button></div>
+<div class="me"><span><span id="pname" data-bid="me">PLAYER</span><button type="button" id="acOpen" aria-haspopup="dialog"></button><br><small id="pstat">Solo</small></span><button id="emo">EMOTE</button><button id="lgo" class="me2">LOG OUT</button></div>
 <div class="mode"><small>GAME MODE (CLICK TO CHANGE)</small><b id="mdn">SOLO</b><small id="mdd">12 players, one winner</small></div>
 <button id="chooseMode" type="button" aria-haspopup="true" aria-expanded="false">CHOOSE MODE</button>
 <button id="partyBtn" type="button" aria-haspopup="dialog" aria-controls="partyPanel">PARTY</button>
@@ -1641,14 +1641,17 @@ function setAvatarNameTag(g,name){
     tag=new THREE.Sprite(material);tag.position.set(0,3.62,0);tag.scale.set(2.5,.625,1);tag.renderOrder=5;tag.raycast=()=>{};
     g.add(tag);g.userData.nameTag=tag;g.userData.nameCanvas=canvas;
   }
-  if(g.userData.nameText===text)return;
+  const badge=Number(g.userData.badge)||0; // 1 admin, 2 super admin (badge.js)
+  if(g.userData.nameText===text&&g.userData.nameBadge===badge)return;
   const canvas=g.userData.nameCanvas,ctx=canvas.getContext('2d');
   ctx.clearRect(0,0,canvas.width,canvas.height);
   const x=18,y=18,w=476,h=92,r=28;
   ctx.fillStyle='rgba(7,13,27,0.82)';ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill();
   ctx.strokeStyle='rgba(255,255,255,0.72)';ctx.lineWidth=5;ctx.stroke();
-  ctx.font='900 49px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.9)';ctx.lineWidth=7;ctx.strokeText(text.toUpperCase(),256,65,440);ctx.fillStyle='#ffffff';ctx.fillText(text.toUpperCase(),256,65,440);
-  tag.material.map.needsUpdate=true;g.userData.nameText=text;
+  ctx.font='900 49px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.9)';ctx.lineWidth=7;const room=badge?378:440,wide=Math.min(room,ctx.measureText(text.toUpperCase()).width),at=badge?256-32:256;
+  ctx.strokeText(text.toUpperCase(),at,65,room);ctx.fillStyle='#ffffff';ctx.fillText(text.toUpperCase(),at,65,room);
+  if(badge){const bx=at+wide/2+36;ctx.beginPath();ctx.arc(bx,63,24,0,7);ctx.fillStyle=badge===2?'#ee9a00':'#0060e6';ctx.fill();ctx.strokeStyle=badge===2?'#3a2500':'#ffffff';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(bx-11,64);ctx.lineTo(bx-3,72);ctx.lineTo(bx+12,55);ctx.stroke()}
+  tag.material.map.needsUpdate=true;g.userData.nameText=text;g.userData.nameBadge=badge;
 }
 
 function setAvatarSkin(g,id){
@@ -3328,7 +3331,7 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     $n('partyMembers').innerHTML='';
     for(const m of partyMembers){
       const row=document.createElement('div');row.className='partyMember';
-      const n=document.createElement('span');n.textContent=m.name+(m.id===sock.id?' (YOU)':m.away?' (RECONNECTING…)':'');
+      const n=document.createElement('span');n.textContent=m.name+(m.id===sock.id?' (YOU)':m.away?' (RECONNECTING…)':'');if(window.BADGE)BADGE.put(n,m.id);
       const role=document.createElement('b');role.textContent=m.id===d.hostId?'LEADER':'READY';
       row.append(n,role);$n('partyMembers').append(row);
     }
@@ -3726,6 +3729,7 @@ $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()}
 
 </script>
 <!-- party.js goes first: control.js opens the connection, and the group chat listens on it. -->
+<script src="/badge.js"></script>
 <script src="/party.js"></script>
 <script src="/possess.js"></script>
 <script src="/control.js"></script>

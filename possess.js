@@ -31,7 +31,7 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
   // Your own body stays in the world while you are a bot. For another player it stands there anyway: their page draws you.
   let stand = null;
   function leaveBody(at) {
-    stand = bunnyPlayer(); setAvatarSkin(stand, skin); setAvatarNameTag(stand, (users()[acct] || {}).name || 'PLAYER'); stand.position.set(at.x, at.y, at.z); stand.rotation.y = at.yaw; stand.visible = true;
+    stand = bunnyPlayer(); setAvatarSkin(stand, skin); setAvatarNameTag(stand, (users()[acct] || {}).name || 'PLAYER'); stand.position.set(at.x, at.y, at.z); stand.rotation.y = at.yaw; stand.visible = true; BADGE.body(stand, 'me');
     stand.userData.weapon = Number(sid[wi]); scene.add(stand); T.push(stand);
   }
   function takeBody() { if (!stand) return; scene.remove(stand); AVATARS.delete(stand); const i = T.indexOf(stand); if (i >= 0) T.splice(i, 1); stand = null; }

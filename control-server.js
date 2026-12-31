@@ -92,6 +92,14 @@ module.exports = function createControl(ctx) {
   const isSuper = socket => { const u = socket && users.get(socket.data.userId); return !!u && u.admin && u.super && !isBanned(u) && trusts(u, socket); };
   const publicSettings = () => settings;
   const you = (user, socket) => ({ admin: !!user.admin && trusts(user, socket), super: isSuper(socket), banned: isBanned(user), bannedUntil: user.bannedUntil, banText: user.banText });
+  // Who has a check next to the name: 1 admin, 2 super admin. By connection, so somebody who only typed the name gets none.
+  // The names are for the friends list, where every name is a real account.
+  const badges = { now: { ids: {}, names: {} }, key: '' };
+  function showBadges() {
+    const now = { ids: {}, names: {} };
+    for (const u of users.values()) if (u.admin && !isBanned(u)) { const v = u.super ? 2 : 1; now.names[u.key] = v; for (const s of socketsOf(u)) if (trusts(u, s)) now.ids[s.id] = v; }
+    const key = JSON.stringify(now); if (key === badges.key) return; badges.key = key; badges.now = now; io.emit('ctl:badges', now);
+  }
   const tellYou = user => socketsOf(user).forEach(s => s.emit('ctl:you', you(user, s)));
 
   // ---- one player, many devices ----
@@ -304,7 +312,7 @@ module.exports = function createControl(ctx) {
   // ---- players ----
   io.on('connection', socket => {
     socket.data.userId = null;
-    socket.emit('ctl:settings', publicSettings());
+    socket.emit('ctl:settings', publicSettings()); socket.emit('ctl:badges', badges.now);
     socket.use((packet, next) => {
       const name = packet[0];
       if (['quickMatch', 'createRoom', 'joinRoom', 'startMatch', 'createParty', 'joinParty'].includes(name)) {
@@ -688,7 +696,7 @@ module.exports = function createControl(ctx) {
     socket.on('disconnect', () => stopWatch(socket));
     socket.on('logout', () => { tokens.delete(socket.data.token); socket.disconnect(true); });
   });
-  const ticker = setInterval(() => { for (const u of users.values()) if (u.sockets.size) note(u); aim(); if (site.sockets.size) site.emit('state', state()); }, 1000);
+  const ticker = setInterval(() => { for (const u of users.values()) if (u.sockets.size) note(u); showBadges(); aim(); if (site.sockets.size) site.emit('state', state()); }, 1000);
   ticker.unref();
 
   return { get settings() { return settings; }, cleanSettings, enabled, ready, saved: () => writing, mayWear, mayOwn: named, renamed, reserved, isSuper, away };

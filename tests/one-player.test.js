@@ -7,14 +7,14 @@ function start(db, accounts = []) {
   const emitter = () => { const h = {}; return { h, on(n, f) { const was = h[n]; h[n] = was ? (...a) => { was(...a); f(...a); } : f; return this; } }; };
   let gate, connect; const sockets = new Map(), rooms = new Map(), sites = new Map();
   const site = { ...emitter(), use(f) { gate = f; }, emit() {}, sockets: sites };
-  const io = { of: () => site, on: (n, f) => { connect = f; }, emit() {}, to: to => ({ emit: (n, d) => { for (const s of sockets.values()) if (s.id === to || s.data.roomCode === to) s.emit(n, d); } }), sockets: { sockets } };
+  const io = { of: () => site, on: (n, f) => { connect = f; }, emit(n, d) { io[n] = d; }, to: to => ({ emit: (n, d) => { for (const s of sockets.values()) if (s.id === to || s.data.roomCode === to) s.emit(n, d); } }), sockets: { sockets } };
   const control = createControl({ io, rooms, queues: new Map(), MODE_CONFIG: {}, ownerKey: createControl.keyOf(PASSWORD), safeName: n => String(n), cancelQueue() {}, leaveParty() {}, leaveRoom() {}, listAccounts: async () => ({ list: accounts }), loadState: async () => db.value, saveState: async v => { db.value = v; } });
   const player = (id, device, name, account, profile = {}) => {
     const got = [], s = { ...emitter(), id, data: {}, use() {}, handshake: { headers: { 'user-agent': device === PHONE ? 'iPhone' : 'Windows' } }, emit: (n, d) => got.push([n, d]), got, all: n => got.filter(e => e[0] === n).map(e => e[1]), last: n => got.filter(e => e[0] === n).pop()?.[1] };
     sockets.set(id, s); connect(s); if (account) s.data.socialKey = account; s.h.hello({ device, name, profile }); return s;
   };
   const owner = async () => { const got = [], s = { ...emitter(), got, data: {}, handshake: { auth: { password: PASSWORD }, headers: {}, address: '1.1.1.1' }, emit(n, d) { got.push([n, d]); if (n === 'state') s.state = d; }, all: n => got.filter(e => e[0] === n).map(e => e[1]), disconnect() {} }; await new Promise((ok, no) => gate(s, e => e ? no(e) : ok())); sites.set(got, s); site.h.connection(s); s.ask = (n, d) => new Promise(ok => s.h[n](d, ok)); return s; };
-  return { control, player, owner, rooms, sockets };
+  return { control, player, owner, rooms, sockets, io };
 }
 const into = (one, ...list) => { one.rooms.set('R', { code: 'R', mode: 0, started: true, bots: [], players: new Map(list.map(s => [s.id, { id: s.id, name: 'x', hp: 100 }])) }); for (const s of list) s.data.roomCode = 'R'; };
 
@@ -96,4 +96,12 @@ test('super admin: only an admin can be one, other panels do nothing to them, an
   assert.equal(two.player('s9', OTHER, 'Boss').last('ctl:you').super, false); // only typed the name
   await o.ask('do', { do: 'admin', uid: id('Boss'), value: false }); assert.equal(boss.last('ctl:you').super, false);
   await o.ask('do', { do: 'admin', uid: id('Boss'), value: true }); assert.equal(boss.last('ctl:you').super, false);
+});
+
+test('the check by the name: blue for an admin, gold for a super admin, none for a copied name', async () => {
+  const one = start({ value: null }); await one.control.ready; const p = one.player('s1', PC, 'Dana', 'dana'), fake = one.player('s2', OTHER, 'Dana'), o = await one.owner(), uid = o.state.users[0].id, now = async () => { await new Promise(r => setTimeout(r, 1100)); return one.io['ctl:badges']; };
+  assert.equal(fake.data.userId, p.data.userId);
+  await o.ask('do', { do: 'admin', uid, value: true }); assert.deepEqual(await now(), { ids: { s1: 1 }, names: { dana: 1 } });
+  await o.ask('do', { do: 'super', uid, value: true }); assert.deepEqual(await now(), { ids: { s1: 2 }, names: { dana: 2 } });
+  await o.ask('do', { do: 'admin', uid, value: false }); assert.deepEqual(await now(), { ids: {}, names: {} });
 });

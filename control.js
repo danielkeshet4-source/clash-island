@@ -487,7 +487,7 @@
   }
   window.icControl = s => {
     if (sock) return; sock = s;
-    s.on('connect', () => hello(true));
+    s.on('connect', () => hello(true)); s.on('ctl:badges', BADGE.set);
     s.on('build', id => { if (!pageBuild) pageBuild = id; else if (id !== pageBuild) stale = true; });
     s.on('ctl:settings', d => { for (const k of Object.keys(rules)) if (d && typeof d[k] === typeof rules[k]) rules[k] = d[k]; sky.className = rules.sky; if (!rules.flyAll) freeFly = false; paint(); });
     s.on('ctl:you', d => { const was = admin, wasSuper = superAdmin; admin = !!(d && d.admin); superAdmin = admin && !!d.super; window.icSeeHidden = superAdmin;

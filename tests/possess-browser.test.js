@@ -149,3 +149,16 @@ test('/strength changes how hard an admin hits, for themselves or for another pl
     assert.deepEqual(s.errors, []);
   } finally { await s.end(); }
 });
+
+test('a gold check stands by the name of a super admin everywhere, and nowhere by an ordinary player', async () => {
+  const s = await setup(3203, ['BossMan', 'GuyMan']);
+  try {
+    const boss = s.pages.BossMan, guy = s.pages.GuyMan;
+    await boss.waitForFunction(() => document.querySelector('#pname .icCheck')?.dataset.v === '2'); assert.equal(await guy.locator('#pname .icCheck').count(), 0); await boss.waitForFunction(() => meG.userData.nameBadge === 2);
+    if (SHOTS) await boss.screenshot({ path: SHOTS + '/badge-lobby.png' });
+    for (const p of [boss, guy]) await s.play(p, 6); for (const p of [boss, guy]) await p.waitForFunction(() => mode === 'play' && icNetOthers.size);
+    await guy.waitForFunction(() => [...icNetOthers.values()][0].mesh.userData.nameBadge === 2); assert.equal(await boss.evaluate(() => [...icNetOthers.values()][0].mesh.userData.nameBadge || 0), 0);
+    if (SHOTS) { await guy.evaluate(() => { const q = [...icNetOthers.values()][0].mesh.position; me.set(q.x + 2.5, q.y, q.z + (q.z < 0 ? 3 : -3)); yaw = Math.atan2(-(q.x - me.x), -(q.z - me.z)); pitch = .1; }); await guy.waitForTimeout(1500); await guy.screenshot({ path: SHOTS + '/badge-tag.png' }); await guy.evaluate(() => { const id = [...icNetOthers.keys()][0]; BADGE.set({ ids: { [id]: 1 }, names: {} }); }); await guy.waitForTimeout(1200); await guy.screenshot({ path: SHOTS + '/badge-blue.png' }); }
+    assert.deepEqual(s.errors, []);
+  } finally { await s.end(); }
+});

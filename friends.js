@@ -177,7 +177,7 @@
   function row(box, name, note, status) {
     const r = el('div', 'frRow'), face = el('div', 'frFace', [...name][0].toUpperCase()), who = el('div', 'frWho'), acts = el('div', 'frActs');
     face.style.background = colour(name); if (status) face.append(el('i', status));
-    who.append(el('b', '', name)); if (note) who.append(el('small', '', note)); r.append(face, who, acts); box.append(r);
+    who.append(BADGE.putName(el('b', '', name), name)); if (note) who.append(el('small', '', note)); r.append(face, who, acts); box.append(r);
     return acts;
   }
   const STATUS = { online: ['מחובר', 'Online'], party: ['בקבוצה', 'In a group'], match: ['באמצע משחק', 'In a match'], offline: ['לא מחובר', 'Offline'] };
