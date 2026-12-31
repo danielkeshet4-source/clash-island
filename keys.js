@@ -10,7 +10,7 @@
     ['fire', 'Mouse0', 'Fire / build', 'ירי / בנייה'], ['aim', 'Mouse2', 'Aim', 'כיוון'], ['reload', 'KeyR', 'Reload / fill up', 'טעינה / תדלוק'], ['drop', 'KeyF', 'Drop weapon', 'זריקת נשק'],
     ['slot1', 'Digit1', 'Slot 1', 'משבצת 1'], ['slot2', 'Digit2', 'Slot 2', 'משבצת 2'], ['slot3', 'Digit3', 'Slot 3', 'משבצת 3'], ['slot4', 'Digit4', 'Slot 4', 'משבצת 4'], ['slot5', 'Digit5', 'Slot 5', 'משבצת 5'],
     ['world', 'ACTIONS', 'פעולות'],
-    ['use', 'KeyE', 'Use: door, chest, car', 'שימוש: דלת, תיבה, רכב'], ['bag', 'Tab', 'Backpack', 'תיק'], ['map', 'KeyM', 'Map', 'מפה'], ['view', 'KeyT', '1st / 3rd person', 'גוף ראשון / שלישי'],
+    ['use', 'KeyE', 'Use: door, chest, car', 'שימוש: דלת, תיבה, רכב'], ['bag', 'Tab', 'Backpack', 'תיק'], ['map', 'KeyM', 'Map', 'מפה'], ['view', 'KeyT', '1st / 3rd person', 'גוף ראשון / שלישי'], ['camera', 'F5', 'See yourself: behind / front', 'לראות את עצמך: מאחור / מלפנים'],
     ['dance', 'KeyN', 'Dance', 'ריקוד'], ['gift', 'KeyJ', 'Gift to a friend', 'מתנה לחבר'], ['ping', 'KeyY', 'Mark for team', 'סימון לקבוצה'], ['chat', 'Enter', 'Group chat', 'צ׳אט קבוצה'],
     ['build', 'BUILDING', 'בנייה'],
     ['buildMode', 'KeyQ', 'Build mode', 'מצב בנייה'], ['wall', 'KeyZ', 'Wall', 'קיר'], ['floor', 'KeyX', 'Floor', 'רצפה'], ['stairs', 'KeyC', 'Stairs', 'מדרגות'], ['roof', 'KeyV', 'Roof', 'גג'], ['material', 'KeyG', 'Material', 'חומר']
@@ -139,7 +139,7 @@
     const node = document.getElementById(id);
     if (node) new MutationObserver(() => rewrite(node)).observe(node, { childList: true, characterData: true, subtree: true });
   }
-  function relabel() { if (mapChip) mapChip.textContent = name(codeOf('map')); }
+  function relabel() { if (mapChip) mapChip.textContent = name(codeOf('map')); document.querySelector('#viewChip b').textContent = name(codeOf('camera')); }
   relabel();
 
   window.icKeys = { codeOf, label: id => name(codeOf(id)) };

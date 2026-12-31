@@ -59,7 +59,7 @@ body.ctlFilm .feelName:not(.own),body.ctlFilm .feelMark,body.ctlBars .feelName{v
 
   // ---------- being another player: their picture comes here, the keys go there ----------
   let far = null; // { uid, name, view }
-  const PLAY = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'KeyQ', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyG', 'KeyT', 'Space', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
+  const PLAY = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'KeyQ', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyG', 'KeyT', 'F5', 'Space', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
   const CODE = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', r: 'KeyR', ' ': 'Space' }, held = new Set(), taps = new Map();
   // The film from the player's page.
   const known = window.VideoDecoder ? Promise.all(['avc1.42E01F', 'vp8'].map(codec => VideoDecoder.isConfigSupported({ codec, optimizeForLatency: true }).then(r => (r.supported ? codec : ''), () => ''))).then(l => l.filter(Boolean)) : Promise.resolve([]);

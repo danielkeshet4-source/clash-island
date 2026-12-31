@@ -126,7 +126,7 @@
   function ping() {
     if (mode !== 'play' || ph === 'bus') return;
     // The spot in the middle of the screen, or on the ground ahead when looking at the sky.
-    const from = cam.position, dir = new THREE.Vector3(); cam.getWorldDirection(dir);
+    const from = cam.position, dir = new THREE.Vector3(); cam.getWorldDirection(dir); if (frontView()) dir.copy(dirF());
     let at = null;
     for (let d = 4; d < 320; d += 3) { const x = from.x + dir.x * d, y = from.y + dir.y * d, z = from.z + dir.z * d; if (y <= gy(x, z, y + 1) + .2) { at = { x, y, z }; break; } }
     if (!at) at = { x: me.x + dir.x * 60, y: gy(me.x + dir.x * 60, me.z + dir.z * 60, 200), z: me.z + dir.z * 60 };

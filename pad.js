@@ -56,7 +56,7 @@ window.PAD = (() => {
       else if (step) { let n = wi; for (let i = 0; i < 5; i++) { n = (n + step + 5) % 5; if (own[n]) break; } wi = n; }
       if (g.hit(B)) { if (bm) { mi = (mi + 1) % 3; toast(['WOOD', 'STONE', 'METAL'][mi] + ' SELECTED'); } else reload(); }
       if (g.hit(DOWN)) { if (wi > 0 && own[wi]) dropSlot(wi); else toast('NOTHING TO DROP'); }
-      if (g.hit(R3)) tp = !tp;
+      if (g.hit(R3)) cycleView();
     }
     put('use', g.on(X));
     if (g.hit(Y)) { release(); toggleInventory(true); }

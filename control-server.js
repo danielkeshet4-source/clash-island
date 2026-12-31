@@ -488,7 +488,7 @@ module.exports = function createControl(ctx) {
   // Playing as another player right now. The admin's own body waits, and nothing hurts it meanwhile.
   const away = socket => !!(socket && socket.data.watch && socket.data.watch.inGame && socket.data.watch.control);
   const VIDEO = ['avc1.42E01F', 'vp8'], HUD_TEXT = ['al', 'el', 'wd', 'sd', 'mt', 'amt', 'tc', 'hint', 'sprintLabel'];
-  const PLAY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'KeyQ', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyG', 'KeyT', 'Space', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
+  const PLAY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'KeyQ', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyG', 'KeyT', 'F5', 'Space', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
   // Only what is needed to play passes: movement, looking, shooting, weapons and building.
   function cleanInput(raw) {
     const v = raw && typeof raw === 'object' ? raw : {};
