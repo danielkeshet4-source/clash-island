@@ -5,7 +5,7 @@
   const he = () => quickLanguage === 'he', L = (h, e) => (he() ? h : e);
   const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
   const rules = window.icRules = { gravity: 1, speed: 1, size: 1, kbucks: 1, xp: 1, storm: 1, ammo: false, flyAll: false, sky: 'day' };
-  const mine = { frozen: false, god: false, hidden: false, fly: false, size: 1 };
+  const mine = { frozen: false, god: false, hidden: false, fly: false, size: 1, power: 1 };
   let sock = null, admin = false, superAdmin = false, freeFly = false, flyAt = null, frozenAt = null, inMatch = false;
 
   const css = el('style'); css.textContent = `
@@ -257,6 +257,14 @@
     if (window.POSSESS) POSSESS.step(baseUpdate, dt); else baseUpdate(dt);
     if (playing && mine.god && hp > 0 && !window.icDrive) hp = 100;
   };
+  // Strength: the server multiplies hits on players and bots. Here the shown number follows, and walls and cars feel it too.
+  const baseHit = hitObj, baseNumber = dn;
+  hitObj = (r, p, dmg, pick) => {
+    if (mine.power === 1) return baseHit(r, p, dmg, pick);
+    if (r.type !== 'bot' && r.type !== 'netplayer') return baseHit(r, p, dmg * mine.power, pick);
+    dn = (n, ...more) => baseNumber(Math.round(n * mine.power * 10) / 10, ...more);
+    try { return baseHit(r, p, dmg, pick); } finally { dn = baseNumber; }
+  };
   window.icSize = () => (mode === 'play' ? mine.size * rules.size : 1);
   const baseCamera = camera;
   camera = dt => {
@@ -354,6 +362,7 @@
     toggle(box, L('חסינות', 'God mode'), L('שום דבר לא פוגע בך', 'Nothing can hurt you'), () => mine.god, () => act('god'));
     toggle(box, L('בלתי נראה', 'Invisible'), L('אחרים לא רואים אותך', 'Others cannot see you'), () => mine.hidden, () => act('hide'));
     toggle(box, L('קפיצת על', 'Super jump'), L('קופצים גבוה פי שניים וחצי', 'Jump much higher'), () => boost.jump, () => { boost.jump = !boost.jump; paint(); });
+    slider(box, L('כוח', 'Strength'), .5, 20, .5, () => mine.power, v => act('strength', { value: v }));
     title(box, 'גוף ותנועה', 'BODY AND MOVEMENT');
     slider(box, L('גובה', 'Height'), .4, 2.5, .1, () => mine.size, v => act('size', { value: v }));
     const sizes = grid(box, 'three');
@@ -492,7 +501,7 @@
     s.on('ctl:watch', watched); s.on('ctl:input', d => { input(d); if (seen.control && document.hidden && mode === 'play') quiet.ask(); }); s.on('disconnect', () => watched(null));
     s.on('ctl:launch', launch); s.on('ctl:teleport', teleport); s.on('ctl:fireworks', fireworks); s.on('ctl:gear', gear);
     s.on('ctl:dance', d => { if (mode === 'play') { activeDance = d.id; danceUntil = ck() + 7; } });
-    s.on('matchStarted', () => { Object.assign(mine, { frozen: false, god: false, hidden: false, fly: false, size: 1 }); freeFly = false; flyAt = frozenAt = null; boost.speed = 1; boost.jump = false; for (const m of MD) m.fs = Math.max(.0001, rules.storm); paint(); });
+    s.on('matchStarted', () => { Object.assign(mine, { frozen: false, god: false, hidden: false, fly: false, size: 1, power: 1 }); freeFly = false; flyAt = frozenAt = null; boost.speed = 1; boost.jump = false; for (const m of MD) m.fs = Math.max(.0001, rules.storm); paint(); });
   };
   if (window.icConnect) window.icConnect();
   setInterval(() => { hello(); const now = mode === 'play'; if (now !== inMatch) { inMatch = now; if (!now) { panel.hidden = true; } paint(); } showGifts(); offerRefresh(); refresh(); }, 1000);
