@@ -37,6 +37,7 @@
 #scBtn[hidden],#scHelp[hidden],.qs-row[hidden]{display:none!important}#scBtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #scBtn{left:calc(12px + env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px))}body.play #scBtn{left:calc(188px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));height:36px;border-radius:10px}
 @media (max-height:560px){body:not(.play) #scBtn{left:calc(214px + env(safe-area-inset-left,0px));top:calc(84px + env(safe-area-inset-top,0px))}}
+@media (orientation:portrait) and (max-width:700px){body:not(.play) #scBtn{left:auto;right:12px;top:calc(122px + env(safe-area-inset-top,0px))}body.play #scBtn{left:calc(8px + env(safe-area-inset-left,0px));top:calc(134px + env(safe-area-inset-top,0px));width:54px}}
 body.overlay #scBtn{display:none}body:not(.play):has(.lobby nav .tab.on:not([data-t=play])) #scBtn{display:none}
 #scHelp{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:18px;background:#030618d9}#scHelp div{max-width:420px;background:#14204a;color:#fff;border:1px solid #9fb4ff66;border-radius:16px;padding:20px 22px;font:500 17px/1.5 Rubik,sans-serif}#scHelp b{font-size:21px}#scHelp ol{margin:10px 0 16px;padding-inline-start:22px}#scHelp button,#screenGo{min-height:44px;padding:0 20px;border:0;border-radius:10px;background:#ffd23f;color:#132238;font:800 16px Rubik,sans-serif;cursor:pointer}`;
   document.head.append(css);

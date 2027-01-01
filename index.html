@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Clash Island"><link rel="apple-touch-icon" href="/art/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Clash Island"><link rel="apple-touch-icon" href="/art/icon-180.png"><link rel="icon" type="image/png" href="/art/icon-180.png">
 <title>Clash Island</title>
 <link href="/node_modules/@fontsource/lilita-one/latin.css" rel="stylesheet">
 <link href="/node_modules/@fontsource/rubik/latin-500.css" rel="stylesheet">
@@ -101,10 +101,11 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 .me{position:absolute;left:4vw;bottom:calc(24px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:12px;background:var(--panel);padding:10px 16px;border-radius:10px;line-height:1.25;font-weight:800}
 .me small{color:var(--mute)}.me button{background:var(--accent);border-radius:6px;padding:8px 14px;font-weight:800;font-size:14px}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-#focus,#end{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(10,8,40,.7);text-align:center;padding:20px}
+#focus,#end{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(10,8,40,.7);text-align:center;padding:20px}
 #focus{font-family:'Lilita One';font-size:30px;cursor:pointer}
 #end h1{margin:0;font-family:'Lilita One';font-weight:400;font-size:clamp(40px,9vw,84px);color:var(--gold);font-style:italic;text-shadow:0 5px 0 #b8600c}
 #end p{margin:0;font-size:20px;font-weight:800}
+#cutNote{position:fixed;z-index:61;left:50%;top:38%;transform:translateX(-50%);max-width:88vw;background:#0b3447;color:#fff;border:2px solid var(--gold);border-radius:12px;padding:14px 20px;font:800 17px Rubik,sans-serif;text-align:center}#cutNote[hidden]{display:none}
 #end button{background:var(--gold);color:#1a1445;font-family:'Lilita One';font-size:28px;padding:10px 36px;border-radius:4px;transform:skew(-8deg)}
 #dmg{inset:0;opacity:0;background:radial-gradient(transparent 35%,rgba(255,30,60,.7))}
 .sl,.bs{transition:transform .12s,background .12s}.bar i{transition:width .15s,background .3s}
@@ -125,9 +126,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #skinRotate span{color:var(--gold)}
 body.play #skinRotate{display:none}
 
-#auth{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,6,40,.92);pointer-events:auto;isolation:isolate}
+#auth{position:fixed;inset:0;z-index:99999;display:flex;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px;background:rgba(10,6,40,.92);pointer-events:auto;isolation:isolate}
 #auth,#auth *{pointer-events:auto}#auth .at{position:relative;z-index:20;isolation:isolate}#auth .at button{position:relative;z-index:21;cursor:pointer;touch-action:manipulation}
-#auth .ac{position:relative;z-index:100000;pointer-events:auto;width:min(380px,100%);background:var(--panel);border:2px solid rgba(255,255,255,.14);border-radius:12px;padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+#auth .ac{position:relative;margin:auto;flex:none;z-index:100000;pointer-events:auto;width:min(380px,100%);background:var(--panel);border:2px solid rgba(255,255,255,.14);border-radius:12px;padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 #auth h2{margin:0;font-size:38px;color:var(--gold);font-style:italic;text-shadow:0 3px 0 #b8600c;text-align:center}
 #auth .at{display:flex;gap:6px}
 #auth .at button{position:relative;z-index:100001;pointer-events:auto;touch-action:manipulation;flex:1;padding:8px 0;font-family:'Lilita One';font-size:19px;background:rgba(255,255,255,.1);color:var(--mute);border-radius:6px;border-bottom:4px solid transparent}
@@ -177,7 +178,7 @@ body.play #skinRotate{display:none}
 .locker-panel[hidden]{display:none!important}
 .locker-topbar{height:82px;flex:0 0 82px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,64px);border-bottom:1px solid #ffffff20;background:#080c24a8;box-shadow:0 8px 30px #0003}
 .locker-brand{display:flex;align-items:center;gap:13px;min-width:210px}.locker-mark{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#ffe16b,#ff9c35);color:#25204b;font-size:25px;box-shadow:0 5px 20px #ffbf4650}
-.locker-brand h3{font:900 26px/1 'Arial Black',sans-serif;letter-spacing:1px;color:#fff;margin:0}.locker-brand small{display:block;font-size:9px;letter-spacing:2px;color:#a9b4df;font-weight:900;margin-top:5px}
+.locker-brand h3{font:400 28px/1 'Lilita One',Rubik,sans-serif;letter-spacing:1px;color:#fff;margin:0}.locker-brand small{display:block;font-size:9px;letter-spacing:2px;color:#a9b4df;font-weight:900;margin-top:5px}
 .locker-top-center{display:flex;flex-direction:column;align-items:center;gap:3px}.locker-season{font-size:11px;letter-spacing:3px;font-weight:1000;color:#ffcf58}.locker-subtitle{font-size:9px;letter-spacing:2px;color:#8995c3;font-weight:800}
 .locker-close{display:flex;align-items:center;gap:10px;border:1px solid #ffffff35;border-radius:7px;padding:10px 15px;background:#ffffff0c;color:#fff;font-weight:1000;cursor:pointer;transition:.2s}.locker-close:hover{background:#ffffff20;border-color:#ffcf58;transform:translateY(-1px)}.locker-close span{font-size:10px;letter-spacing:1px}
 .locker-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(420px,47%) minmax(0,53%);gap:clamp(18px,3vw,48px);padding:clamp(18px,3vh,34px) clamp(18px,4vw,64px);overflow:hidden}
@@ -373,7 +374,7 @@ html,body{font-family:Rubik,system-ui,sans-serif}button{transition:background .1
 #tr{right:18px;top:18px;gap:8px}#mm{width:164px;height:164px;border:2px solid #ecf3ffe0;box-shadow:0 8px 28px #0006;background:rgba(8,18,31,.72)}#tr .row2{gap:7px}
 #tc{top:18px;padding:8px 16px;border:1px solid #ffffff2e;border-radius:8px;background:#081120b8;backdrop-filter:blur(8px);font-size:13px;letter-spacing:1px}
 #hb{bottom:calc(17px + env(safe-area-inset-bottom,0px));gap:9px}#sprintMeter{width:205px;border-radius:6px;background:#081120d1;border:1px solid #e1edff38;box-shadow:0 5px 18px #0003}#slots{gap:7px}
-.sl{width:72px;height:62px;border:1px solid #ebf3ff33;border-bottom:3px solid var(--rc,#888);border-radius:8px;background:#081120d1;box-shadow:0 6px 18px #0003;backdrop-filter:blur(8px)}.sl.on{border:2px solid #ffe08a;border-bottom:4px solid #ffe08a;background:#fffffff0;box-shadow:0 8px 22px #0004;transform:translateY(-5px)}
+.sl{width:72px;height:62px;border:1px solid #ebf3ff33;border-bottom:3px solid var(--rc,#888);border-radius:8px;background:#081120d1;box-shadow:0 6px 18px #0003;backdrop-filter:blur(8px)}.sl.on{border:2px solid #ffe08a;border-bottom:4px solid #ffe08a;background:#fffffff0;color:#15103a;text-shadow:none;box-shadow:0 8px 22px #0004;transform:translateY(-5px)}
 .bar{height:22px;border:1px solid #ffffff8c;border-radius:6px;background:#050d19c7;box-shadow:0 5px 20px #0004;transform:none}.bar span{font-size:14px;line-height:20px}
 #bl{left:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));gap:7px}#bl .chip{font-size:10px;letter-spacing:.6px}#bp{gap:6px}.bs{border-radius:7px;background:#081120d1;border:1px solid #ebf3ff2b;box-shadow:0 5px 16px #0003}.bs.on{border-color:#ffe08a;background:#f5c85b33}
 #kb{right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));gap:5px}.k{width:29px;height:29px;border:1px solid #ffffff40;border-radius:6px;background:#081120b8;box-shadow:0 4px 12px #0003}.k.on{background:#f5c85b;color:#1c2433;border-color:#fff0b8}
@@ -540,7 +541,7 @@ body{color:#fff}
  #play{right:12px!important;bottom:10px!important;width:206px!important;height:56px;padding:0!important;font-size:24px!important}
  #skinRotate{bottom:8px;top:auto;margin:0;left:50%;transform:translateX(-50%);font-size:9px;padding:6px 10px;white-space:nowrap}
  .locker-topbar{min-height:0;padding:6px 14px}.locker-topbar small{display:none}.locker-footer,.locker-intro,.locker-top-center{display:none}
- .bp-head{padding:8px 14px}.bp-level{width:64px;height:64px}
+ #passPanel .bp-head{padding:6px 14px}.bp-level{width:56px;height:56px}.bp-level small{font-size:9px;letter-spacing:1px}.bp-level b{font-size:26px;line-height:1}.bp-track{padding:8px 14px 12px}.bp-card{height:min(200px,100%);padding:8px}.bp-card em{height:auto;flex:1 1 0;min-height:0;overflow:hidden}.bp-card em .dance-figure{font-size:46px}.bp-card.next{transform:none}
 }
 @media (orientation:portrait) and (max-width:600px){
  .lobby nav #homeSettings{font:800 9px Rubik,sans-serif;width:auto;height:auto;padding:8px 7px}
@@ -3214,7 +3215,7 @@ let last=performance.now(),lastRender=0;const FRAME_MS=1000/60;
 // Screen refreshes arrive a hair early or late, so allow some slack or every other frame gets dropped.
 function loop(n){requestAnimationFrame(loop);gameFrame(n)}
 // Also called without the screen: a player whose tab is in the background can still be played by an admin (control.js).
-function gameFrame(n){if(n<lastRender+FRAME_MS-3)return;const dt=Math.min((n-last)/1000,.05);pace(n-last);last=n;lastRender=Math.max(lastRender+FRAME_MS,n-3);if(mode==='play'&&!quickSettingsOpen)update(dt);worldTick(dt);setLobbySceneVisibility(mode==='lobby');if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
+function gameFrame(n){if(n<lastRender+FRAME_MS-3)return;const dt=Math.min((n-last)/1000,.05);pace(n-last);last=n;lastRender=Math.max(lastRender+FRAME_MS,n-3);if(mode==='play'&&!quickSettingsOpen&&!window.icCut)update(dt);worldTick(dt);setLobbySceneVisibility(mode==='lobby');if(mode!=='play'){vmG.visible=false;medkitView.visible=false;for(const model of models)model.visible=false}
   // The old 3D lobby dome/platform was covering the CSS space background.
   // Keep it hidden in the lobby; the player avatar remains visible at LB.
   lob.visible=false;
@@ -3408,18 +3409,28 @@ $('lgo').onclick=()=>{ls.d(SSK);location.reload()};
     if(!window.io){status('Socket.IO is missing. Open the published Render game URL.',true);return null}
     sock=window.io({transports:['websocket','polling'],reconnection:true});
     sock.on('connect',()=>{
+      if(window.icCut){if(sock.recovered){clearTimeout(cutTimer);window.icCut=false;cutNote.hidden=true;toast('BACK ONLINE')}else loseMatch()}
       status('Connected to CLASH ISLAND server.');
       const code=tabStore.get('ic_party_code');
       if(code)sock.emit('resumeParty',{code,key:myPartyKey,name:playerName(),appearance:playerAppearance()},r=>{if(!r||!r.ok)clearParty('Your group has closed. Create or join a new one.')});
     });
     sock.on('connect_error',()=>status('Cannot reach the game server. Check the published game URL.',true));
     if(window.icControl)window.icControl(sock);
-    sock.on('disconnect',()=>{
+    // A short network cut in a match: the game waits, and the server keeps the place for 20 seconds.
+    const cutNote=document.createElement('div');cutNote.hidden=true;cutNote.id='cutNote';cutNote.setAttribute('role','status');document.body.append(cutNote);let cutTimer=0;
+    const he=()=>localStorage.getItem('icLanguage')==='he';
+    const loseMatch=()=>{clearTimeout(cutTimer);window.icCut=false;cutNote.hidden=true;dropped();setTimeout(()=>toast(he()?'החיבור נותק, והמשחק הסתיים':'CONNECTION LOST · THE MATCH IS OVER'),300)};
+    addEventListener('pagehide',()=>{if(started&&sock.connected)sock.emit('leaveRoom')});
+    sock.on('disconnect',reason=>{
+      if(started&&mode==='play'&&reason!=='io server disconnect'&&reason!=='io client disconnect'){window.icCut=true;K={};down=false;cutNote.textContent=he()?'החיבור נותק. מתחבר מחדש, המקום שלך נשמר…':'Connection lost. Reconnecting, your place is kept…';cutNote.hidden=false;clearTimeout(cutTimer);cutTimer=setTimeout(loseMatch,20000);return}
+      dropped();
+    });
+    const dropped=()=>{
       const wasOnline=started||!!partyCode;if(started&&mode==='play')setTimeout(()=>$('quickExit').onclick(),0);
       started=false;window.icNetActive=false;hideWait();aliveHumans.clear();window.icNetAliveHumanCount=1;window.icNetAliveHumanTeams=[];
       if(tabStore.get('ic_party_code'))status('Connection lost. Your place in the group is being kept…');else clearParty('Connection lost. Reconnect and create or join your group again.');
       status('Connection lost. Reconnecting…',true);if(wasOnline)toast('CONNECTION LOST · RECONNECTING');
-    });
+    };
     if(window.icParty)window.icParty.attach(sock);
     sock.on('partyCreated',renderParty);
     sock.on('partyJoined',renderParty);

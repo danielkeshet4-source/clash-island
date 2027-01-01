@@ -21,9 +21,21 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',') : '*' },
-  pingInterval: 25000,
-  pingTimeout: 20000
+  pingInterval: 12000,
+  pingTimeout: 15000,
+  // A short network cut: the same connection comes back with everything it missed. See "keepPlace".
+  connectionStateRecovery: { maxDisconnectionDuration: Number(process.env.CUT_GRACE_MS) || 20000 }
 });
+
+// A phone that moves from WiFi to mobile data is back before the server noticed it was gone.
+// The old line is closed first then, so that the new one can take over its place.
+{
+  const adapter = io.of('/').adapter, restore = adapter.restoreSession.bind(adapter);
+  adapter.restoreSession = (pid, offset) => {
+    for (const old of io.sockets.sockets.values()) if (pid && old.pid === pid) { const line = old.conn; old._onclose('forced close'); line.close(true); break; }
+    return restore(pid, offset);
+  };
+}
 
 // The game files (index.html, server.js, package.json) live in the repository root.
 // The owner's control page. Nothing in the game links to it, and without the owner's password it shows and does nothing.
@@ -264,6 +276,17 @@ function removeRemoteRoomPlayer(socket) {
     if (!humansLeft && !botsOnTeam) endMatch(room, leaving.team === 0 ? 1 : 0, 'forfeit');
     else if (!room.resetTimer && !teamHasLivingCombatants(room, leaving.team)) finishDuelRound(room, leaving.team === 0 ? 1 : 0);
   }
+}
+// A player whose line dropped in the middle of a match stays in it for a short while. Leaving on purpose is at once.
+const cutOff = new Map(); // socket id -> timer
+const CUTS = new Set(['transport close', 'transport error', 'ping timeout', 'forced close']);
+function keepPlace(socket, reason) {
+  const room = roomFor(socket), player = room && room.players.get(socket.id);
+  if (!CUTS.has(reason) || !room || !room.started || !player || player.alive === false) return false;
+  player.walking = false; player.moveSpeed = 0;
+  const timer = setTimeout(() => { cutOff.delete(socket.id); removeRemoteRoomPlayer(socket); }, (Number(process.env.CUT_GRACE_MS) || 20000) + 500);
+  if (timer.unref) timer.unref();
+  cutOff.set(socket.id, timer); return true;
 }
 function removeFromParty(socket, notify = true) {
   const code = socket.data.partyCode;
@@ -703,8 +726,8 @@ function teamHasLivingCombatants(room, team) {
 }
 
 io.on('connection', socket => {
-  socket.data.roomCode = null;
-  socket.data.partyCode = null;
+  if (socket.recovered) { clearTimeout(cutOff.get(socket.id)); cutOff.delete(socket.id); }
+  else socket.data.roomCode = socket.data.partyCode = null;
   socket.data.queueTicketId = null;
   socket.data.queueMode = null;
 
@@ -907,7 +930,8 @@ io.on('connection', socket => {
     player.aiming = !!data.aiming;
     player.dance = /^[a-z]{1,16}$/.test(data.dance || '') ? data.dance : '';
     if (data.inventory && typeof data.inventory === 'object') player.inventory = cleanInventorySnapshot(data.inventory);
-    io.to(room.code).emit('playerState', {
+    // Volatile: the next one replaces it, so none are saved up for a player whose line dropped.
+    io.to(room.code).volatile.emit('playerState', {
       id: player.id, name: player.name, team: player.team, slot: player.slot, teamSlot: player.teamSlot || 0,
       x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch,
       walking: player.walking, moveSpeed: player.moveSpeed, phase: player.phase, aiming: player.aiming, dance: player.dance,
@@ -1184,14 +1208,14 @@ io.on('connection', socket => {
     const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const list = data.bots.slice(0, 48).map(b => ({ id: String(b && b.id || '').slice(0, 80), x: n(b && b.x), z: n(b && b.z), yaw: n(b && b.yaw), y: Math.max(-40, Math.min(700, n(b && b.y))), s: [1, 2, 3].includes(n(b && b.s)) ? n(b.s) : 0, g: b && b.g ? 1 : 0 }));
     for (const item of list) { const bot = room.bots.find(b => b.id === item.id); if (bot && !driverOf(room, bot)) { bot.liveX = item.x; bot.liveY = item.y; bot.liveZ = item.z; } }
-    socket.to(room.code).emit('botStates', { bots: list });
+    socket.to(room.code).volatile.emit('botStates', { bots: list });
   });
 
   socket.on('leaveRoom', () => removeRemoteRoomPlayer(socket));
-  socket.on('disconnect', () => {
+  socket.on('disconnect', reason => {
     cancelQueueForSocket(socket, 'A party member disconnected. Matchmaking cancelled.');
     holdPlace(socket);
-    removeRemoteRoomPlayer(socket);
+    if (!keepPlace(socket, reason)) removeRemoteRoomPlayer(socket);
   });
 });
 

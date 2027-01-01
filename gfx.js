@@ -275,3 +275,25 @@ window.GFX = (() => {
   }
   return { PBR, SUN, SKY, WATER, FRONTS, skyDome, mat, normalFrom, environment, reflections, facade, frame };
 })();
+
+/* Memory: what a match built and threw away stays with the graphics card until somebody says it is done with.
+   Back in the lobby, every shape, picture and surface that nothing on the stage uses any more is let go.
+   Letting go of something that is needed again later is harmless: it is simply sent to the card once more. */
+(() => {
+  const sent = new Set();
+  for (const Kind of [THREE.BufferGeometry, THREE.Texture, THREE.Material]) {
+    const base = Kind.prototype.addEventListener;
+    Kind.prototype.addEventListener = function (type, fn) { if (type === 'dispose') sent.add(this); return base.call(this, type, fn); };
+  }
+  function sweep() {
+    const used = new Set();
+    const keep = m => { if (!m || used.has(m)) return; used.add(m); for (const k in m) if (m[k] && m[k].isTexture) used.add(m[k]); if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) used.add(v); } };
+    scene.traverse(o => { if (o.geometry) used.add(o.geometry); if (Array.isArray(o.material)) o.material.forEach(keep); else keep(o.material); if (o.customDepthMaterial) keep(o.customDepthMaterial); if (o.skeleton && o.skeleton.boneTexture) used.add(o.skeleton.boneTexture); if (o.shadow && o.shadow.map) used.add(o.shadow.map.texture); });
+    for (const t of [scene.background, scene.environment]) if (t && t.isTexture) used.add(t);
+    let n = 0; for (const x of [...sent]) if (!used.has(x) && !x.isWebGLRenderTarget && !(x.isTexture && x.isRenderTargetTexture)) { sent.delete(x); x.dispose(); n++; }
+    return n;
+  }
+  let last = 'lobby';
+  setInterval(() => { if (typeof mode === 'undefined') return; if (mode === 'lobby' && last !== 'lobby') setTimeout(() => { if (mode === 'lobby') sweep(); }, 1200); last = mode; }, 500);
+  window.icSweep = sweep;
+})();
