@@ -10,7 +10,7 @@
     ['fire', 'Mouse0', 'Fire / build', 'ירי / בנייה'], ['aim', 'Mouse2', 'Aim', 'כיוון'], ['reload', 'KeyR', 'Reload / fill up', 'טעינה / תדלוק'], ['drop', 'KeyF', 'Drop weapon', 'זריקת נשק'],
     ['slot1', 'Digit1', 'Slot 1', 'משבצת 1'], ['slot2', 'Digit2', 'Slot 2', 'משבצת 2'], ['slot3', 'Digit3', 'Slot 3', 'משבצת 3'], ['slot4', 'Digit4', 'Slot 4', 'משבצת 4'], ['slot5', 'Digit5', 'Slot 5', 'משבצת 5'],
     ['world', 'ACTIONS', 'פעולות'],
-    ['use', 'KeyE', 'Use: door, chest, car', 'שימוש: דלת, תיבה, רכב'], ['bag', 'Tab', 'Backpack', 'תיק'], ['map', 'KeyM', 'Map', 'מפה'], ['view', 'KeyT', '1st / 3rd person', 'גוף ראשון / שלישי'],
+    ['use', 'KeyE', 'Use: door, chest, car', 'שימוש: דלת, תיבה, רכב'], ['bag', 'Tab', 'Backpack', 'תיק'], ['map', 'KeyM', 'Map', 'מפה'], ['view', 'KeyT', '1st / 3rd person (also F5)', 'גוף ראשון / שלישי (גם F5)'],
     ['dance', 'KeyN', 'Dance', 'ריקוד'], ['gift', 'KeyJ', 'Gift to a friend', 'מתנה לחבר'], ['ping', 'KeyY', 'Mark for team', 'סימון לקבוצה'], ['chat', 'Enter', 'Group chat', 'צ׳אט קבוצה'],
     ['build', 'BUILDING', 'בנייה'],
     ['buildMode', 'KeyQ', 'Build mode', 'מצב בנייה'], ['wall', 'KeyZ', 'Wall', 'קיר'], ['floor', 'KeyX', 'Floor', 'רצפה'], ['stairs', 'KeyC', 'Stairs', 'מדרגות'], ['roof', 'KeyV', 'Roof', 'גג'], ['material', 'KeyG', 'Material', 'חומר']
@@ -49,6 +49,12 @@
   function press(e, code) {
     if (sent.has(e)) return;
     if (waiting) return capture(e, code);
+    // F5 changes the view in a match, like in other games, instead of loading the page again and losing the match.
+    if (code === 'F5' && mode === 'play' && !quickSettingsOpen && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!e.repeat && !typing(e.target)) { emit('KeyT', true, document.body); emit('KeyT', false, document.body); }
+      return;
+    }
     if (typing(e.target) || quickSettingsOpen) return;
     // In the menus only the "use" key does something (it dances), so leave the others to the browser.
     if (!(mode === 'play' || (mode === 'lobby' && (code === codeOf('use') || code === usual.use)))) return;

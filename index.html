@@ -260,6 +260,7 @@ body.play #skinRotate{display:none}
  #touchActions [data-touch="menu"],#touchActions [data-touch="inventory"],#touchActions [data-touch="dance"]{width:54px;height:36px;border-radius:10px;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left))}
  #touchActions [data-touch="inventory"]{left:calc(68px + env(safe-area-inset-left))}
  #touchActions [data-touch="dance"]{left:calc(128px + env(safe-area-inset-left))}
+ #touchActions [data-touch="view"]{width:54px;height:36px;border-radius:10px;top:calc(50px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left))}
  body.play #kb,body.play #bl{display:none}
  body.play #hb{z-index:6;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) scale(.68);transform-origin:bottom center}
  body.play #slots{pointer-events:auto}
@@ -285,6 +286,7 @@ body.play #skinRotate{display:none}
  #touchActions [data-touch="piece"]{bottom:calc(192px + env(safe-area-inset-bottom))}
  #touchActions [data-touch="inventory"]{left:calc(8px + env(safe-area-inset-left));top:calc(50px + env(safe-area-inset-top))}
  #touchActions [data-touch="dance"]{left:calc(8px + env(safe-area-inset-left));top:calc(92px + env(safe-area-inset-top))}
+ #touchActions [data-touch="view"]{top:calc(176px + env(safe-area-inset-top))}
  body.play #hb{transform:translateX(-50%) scale(.8)}
  body.play #toast{left:8%;right:8%;bottom:calc(330px + env(safe-area-inset-bottom))}
  body.play #hint{left:10%;right:10%;bottom:calc(300px + env(safe-area-inset-bottom))}
@@ -586,6 +588,7 @@ body{color:#fff}
   <button type="button" data-touch="menu">MENU</button>
   <button type="button" data-touch="piece">WALL</button>
   <button type="button" data-touch="dance">DANCE</button>
+  <button type="button" data-touch="view">VIEW</button>
   <button type="button" data-touch="gas">GAS</button>
   <button type="button" data-touch="brake">BRAKE</button>
   <button type="button" data-touch="drift">DRIFT</button>
@@ -1833,7 +1836,7 @@ function arApply(g,t){const T=AR_TIERS[t],S=g.S;
 
 function buildGun(i,H){
   const g=new THREE.Group(),S=arSlots(),K={to:g},V3=(a,b,c)=>new THREE.Vector3(a,b,c);
-  g.S=S;g.auras=[];g.mz=-.6;g.my=.02;g.mx=0;
+  g.S=S;for(const k of['fur','gi','leather'])S[k].userData.part=k;g.auras=[];g.mz=-.6;g.my=.02;g.mx=0;
   g.setTier=q=>arApply(g,AR_TMAP[q]===undefined?q:AR_TMAP[q]);
   const rp=(pts,r)=>{const sh=new THREE.Shape(),n=pts.length;
     for(let k=0;k<n;k++){const p0=pts[(k+n-1)%n],p1=pts[k],p2=pts[(k+1)%n],d1=Math.hypot(p0[0]-p1[0],p0[1]-p1[1])||1,d2=Math.hypot(p2[0]-p1[0],p2[1]-p1[1])||1,rr=Math.min(p1[2]!==undefined?p1[2]:r,d1*.45,d2*.45),
@@ -1861,11 +1864,11 @@ function buildGun(i,H){
   K.hole=(r,x,y,z)=>K.disc(r,'hole',x,y,z,-1);
   K.guard=(x,y,z,R)=>{const m=K.tor(R||.04,.0045,'dark',x,y,z,Math.PI);m.rotation.set(0,Math.PI/2,Math.PI);return m};
   // rabbit paw + navy gi sleeve + leather bracer (first-person hands only)
-  K.paw=(p,t,mode)=>{if(!H)return;const x=p[0],y=p[1],z=p[2];
+  K.paw=(p,t,mode)=>{if(!H)return;const x=p[0],y=p[1],z=p[2],from=K.to.children.length,holder=K.to;
     K.sph(.038,'fur',x,y,z,1,.9,1.25);
     if(mode==='c'){[-1,1].forEach(q=>K.sph(.014,'fur',x+q*.036,y+.022,z-.012,1,1.8,1.6));K.sph(.012,'fur',x,y+.04,z-.03,2.4,1,1.2)}
     else{for(let f=0;f<4;f++)K.sph(.0125,'fur',x,y+.03-f*.02,z-.04,2.4,1,1);K.sph(.013,'fur',x+.034,y+.012,z-.004,1,1,2)}
-    const a=[x,y-.004,z+.04];K.rod(a,t,.04,'gi');K.rod(lp(a,t,.22),lp(a,t,.5),.0465,'leather');K.sph(.047,'fur',a[0],a[1],a[2],1,1,.55)};
+    const a=[x,y-.004,z+.04];K.rod(a,t,.04,'gi');K.rod(lp(a,t,.22),lp(a,t,.5),.0465,'leather');K.sph(.047,'fur',a[0],a[1],a[2],1,1,.55);(window.ICPAWS=window.ICPAWS||[]).push({m:holder.children.slice(from),to:holder,p,t,c:mode==='c',r:mode==='r'})};
   // collimator / reflex / holographic sight. y0 = top of the rail. Returns the exact aim point [y,z].
   K.reflex=(z,y0,s,ring)=>{
     K.box(.05*s,.016*s,.11*s,'dark',0,y0+.008*s,z,.005);
@@ -1893,7 +1896,7 @@ function buildGun(i,H){
     const sg2=ext(sp,.022,.006,3);sg2.rotateX(-Math.PI/2);sg2.translate(0,-.011,0);place(sg2,'body',0,0,-.55);
     [-1,1].forEach(q=>K.sph(.011,'trim',q*.031,0,.1,1,1,1));
     K.rod([0,-.03,.5],[.03,-.2,.52],.006,'cord');K.sph(.018,'cord',.03,-.225,.52,1,1.7,1);
-    K.paw([0,0,.1],[.12,-.24,.58],'g');K.paw([0,0,.31],[.14,-.24,.62],'g');
+    K.paw([0,0,.0],[.5,-.42,.34],'r');K.paw([0,0,.27],[-.5,-.4,.6],'r');
     g.rotation.x=.35;g.mz=-.9;return g}
 
   if(i===1){ // ---------- ASSAULT RIFLE: modular carbine with reflex red-dot ----------
@@ -2996,6 +2999,7 @@ addEventListener('contextmenu',e=>e.preventDefault());
      piece:{down:()=>{const order=['wall','floor','stairs','roof'];bk=order[(order.indexOf(bk)+1)%4]}},
      inventory:{down:()=>toggleInventory()},
      dance:{down:()=>playShopDance()},
+     view:{down:()=>{tp=!tp}},
      menu:{down:()=>openQuickSettings()}
    };
    root.querySelectorAll('[data-touch]').forEach(btn=>{
@@ -3816,6 +3820,7 @@ $('danceChip').onclick=e=>{e.stopPropagation();if(mode==='play')playShopDance()}
 <script src="/feel.js"></script>
 <script src="/lobby.js"></script>
 <script src="/screen.js"></script>
+<script src="/hands.js"></script>
 </body>
 </html>
 
