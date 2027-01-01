@@ -167,7 +167,7 @@ function mountAccounts(app, express, store = createStore()) {
     return Buffer.from(key).toString('base64url') + '.' + token;
   };
   // Skins that only the owner gives: a save cannot add one the account was never given.
-  const OWNER_SKINS = ['king', 'neon'];
+  const OWNER_SKINS = ['king', 'neon', 'poodle'];
   const honest = (key, profile, before) => {
     for (const s of OWNER_SKINS) if (!(before && before.ownedSkins || []).includes(s) && !(store.mayOwn && store.mayOwn(key, s))) {
       profile.ownedSkins = profile.ownedSkins.filter(x => x !== s); if (profile.skin === s) profile.skin = 'default';

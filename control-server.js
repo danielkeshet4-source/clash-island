@@ -2,9 +2,9 @@
 // The site opens with the ADMIN_PASSWORD environment variable. Nothing secret is kept in this file.
 const crypto = require('crypto');
 
-const SKINS = ['rabbit', 'chicken', 'king', 'neon'];
+const SKINS = ['rabbit', 'chicken', 'king', 'neon', 'poodle'];
 // These skins can only come from the owner's site. The server remembers who received them.
-const OWNER_SKINS = ['king', 'neon'];
+const OWNER_SKINS = ['king', 'neon', 'poodle'];
 const DANCE_IDS = ['wave', 'floss', 'robot', 'disco', 'jacks', 'kicks', 'spin', 'chicken'];
 const DEFAULTS = {
   closed: false, closedText: '', offModes: [], waitSec: 20, winRounds: 25,

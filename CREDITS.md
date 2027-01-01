@@ -12,6 +12,7 @@ Clash Island is an independent game. It is not connected to or approved by any o
 | `public/models/chicken_fighter.glb` | Source image or model **not recorded** | **To be confirmed by the owner** |
 | `public/models/street_king.glb` | Modelled for this game from the owner's own character sheet ("Street, skin 003, Rebel") | Reference image supplied by the owner; its origin is **not recorded** |
 | `public/models/neon_rebel.glb` | Built by `tools/build_neon_rebel.py` from the owner's own picture, on the joints, face, hands and shoes of `street_king.glb` | Reference image supplied by the owner; its origin is **not recorded** |
+| `public/models/royal_poodle.glb` | Built by `tools/build_royal_poodle.py` from the owner's own character sheet | Reference image supplied by the owner; its origin is **not recorded** |
 | Lilita One, Rubik fonts | `@fontsource` packages | SIL Open Font License 1.1 |
 | three.js, socket.io, express, pg | npm packages | MIT |
 

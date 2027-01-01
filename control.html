@@ -248,7 +248,7 @@ nav{border:0;border-top:1.5px solid var(--line);padding:0 4px env(safe-area-inse
 <script>
 (() => {
 'use strict';
-const $ = i => document.getElementById(i), MODES = ['סולו', 'זוגות', 'אימון', 'שלישיות', 'רביעיות', 'זירה 1 נגד 1', 'זירה 2 נגד 2'], SKINS = { rabbit: 'ארנב נינג׳ה', chicken: 'תרנגול לוחם', king: 'מלך הרחוב (רק מכאן)', neon: 'ניאון רבל (רק מכאן)' };
+const $ = i => document.getElementById(i), MODES = ['סולו', 'זוגות', 'אימון', 'שלישיות', 'רביעיות', 'זירה 1 נגד 1', 'זירה 2 נגד 2'], SKINS = { rabbit: 'ארנב נינג׳ה', chicken: 'תרנגול לוחם', king: 'מלך הרחוב (רק מכאן)', neon: 'ניאון רבל (רק מכאן)', poodle: 'פודל מלכותי (רק מכאן)' };
 const DANCES = { wave: 'Super Wave', floss: 'Tide Roll', robot: 'Robot', disco: 'Disco Star', jacks: 'Star Jump', kicks: 'Kazachok', spin: 'Breakdance Spin', chicken: 'Chicken Dance' };
 const el = (t, p = {}, ...kids) => { const n = document.createElement(t); for (const k in p) k === 'class' ? n.className = p[k] : k.startsWith('aria') ? n.setAttribute(k, p[k]) : n[k] = p[k]; n.append(...kids.filter(k => k != null)); return n; };
 const sv = (t, a) => { const n = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) n.setAttribute(k, a[k]); return n; };

@@ -76,3 +76,14 @@ test('the neon skin is given on its own, stays after a restart, and is remembere
   assert.equal(two.control.mayWear(two.player('n2', A, 'Nova'), 'neon'), true);
   assert.equal(two.control.mayWear(two.player('n3', B, 'Guy'), 'neon'), false);
 });
+
+test('the poodle skin only comes from the owner, and every look has its own model file', async () => {
+  const one = start({ value: null }); await one.control.ready;
+  const dana = one.player('p1', A, 'Dana', 'dana'), owner = await one.owner(), uid = owner.state.users.find(u => u.name === 'Dana').id;
+  assert.equal(one.control.mayWear(dana, 'poodle'), false);
+  assert.deepEqual(await new Promise(ok => owner.h.do({ do: 'gift', uid, value: { skins: ['poodle'] } }, ok)), { ok: true });
+  assert.equal(one.control.mayWear(dana, 'poodle'), true); assert.equal(one.control.mayWear(dana, 'neon'), false);
+  const fs = require('node:fs'), root = require('node:path').join(__dirname, '..'), page = fs.readFileSync(root + '/index.html', 'utf8');
+  for (const [, f] of page.match(/const SKIN_FILES=\{(.*?)\}/)[1].matchAll(/'(\/models\/[^']+)'/g)) assert.ok(fs.existsSync(root + '/public' + f), f);
+  assert.match(page, /id:'poodle',gift:true/);
+});
